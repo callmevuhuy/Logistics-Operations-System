@@ -12,6 +12,7 @@ Python 3.12 · PostgreSQL 16 (confirmed; pending local install by owner before M
 - Audited all 9 SRS PDFs and all project docs A–Z (`AGENTS.md`, `docs/00..08`, `README.md`, `HANDOFF.md`).
 - Confirmed 9 SRS PDFs are the sole authoritative source (`D-17`, resolving `Q-01`) and PostgreSQL 16 is confirmed (`D-01`).
 - Updated `AGENTS.md` (`permissions/` test suite listing), `docs/00_SRS_ANALYSIS.md` (§8 status), `docs/02_ARCHITECTURE.md` (triggers nuance, `warehouse_info`, `handover_report_note`, `request_clarification`, `public_rate`), `docs/04_BACKLOG_TRACEABILITY.md` (`BR-01` and full `NEG` traceability), `docs/06_DECISIONS.md` (`D-04` ref fix, `D-17`, `Q-11..Q-16`), and `docs/08_DOMAIN_RULES.md` (email duplicate warning, `TRN-03` pickup weight check, `SAL-08` role scope).
+- Designed full ERD and PostgreSQL 16 DB schema in `docs/09_ERD_AND_DB_DESIGN.md` (48 tables, hard constraints, triggers, reconciliation invariants, M0–M9 migration map).
 
 ## In progress
 - (none)

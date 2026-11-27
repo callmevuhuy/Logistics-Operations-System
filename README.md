@@ -15,5 +15,6 @@ Start here: **AGENTS.md** → **HANDOFF.md** → `docs/01_ROADMAP.md`.
 | docs/06_DECISIONS.md | all | Decisions D-xx, assumptions A-xx, open questions Q-xx |
 | docs/07_PHASE2_READINESS.md | all | Constraints for the later AI phase |
 | docs/08_DOMAIN_RULES.md | devs | Condensed SRS: roles, BR, state machines, examples |
+| docs/09_ERD_AND_DB_DESIGN.md | devs | Complete ERD, PostgreSQL 16 schema, constraints, triggers, migration map |
 | docs/handoff/TEMPLATE_milestone.md | devs | Milestone handoff template |
 | docs/srs/*.pdf | all | Original SRS (authoritative) |
