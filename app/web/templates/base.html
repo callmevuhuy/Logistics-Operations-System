@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title | default("Logistics Operations System") }}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <strong>Logistics Operations System</strong>
+    </div>
+  </header>
+  <main class="container">
+    {% block content %}
+    <p>Hệ thống đang sẵn sàng.</p>
+    {% endblock %}
+  </main>
+</body>
+</html>

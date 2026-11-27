@@ -1,29 +1,32 @@
 # HANDOFF — living state (overwrite each session; keep ≤1 page)
 
 Updated: 2026-11-27 by Antigravity
-Active milestone: M0 (not started)
-Last completed story: none
-Branch / commit / tag: (no git repo yet)
+Active milestone: M0 (in progress — waiting on `.env` / PostgreSQL 16 DB credentials for exit gate)
+Last completed story: none (M0 core + migration + tests implemented)
+Branch / commit / tag: main
 
 ## Environment
-Python 3.12 · PostgreSQL 16 (confirmed; pending local install by owner before M0) · run: `docker compose up -d db && pytest -q` (fill after M0)
+Python 3.12 (`.venv` installed, Phase 1 dependencies only) · PostgreSQL 16 service running on localhost:5432 (`scram-sha-256`) · `.env` not yet configured
 
 ## Done since last handoff
-- Audited all 9 SRS PDFs and all project docs A–Z (`AGENTS.md`, `docs/00..08`, `README.md`, `HANDOFF.md`).
-- Confirmed 9 SRS PDFs are the sole authoritative source (`D-17`, resolving `Q-01`) and PostgreSQL 16 is confirmed (`D-01`).
-- Updated `AGENTS.md` (`permissions/` test suite listing), `docs/00_SRS_ANALYSIS.md` (§8 status), `docs/02_ARCHITECTURE.md` (triggers nuance, `warehouse_info`, `handover_report_note`, `request_clarification`, `public_rate`), `docs/04_BACKLOG_TRACEABILITY.md` (`BR-01` and full `NEG` traceability), `docs/06_DECISIONS.md` (`D-04` ref fix, `D-17`, `Q-11..Q-16`), and `docs/08_DOMAIN_RULES.md` (email duplicate warning, `TRN-03` pickup weight check, `SAL-08` role scope).
-- Designed full ERD and PostgreSQL 16 DB schema in `docs/09_ERD_AND_DB_DESIGN.md` (48 tables, hard constraints, triggers, reconciliation invariants, M0–M9 migration map).
+- Committed and pushed `docs/09_ERD_AND_DB_DESIGN.md` (`551f057`).
+- Created isolated `.venv`, `pyproject.toml`, `.env.example`, `docker-compose.yml`.
+- Implemented `app/core/*` (`config`, `clock`, `errors`, `logging`, `db`, `money`, `permissions`, `pagination`, `sequences`, `audit`, `idempotency`, `models`, `security`), `app/main.py`, `app/web/templates/base.html`.
+- Added Alembic setup + `migrations/versions/0001_m0_foundation.py` (`btree_gist`, `pg_trgm`, `trg_immutable_code`, `trg_append_only`, M0 tables).
+- Added `tests/conftest.py` (PostgreSQL + barrier concurrency helper), `tests/unit/test_m0_core.py` (6 passed), `tests/concurrency/test_m0_infra_concurrency.py`.
+- Verified `ruff check .`, `ruff format --check .`, `mypy app`, `pytest -q` (6 passed).
 
 ## In progress
-- (none)
+- M0 exit gate: awaiting `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`) to run `alembic upgrade head && alembic downgrade -1 && alembic upgrade head` and `pytest -q tests/concurrency`.
 
 ## Next 3 tasks
-1. M0: repo skeleton, docker-compose, DB/migrations, core (config, errors, clock, audit, idempotency, permissions), CI checks
-2. M0: test harness with real PostgreSQL and concurrency helpers
-3. M1: ADM-01 login/session
+1. Configure `.env` with local PostgreSQL 16 databases (`logistics_ops`, `logistics_ops_test`) and pass M0 exit gate (`alembic` + `tests/concurrency`).
+2. M1: `ADM-01` login/session management.
+3. M1: `ADM-02` accounts and role assignment + `ADM-04` core audit viewer.
 
 ## Open questions / blockers
-See docs/06_DECISIONS.md (`Q-01` resolved via `D-17`; `Q-02..Q-16` open with conservative defaults). Env blocker: PostgreSQL 16 / Docker not yet installed locally.
+- **Blocker (M0 exit gate):** PostgreSQL 16 is running with `scram-sha-256`, but `.env` with `DATABASE_URL` / `TEST_DATABASE_URL` credentials is needed to create/migrate the DB and execute `tests/concurrency`.
+- Open questions: See `docs/06_DECISIONS.md` (`Q-01` resolved via `D-17`; `Q-02..Q-16` open with conservative defaults).
 
 ## Known issues / tech debt
 - (none)

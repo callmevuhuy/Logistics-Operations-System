@@ -1,0 +1,76 @@
+"""FastAPI application factory, health checks, and web/API mounts (NFR-10, NFR-11)."""
+
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from app.core.config import get_settings
+from app.core.db import check_db_ready
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging, set_correlation_id
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+templates = Jinja2Templates(directory=str(WEB_DIR / "templates"))
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        docs_url="/api/v1/docs",
+        openapi_url="/api/v1/openapi.json",
+    )
+    register_exception_handlers(app)
+
+    @app.middleware("http")
+    async def correlation_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        cid = set_correlation_id(request.headers.get("X-Correlation-ID"))
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = cid
+        return response
+
+    @app.get("/healthz", tags=["ops"])
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz", tags=["ops"])
+    def readyz() -> JSONResponse:
+        if check_db_ready():
+            return JSONResponse(status_code=200, content={"status": "ready"})
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
+
+    api_v1 = APIRouter(prefix="/api/v1")
+
+    @api_v1.get("/ping", tags=["ops"])
+    def ping() -> dict[str, str]:
+        return {"status": "ok", "version": "v1"}
+
+    app.include_router(api_v1)
+
+    static_dir = WEB_DIR / "static"
+    if static_dir.exists():
+        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def root_placeholder(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(
+            request=request,
+            name="base.html",
+            context={"title": settings.app_name},
+        )
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,22 @@
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: #1f2937;
+  background: #f9fafb;
+}
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.site-header {
+  background: #111827;
+  color: #ffffff;
+  padding: 12px 0;
+  margin-bottom: 24px;
+}
+@media (max-width: 640px) {
+  .container { padding: 0 12px; }
+}

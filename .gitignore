@@ -25,6 +25,7 @@ htmlcov/
 
 # Local uploads / runtime / logs / DBs
 uploads/
+storage/
 logs/
 *.log
 *.db
