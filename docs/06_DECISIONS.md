@@ -48,6 +48,7 @@ Status: ACCEPTED (default, owner may override) | OPEN. When the owner overrides,
 | D-41 | Website warehouse requests (`PUB-02`) require `expected_inbound_at` only; `expected_outbound_at` is optional (resolves `Q-11`) | Owner confirmation (2026-11-30) |
 | D-42 | Incomplete `INTERNAL` requests (`D-17`) still require contact basics (customer/org name, contact person, phone) per SRS §5 (resolves `Q-12`) | Owner confirmation (2026-11-30) |
 | D-43 | Local PostgreSQL 16 role mapping: `logistics_app` acts as `app_owner` (migrations/object owner), `app_rw` for runtime & `tests/db`, `app_ro_analytics` for read-only reporting/Stage 2 exports | Local DB setup confirmed with owner (2026-11-30) |
+| D-44 | Relax `outbox_events.ck_outbox_event_type` prefix to `^[a-z_]+(\.[a-z_]+)+$` via migration `0011` | Trigger #31 emits `cancel_request.status_changed`, which contains an underscore before the dot |
 
 ## Assumptions (SRS silent)
 - A-01 Referenced POL/SOP/TPL/FAQ/GUIDE/ORG documents are not available; rules are taken only from the 9 SRS PDFs. Templates (handover/receipt forms) are implemented with fields named in SRS user stories.

@@ -46,3 +46,20 @@ def create_initial_trip_for_order(
     session.add(trip)
     session.flush()
     return trip
+
+
+def cancel_trip_for_order(
+    session: Session, *, order_id: int, now_ts: datetime
+) -> TransportTrip | None:
+    """Cancel an unstarted transport trip inside order-cancel txn."""
+    from sqlalchemy import select
+
+    trip = session.scalar(
+        select(TransportTrip).where(TransportTrip.order_id == order_id).with_for_update()
+    )
+    if trip is None:
+        return None
+    trip.status = "CANCELLED"
+    trip.updated_at = now_ts
+    trip.version += 1
+    return trip

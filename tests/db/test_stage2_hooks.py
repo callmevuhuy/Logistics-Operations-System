@@ -130,3 +130,31 @@ def test_db40_privacy_notice_version_required_and_immutable(rw_session: Session)
             )
         )
     rw_session.rollback()
+
+
+def test_db41_outbox_event_type_allows_underscore_prefix_and_rejects_bad_format(
+    rw_session: Session,
+) -> None:
+    seed_users_and_catalogs(rw_session)
+    # Valid event_type with underscore before dot (D-44 / migration 0011)
+    rw_session.execute(
+        text(
+            "INSERT INTO outbox_events (event_type, aggregate_type, aggregate_id, correlation_id, "
+            "occurred_at, actor_type, payload) "
+            "VALUES ('cancel_request.status_changed', 'cancel_request', 1, gen_random_uuid(), "
+            "now(), 'SYSTEM', '{}'::jsonb)"
+        )
+    )
+    rw_session.commit()
+
+    # Invalid event_type rejected by ck_outbox_event_type
+    with pytest.raises(DBAPIError):
+        rw_session.execute(
+            text(
+                "INSERT INTO outbox_events (event_type, aggregate_type, aggregate_id, correlation_id, "
+                "occurred_at, actor_type, payload) "
+                "VALUES ('BAD_EVENT', 'cancel_request', 1, gen_random_uuid(), "
+                "now(), 'SYSTEM', '{}'::jsonb)"
+            )
+        )
+    rw_session.rollback()

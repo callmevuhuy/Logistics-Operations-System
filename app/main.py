@@ -17,10 +17,13 @@ from app.modules.auth.api import router as auth_api_router
 from app.modules.auth.web import router as auth_web_router
 from app.modules.catalogs.api import router as catalogs_api_router
 from app.modules.customers.api import router as customers_api_router
+from app.modules.orders.api import router as orders_api_router
+from app.modules.payments.api import router as payments_api_router
 from app.modules.public_site.api import admin_cms_router, public_api_router
 from app.modules.public_site.web import router as public_web_router
 from app.modules.quotes.api import router as quotes_api_router
 from app.modules.requests.api import router as requests_api_router
+from app.modules.surcharges.api import router as surcharges_api_router
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
@@ -76,6 +79,9 @@ def create_app() -> FastAPI:
     api_v1.include_router(customers_api_router)
     api_v1.include_router(requests_api_router)
     api_v1.include_router(quotes_api_router)
+    api_v1.include_router(orders_api_router)
+    api_v1.include_router(surcharges_api_router)
+    api_v1.include_router(payments_api_router)
     api_v1.include_router(admin_cms_router)
     api_v1.include_router(public_api_router)
 

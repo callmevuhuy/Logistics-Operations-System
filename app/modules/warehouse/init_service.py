@@ -55,3 +55,20 @@ def create_initial_lot_for_order(
         )
     session.flush()
     return lot
+
+
+def cancel_lot_for_order(
+    session: Session, *, order_id: int, now_ts: datetime
+) -> WarehouseLot | None:
+    """Cancel an unstarted warehouse lot inside order-cancel txn."""
+    from sqlalchemy import select
+
+    lot = session.scalar(
+        select(WarehouseLot).where(WarehouseLot.order_id == order_id).with_for_update()
+    )
+    if lot is None:
+        return None
+    lot.status = "CANCELLED"
+    lot.updated_at = now_ts
+    lot.version += 1
+    return lot

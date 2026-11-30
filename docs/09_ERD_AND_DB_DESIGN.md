@@ -863,7 +863,7 @@ erDiagram
     - `occurred_at TIMESTAMPTZ NOT NULL` (business time of the fact; `created_at` is the system insert time)
     - `actor_type VARCHAR(16) NOT NULL CHECK (actor_type IN ('HUMAN','SERVICE','PUBLIC','SYSTEM'))`, `actor_user_id BIGINT NULL REFERENCES users(id)`
     - `payload JSONB NOT NULL` (v2.1: **allowlisted keys only** — ids, codes, enums, from/to status, amounts, quantities, timestamps; no names, phones, emails, addresses or free text; the catalog is in `12_AI_INTEGRATION_CONTRACT.md` §5)
-    - `CHECK (event_type ~ '^[a-z]+(\.[a-z_]+)+$')`
+    - `CHECK (event_type ~ '^[a-z_]+(\.[a-z_]+)+$')` (revised in `0011`, D-44, for `cancel_request.status_changed`)
     - `txid BIGINT NOT NULL DEFAULT (pg_current_xact_id()::text::bigint)` (v2: lets a Phase 2 consumer poll safely — ids are assigned before commit, so rows can become visible out of id order; consumers read only rows whose `txid` is below `pg_snapshot_xmin(pg_current_snapshot())`)
     - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`
     - Indexes: `idx_outbox_created ON outbox_events(created_at, id)`, `idx_outbox_aggregate ON outbox_events(aggregate_type, aggregate_id)`

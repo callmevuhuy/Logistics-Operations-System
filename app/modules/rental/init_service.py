@@ -36,3 +36,20 @@ def create_initial_rental_for_order(
     session.add(rental)
     session.flush()
     return rental
+
+
+def cancel_rental_for_order(
+    session: Session, *, order_id: int, now_ts: datetime
+) -> RentalRecord | None:
+    """Cancel an unstarted rental record inside order-cancel txn."""
+    from sqlalchemy import select
+
+    rental = session.scalar(
+        select(RentalRecord).where(RentalRecord.order_id == order_id).with_for_update()
+    )
+    if rental is None:
+        return None
+    rental.status = "CANCELLED"
+    rental.updated_at = now_ts
+    rental.version += 1
+    return rental

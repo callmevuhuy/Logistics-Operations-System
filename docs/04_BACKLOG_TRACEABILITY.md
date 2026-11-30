@@ -19,13 +19,13 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | SAL-05 | Quote versions and responses | M4 | BR-04, NFR-07 | NEG-04 | M | DONE |
 | SAL-06 | Accept quote → order | M4 | BR-01, BR-05, NFR-05 | NEG-05 | L | DONE |
 | PUB-04 | Public tracking | M4 | BR-01, BR-18, NFR-03 | NEG-02 | M | DONE |
-| SAL-07 | Order tracking/update | M5 | BR-13, §5 conflict | NEG-24 | M | TODO |
-| SAL-08 | Surcharges | M5 | BR-13 | NEG-16 | M | TODO |
-| SAL-09 | Cancel before execution | M5 (hooks to M6-M8) | BR-15 | NEG-19 | M | TODO |
-| PAY-01 | Receivable computation | M5 | BR-13 | worked example | M | TODO |
-| PAY-02 | Record payment | M5 | BR-13/14, NFR-05 | NEG-17 | L | TODO |
-| PAY-03 | Reverse payment | M5 | BR-14 | NEG-18 | M | TODO |
-| PAY-04 | Debt lookup | M5 | BR-13 | NEG-20 | M | TODO |
+| SAL-07 | Order tracking/update | M5 | BR-13, §5 conflict | NEG-24 | M | DONE |
+| SAL-08 | Surcharges | M5 | BR-13 | NEG-16 | M | DONE |
+| SAL-09 | Cancel before execution | M5 (hooks to M6-M8) | BR-15 | NEG-19 | M | DONE |
+| PAY-01 | Receivable computation | M5 | BR-13 | worked example | M | DONE |
+| PAY-02 | Record payment | M5 | BR-13/14, NFR-05 | NEG-17 | L | DONE |
+| PAY-03 | Reverse payment | M5 | BR-14 | NEG-18 | M | DONE |
+| PAY-04 | Debt lookup | M5 | BR-13 | NEG-20 | M | DONE |
 | TRN-01 | Fleet and drivers | M6 | BR-08, BR-16 | NEG-07/08 | M | TODO |
 | TRN-02 | Dispatch/reassign | M6 | BR-07/08 | NEG-06/07/08 | L | TODO |
 | TRN-03 | Pickup and transit | M6 | BR-09 | NEG-09 | M | TODO |
