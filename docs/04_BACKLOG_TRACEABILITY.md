@@ -36,12 +36,12 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | RNT-03 | Handover report | M7 | BR-09, NFR-07 | NEG-06/11 | M | DONE |
 | RNT-04 | Return | M7 | BR-09 | NEG-10/11 | M | DONE |
 | RNT-05 | Complete rental | M7 | BR-06 | E2E-02 | S | DONE |
-| WHS-01 | Create lot | M8 | BR-10 | NEG-14 | M | TODO |
-| WHS-02 | Inbound documents | M8 | BR-11, NFR-05 | NEG-12 | L | TODO |
-| WHS-03 | Partial outbound | M8 | BR-11, NFR-05 | NEG-12 | L | TODO |
-| WHS-04 | Stock lookup and transport link | M8 | BR-10 | NEG-14 | M | TODO |
-| WHS-05 | Adjustments | M8 | BR-12 | NEG-13 | L | TODO |
-| WHS-06 | Close warehouse service | M8 | BR-11 | NEG-15 | S | TODO |
+| WHS-01 | Create lot | M8 | BR-10 | NEG-14 | M | DONE |
+| WHS-02 | Inbound documents | M8 | BR-11, NFR-05 | NEG-12 | L | DONE |
+| WHS-03 | Partial outbound | M8 | BR-11, NFR-05 | NEG-12 | L | DONE |
+| WHS-04 | Stock lookup and transport link | M8 | BR-10 | NEG-14 | M | DONE |
+| WHS-05 | Adjustments | M8 | BR-12 | NEG-13 | L | DONE |
+| WHS-06 | Close warehouse service | M8 | BR-11 | NEG-15 | S | DONE |
 | ADM-05 | Dashboard | M9 | BR-06, BR-10, BR-13 | NEG-20 | M | TODO |
 | ADM-06 | CSV export (Should) | M9 | NFR-01 | formula-safety test | S | TODO |
 
@@ -64,7 +64,7 @@ Stage 2 integration hooks (Phase 1 deliverables; contract = `12_AI_INTEGRATION_C
 | AI-H01 | `service_credentials`, issue/revoke (ADM), guard trigger | M0b / M1 | DB-36; revoke effective next request | DONE |
 | AI-H02 | Delegation verification; effective rights = live roles ∩ scopes; audit `on_behalf_of_user_id` | M1 | permission matrix with delegation | DONE |
 | AI-H03 | `entry_source` / `ai_run_id` on clarification, communication, detail writes | M2 | DB-37; API pairing test | DONE |
-| AI-H04 | Outbox emitter + trigger #31 + domain events per catalog | M0b + each module milestone | DB-38/39; per-event tests | TODO |
+| AI-H04 | Outbox emitter + trigger #31 + domain events per catalog | M0b + each module milestone | DB-38/39; per-event tests | DONE |
 | AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | IN_PROGRESS |
 | AI-H06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 | DONE |
 | AI-H08 | Read API additions (filters, completeness, timeline, `allowed_actions`, metrics) | M2…M9 | OpenAPI + permission tests | TODO |
