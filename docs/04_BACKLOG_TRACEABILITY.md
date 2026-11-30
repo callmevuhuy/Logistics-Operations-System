@@ -26,11 +26,11 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | PAY-02 | Record payment | M5 | BR-13/14, NFR-05 | NEG-17 | L | DONE |
 | PAY-03 | Reverse payment | M5 | BR-14 | NEG-18 | M | DONE |
 | PAY-04 | Debt lookup | M5 | BR-13 | NEG-20 | M | DONE |
-| TRN-01 | Fleet and drivers | M6 | BR-08, BR-16 | NEG-07/08 | M | TODO |
-| TRN-02 | Dispatch/reassign | M6 | BR-07/08 | NEG-06/07/08 | L | TODO |
-| TRN-03 | Pickup and transit | M6 | BR-09 | NEG-09 | M | TODO |
-| TRN-04 | Delivery and completion | M6 | BR-06, NFR-07 | NEG-09 | M | TODO |
-| TRN-05 | Incidents and delays | M6 | BR-09 | NEG-10 | M | TODO |
+| TRN-01 | Fleet and drivers | M6 | BR-08, BR-16 | NEG-07/08 | M | DONE |
+| TRN-02 | Dispatch/reassign | M6 | BR-07/08 | NEG-06/07/08 | L | DONE |
+| TRN-03 | Pickup and transit | M6 | BR-09 | NEG-09 | M | DONE |
+| TRN-04 | Delivery and completion | M6 | BR-06, NFR-07 | NEG-09 | M | DONE |
+| TRN-05 | Incidents and delays | M6 | BR-09 | NEG-10 | M | DONE |
 | RNT-01 | Search and hold vehicle | M7 | BR-07/08 | NEG-06/07 | M | TODO |
 | RNT-02 | Change/release hold | M7 | BR-08 | NEG-08 | M | TODO |
 | RNT-03 | Handover report | M7 | BR-09, NFR-07 | NEG-06/11 | M | TODO |

@@ -439,7 +439,10 @@ def mark_order_completed_if_ops_done(
         select(Surcharge).where(Surcharge.order_id == order.id, Surcharge.status == "PENDING")
     )
     if pending_sur is not None:
-        return order
+        raise ConflictError(
+            "Pending surcharges must be decided before completing the order.",
+            code="PENDING_SURCHARGE_BLOCKS_COMPLETE",
+        )
     order.status = "COMPLETED"
     order.completed_at = now_ts
     order.completed_by_id = actor.user_id
