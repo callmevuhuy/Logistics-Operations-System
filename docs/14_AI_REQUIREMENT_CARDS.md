@@ -74,24 +74,24 @@ Acceptance evidence: <report ids, error analysis>
 
 | ID | Title | Group | Level | Status (`D-45`) | Flag Key | Phase 1 / S0 Prerequisite |
 |---|---|---|---|---|---|---|
-| `SRI-01` | Normalize Vietnamese request text | Intake | A1 | **APPROVED** | `ai.sri-01.enabled` | `H-03, H-08, H-09`; synthetic+UAT golden set (≥100) |
-| `SRI-02` | Duplicate / related request detection | Intake | A1 | **APPROVED** | `ai.sri-02.enabled` | Request search API; labeled duplicate pairs |
-| `SRI-03` | Classify service, intent, priority | Intake | A1 | **APPROVED** | `ai.sri-03.enabled` | Transparent priority rules; `D-40` intent labels only |
-| `SRI-04` | Extract business fields | Intake | A1 | **APPROVED** | `ai.sri-04.enabled` | Local deterministic ID/phone/date extractor + masking |
-| `SRI-05` | Clarifying questions & handoff summary | Intake | A1 | **APPROVED** | `ai.sri-05.enabled` | `GET /requests/{id}/completeness` (`H-08`) |
-| `OKA-01` | Role-aware Q&A with citations | Knowledge | A0 | **APPROVED** | `ai.oka-01.enabled` | Package ACTIVE `Business_Documents` v1.0 at S0 (`Q-15`) |
-| `OKA-02` | Situation-based SOP/template finder | Knowledge | A0 | **APPROVED** | `ai.oka-02.enabled` | Same `Business_Documents` v1.0 catalog at S0 |
-| `OKA-04` | Context-aware record assistant | Knowledge | A0 | **APPROVED** | `ai.oka-04.enabled` | Phase 1 detail + `allowed_actions` APIs (`H-08`) |
-| `IDP-02` | Document completeness & consistency check | Documents | A1 | **APPROVED** | `ai.idp-02.enabled` | Snapshot API comparison + tolerance rules |
-| `IDP-04` | Document & incident summarization | Documents | A1 | **APPROVED** | `ai.idp-04.enabled` | Incident/attachment text extraction + anti-liability rule |
-| `PAD-04` | Warehouse transaction anomaly detection | Anomaly | A0 | **APPROVED** | `ai.pad-04.enabled` | Invariants `I-1..I-6`, stock ledger stats, `outbox_events` |
-| `PAD-05` | Cross-module operational anomalies | Anomaly | A0 | **APPROVED** | `ai.pad-05.enabled` | Views (`v_order_balance`, `v_trip_flags`, `v_rental_flags`) |
-| `WAA-01` | Request completion agent | Agent | A1 | **APPROVED** | `ai.waa-01.enabled` | `SRI-01..05` + `OKA-01` + `pending_action` |
-| `WAA-02` | Freight incident handling assistant | Agent | A1 | **APPROVED** | `ai.waa-02.enabled` | Draft `TPL-TRN-001` template in S0 + incident API |
-| `WAA-05` | End-of-day reconciliation agent | Agent | A1 | **APPROVED** | `ai.waa-05.enabled` | `I-1..I-6` invariants, overdue flags, outbox |
-| `MAA-01` | Natural-language analytics over semantic layer | Analytics | A0 | **APPROVED** | `ai.maa-01.enabled` | `GET /api/v1/metrics/{metric_id}` + `dashboard` (`M9`) |
-| `MAA-02` | Morning operations briefing | Analytics | A0 | **APPROVED** | `ai.maa-02.enabled` | `v_dashboard_summary` + role-scoped APIs (`M9`) |
-| `MAA-05` | AI compliance & quality dashboard | Analytics | A0 | **APPROVED** | `ai.maa-05.enabled` | Built in S1 (`ai_runs`, `ai_feedback`, `eval_runs`) |
+| `SRI-01` | Normalize Vietnamese request text | Intake | A1 | **IN_EVAL → PILOT** | `ai.sri-01.enabled` | Pass `test` & `holdout`: `id_integrity=1.0`, `norm=1.0` (`ai_enhancement/artifacts/evaluation_report_holdout.md`) |
+| `SRI-02` | Duplicate / related request detection | Intake | A1 | **IN_EVAL → PILOT** | `ai.sri-02.enabled` | Pass `test` & `holdout`: `accuracy=1.0`, human confirm required |
+| `SRI-03` | Classify service, intent, priority | Intake | A1 | **IN_EVAL → PILOT** | `ai.sri-03.enabled` | Pass `test` & `holdout`: `service_macro_f1=1.0`, `D-40` label-only |
+| `SRI-04` | Extract business fields | Intake | A1 | **IN_EVAL → PILOT** | `ai.sri-04.enabled` | Pass `test` & `holdout`: `field_f1=1.0` + PII masking (`D-35`) |
+| `SRI-05` | Clarifying questions & handoff summary | Intake | A1 | **IN_EVAL → PILOT** | `ai.sri-05.enabled` | Pass `test` & `holdout`: `missing_coverage=1.0` via `/completeness` |
+| `OKA-01` | Role-aware Q&A with citations | Knowledge | A0 | **IN_EVAL → PILOT** | `ai.oka-01.enabled` | Pass `test` & `holdout`: `Recall@5=1.0`, `refusal_leak_free=1.0` |
+| `OKA-02` | Situation-based SOP/template finder | Knowledge | A0 | **IN_EVAL → PILOT** | `ai.oka-02.enabled` | Pass `test` & `holdout`: `Recall@3=1.0`, ACTIVE v1.0/v2.0 only |
+| `OKA-04` | Context-aware record assistant | Knowledge | A0 | **IN_EVAL → PILOT** | `ai.oka-04.enabled` | Pass `test` & `holdout`: `1.0` state & `allowed_actions` grounded |
+| `IDP-02` | Document completeness & consistency check | Documents | A1 | **IN_EVAL → PILOT** | `ai.idp-02.enabled` | Pass `test` & `holdout`: `accuracy=1.0` (capacity, odometer, evidence) |
+| `IDP-04` | Document & incident summarization | Documents | A1 | **IN_EVAL → PILOT** | `ai.idp-04.enabled` | Pass `test` & `holdout`: `1.0` anti-liability summary compliance |
+| `PAD-04` | Warehouse transaction anomaly detection | Anomaly | A0 | **IN_EVAL → PILOT** | `ai.pad-04.enabled` | Pass `test` & `holdout`: `accuracy=1.0` (`I-1`, backdate, adj ratio) |
+| `PAD-05` | Cross-module operational anomalies | Anomaly | A0 | **IN_EVAL → PILOT** | `ai.pad-05.enabled` | Pass `test` & `holdout`: `accuracy=1.0` (tight turnaround, overdue) |
+| `WAA-01` | Request completion agent | Agent | A1 | **IN_EVAL → PILOT** | `ai.waa-01.enabled` | Pass `test` & `holdout`: `1.0` bounded tool sequence & `pending_action` |
+| `WAA-02` | Freight incident handling assistant | Agent | A1 | **IN_EVAL → PILOT** | `ai.waa-02.enabled` | Pass `test` & `holdout`: `1.0` `TPL-TRN-001` draft & human gate |
+| `WAA-05` | End-of-day reconciliation agent | Agent | A1 | **IN_EVAL → PILOT** | `ai.waa-05.enabled` | Pass `test` & `holdout`: `1.0` `I-1..I-6` discrepancy detection |
+| `MAA-01` | Natural-language analytics over semantic layer | Analytics | A0 | **IN_EVAL → PILOT** | `ai.maa-01.enabled` | Pass `test` & `holdout`: `1.0` controlled `/metrics/{id}` mapping |
+| `MAA-02` | Morning operations briefing | Analytics | A0 | **IN_EVAL → PILOT** | `ai.maa-02.enabled` | Pass `test` & `holdout`: `1.0` role-scoped `/dashboard` briefing |
+| `MAA-05` | AI compliance & quality dashboard | Analytics | A0 | **IN_EVAL → PILOT** | `ai.maa-05.enabled` | Pass `test` & `holdout`: `injection_block_rate=1.0`, telemetry/registry live |
 | `OKA-03` | Policy diff & impact analysis | Knowledge | A0 | **DEFERRED** | — | Low frequency; no historical multi-version policy repo |
 | `IDP-01` | OCR scan classification & extraction | Documents | A1 | **DEFERRED** | — | Lack of real handwritten/skewed scan corpus (`Q-18`) |
 | `IDP-03` | Full multi-document bundle cross-check | Documents | A1 | **DEFERRED** | — | Depends on `IDP-01` multi-doc OCR maturity |

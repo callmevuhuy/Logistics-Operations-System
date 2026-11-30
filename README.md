@@ -201,19 +201,38 @@ alembic upgrade head
 
 ---
 
-## 5. Giai đoạn 2 (Stage 2 — AI Enhancement)
+## 5. Giai đoạn 2 (Stage 2 — AI Enhancement — ĐÃ TRIỂN KHAI HOÀN CHỈNH 18/18)
 
-Giai đoạn 2 được thiết kế dưới dạng dịch vụ độc lập (`ai_enhancement/`) kết nối với Phase 1 qua hợp đồng chuẩn tại [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md):
+Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc lập `ai_enhancement/` (có môi trường ảo riêng `ai_enhancement/.venv` để Phase 1 không chứa bất kỳ thư viện AI/LLM nào) và kết nối với Phase 1 qua hợp đồng chuẩn tại [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md):
 
-- **Phạm vi đã chốt (`D-45` — 18/28 chức năng AI):**
-  - *Tiếp nhận thông minh (5):* `SRI-01`, `SRI-02`, `SRI-03`, `SRI-04`, `SRI-05`
-  - *Trợ lý tri thức & SOP (3):* `OKA-01`, `OKA-02`, `OKA-04`
-  - *Kiểm tra chứng từ & bảng kê (2):* `IDP-02`, `IDP-04`
-  - *Cảnh báo bất thường & kiểm tra lịch (2):* `PAD-04`, `PAD-05`
-  - *Agent quy trình có kiểm soát (3):* `WAA-01`, `WAA-02`, `WAA-05`
-  - *Báo cáo điều hành & giám sát AI (3):* `MAA-01`, `MAA-02`, `MAA-05`
-- **Chế độ Dual-Backend học thuật (`D-46`, `D-47`, `D-49`):** Chạy song song **Gemini Developer API** (`google-genai` với đầy đủ cơ chế chống treo retry, chuyển đổi OpenAPI Schema, fallback `ThinkingConfig`, live model discovery & multi-hop failover 404/503/504, che khóa `AIza...`) và **chế độ `rule` offline deterministic** (không cần API key/internet khi chạy test hoặc bảo vệ đồ án).
-- **Quy tắc an toàn bất biến:** Giữ nguyên toàn bộ quy tắc nghiệp vụ SRS/BR, PII masking nội bộ (`D-35`), phân quyền ủy quyền `roles ∩ scopes` (`D-30`), và mức tự động hóa A0/A1 (con người luôn là người xác nhận cuối qua endpoint Phase 1).
+- **Phạm vi đã triển khai & nghiệm thu (`D-45` — 18/28 chức năng AI ở trạng thái `IN_EVAL → PILOT`):**
+  - *Tiếp nhận thông minh (`SRI-01..05`):* Chuẩn hóa bảo toàn định danh, phát hiện trùng lặp, phân loại dịch vụ/ý định/ưu tiên (`D-40`), trích xuất thực thể tiếng Việt cục bộ (`D-35`), sinh câu hỏi làm rõ theo `/completeness`.
+  - *Trợ lý tri thức & SOP (`OKA-01, OKA-02, OKA-04`):* RAG cục bộ phân mảnh H2 + bundle SHA-256 + rollback nóng (`active_index.json`), lọc quyền `public/staff/mgr_admin`, giải xung đột `ACTIVE`/`SUPERSEDED`, trích dẫn `[DOC_ID §SECTION vX.Y]`, từ chối trung thực khi thiếu căn cứ.
+  - *Kiểm tra chứng từ & bảng kê (`IDP-02, IDP-04`):* Đối chiếu cân nặng/tải trọng/odometer/chứng từ PDF và tóm tắt sự cố chống tự nhận trách nhiệm pháp lý.
+  - *Cảnh báo bất thường (`PAD-04, PAD-05`):* Bắt lệch tồn kho `I-1`, nhập trễ, điều chỉnh cao, lịch xe sát giờ (`BR-09`), đơn hoàn tất còn nợ quá hạn.
+  - *Agent quy trình có kiểm soát (`WAA-01, WAA-02, WAA-05`):* Orchestrator giới hạn bước/retry + JSON Schema & RBAC Dispatcher + luồng nháp A1 `pending_action` (con người xác nhận cuối qua Phase 1 API với `Idempotency-Key` & `entry_source=AI_ASSISTED`).
+  - *Báo cáo điều hành & giám sát AI (`MAA-01, MAA-02, MAA-05`):* Hỏi đáp phân tích bám 100% số liệu từ `/api/v1/metrics/{id}`, báo cáo đầu ngày theo vai trò, watermark consumer cho `outbox_events`, và bảng điều khiển `MAA-05` theo dõi chất lượng/độ trễ/token/cảnh báo.
+- **Chế độ Dual-Backend học thuật (`D-46`, `D-47`, `D-49`):** Hỗ trợ cả **Gemini Developer API** (áp dụng đủ 6 lớp bảo vệ: tắt retry ẩn SDK, chuyển đổi OpenAPI Schema + fallback plain-JSON, `ThinkingConfig` theo dòng model, auto-discovery + multi-hop failover 404/503/504, che khóa `AIza...`, Round-1 safety gate) và **chế độ `rule` offline deterministic** (mặc định, chạy 100% không cần mạng/API key).
+
+### Chạy dịch vụ & kiểm thử Stage 2 (`ai_enhancement/`)
+
+```powershell
+# 1. Tạo virtualenv riêng cho Stage 2 (chạy 1 lần)
+python -m venv ai_enhancement\.venv
+.\ai_enhancement\.venv\Scripts\pip install -e "ai_enhancement[dev]"
+
+# 2. Chạy AI Gateway (tùy chọn bật Gemini bằng biến AI_LLM_BACKEND=gemini và GEMINI_API_KEY)
+.\ai_enhancement\.venv\Scripts\uvicorn ai_enhancement.gateway.app:create_ai_gateway_app --factory --host 127.0.0.1 --port 8100
+
+# 3. Kiểm tra lint, type strict, unit/contract/security tests Stage 2
+.\ai_enhancement\.venv\Scripts\ruff check --config ai_enhancement\pyproject.toml ai_enhancement
+.\ai_enhancement\.venv\Scripts\mypy --config-file ai_enhancement\pyproject.toml ai_enhancement
+.\ai_enhancement\.venv\Scripts\python -m pytest -q ai_enhancement\tests
+
+# 4. Chạy bộ đánh giá tự động 18/18 chức năng (xuất báo cáo & model cards trong ai_enhancement/artifacts/)
+.\ai_enhancement\.venv\Scripts\python -m ai_enhancement.eval run --requirement ALL --split test --backend rule
+.\ai_enhancement\.venv\Scripts\python -m ai_enhancement.eval run --requirement ALL --split holdout --backend rule
+```
 
 ---
 
