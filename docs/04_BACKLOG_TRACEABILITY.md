@@ -15,10 +15,10 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | PUB-01 | Public company/service pages | M3 | NFR-06, BR-18 | NEG-23 | M | DONE |
 | PUB-02 | Submit service request | M3 | BR-01, BR-02, NFR-05, NFR-12 | NEG-01 | M | DONE |
 | PUB-03 | Receipt code and token | M3 | BR-01, NFR-03 | NEG-01/02 | S | DONE |
-| SAL-04 | Draft/issue quote (+PDF) | M4 | BR-01, BR-03, BR-04 | NEG-04 | L | TODO |
-| SAL-05 | Quote versions and responses | M4 | BR-04, NFR-07 | NEG-04 | M | TODO |
-| SAL-06 | Accept quote → order | M4 | BR-01, BR-05, NFR-05 | NEG-05 | L | TODO |
-| PUB-04 | Public tracking | M4 | BR-01, BR-18, NFR-03 | NEG-02 | M | TODO |
+| SAL-04 | Draft/issue quote (+PDF) | M4 | BR-01, BR-03, BR-04 | NEG-04 | L | DONE |
+| SAL-05 | Quote versions and responses | M4 | BR-04, NFR-07 | NEG-04 | M | DONE |
+| SAL-06 | Accept quote → order | M4 | BR-01, BR-05, NFR-05 | NEG-05 | L | DONE |
+| PUB-04 | Public tracking | M4 | BR-01, BR-18, NFR-03 | NEG-02 | M | DONE |
 | SAL-07 | Order tracking/update | M5 | BR-13, §5 conflict | NEG-24 | M | TODO |
 | SAL-08 | Surcharges | M5 | BR-13 | NEG-16 | M | TODO |
 | SAL-09 | Cancel before execution | M5 (hooks to M6-M8) | BR-15 | NEG-19 | M | TODO |

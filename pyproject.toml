@@ -56,6 +56,10 @@ warn_unused_configs = true
 plugins = ["pydantic.mypy"]
 exclude = ["migrations/versions"]
 
+[[tool.mypy.overrides]]
+module = ["reportlab.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = [
     "tests/unit",

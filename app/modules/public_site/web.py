@@ -15,6 +15,7 @@ from app.core.errors import AppError, ValidationAppError
 from app.core.security import parse_client_ip
 from app.modules.public_site import service as pub_service
 from app.modules.public_site.schemas import PublicSubmitRequest
+from app.modules.public_site.tracking import lookup_public_status
 from app.modules.requests.schemas import (
     RentalDetailInput,
     TransportDetailInput,
@@ -224,3 +225,39 @@ def web_public_request_submit(
         context={"receipt": receipt},
         status_code=201,
     )
+
+
+@router.get("/track", response_class=HTMLResponse)
+def web_public_track_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="public_track.html",
+        context={"code": "", "result": None, "error": None},
+    )
+
+
+@router.post("/track", response_class=HTMLResponse)
+def web_public_track_submit(
+    request: Request,
+    code: str = Form(...),
+    lookup_token: str = Form(""),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    raw_ip = request.headers.get("X-Forwarded-For") or (
+        request.client.host if request.client else None
+    )
+    client_ip = parse_client_ip(raw_ip) or "127.0.0.1"
+    try:
+        res = lookup_public_status(db, client_ip=client_ip, code=code, raw_token=lookup_token)
+        return templates.TemplateResponse(
+            request=request,
+            name="public_track.html",
+            context={"code": code, "result": res, "error": None},
+        )
+    except AppError as exc:
+        return templates.TemplateResponse(
+            request=request,
+            name="public_track.html",
+            context={"code": code, "result": None, "error": exc.message},
+            status_code=exc.http_status,
+        )

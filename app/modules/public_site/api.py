@@ -16,6 +16,11 @@ from app.modules.public_site.schemas import (
     PublicReceiptOut,
     PublicSubmitRequest,
 )
+from app.modules.public_site.tracking import (
+    PublicTrackInput,
+    PublicTrackOut,
+    lookup_public_status,
+)
 
 admin_cms_router = APIRouter(prefix="/admin/cms", tags=["cms-admin"])
 public_api_router = APIRouter(prefix="/public", tags=["public"])
@@ -98,3 +103,19 @@ def api_submit_public_request(
         payload=payload,
     )
     return PublicReceiptOut(**data)
+
+
+@public_api_router.post("/track", response_model=PublicTrackOut)
+def api_public_track(
+    payload: PublicTrackInput,
+    request: Request,
+    x_lookup_token: str | None = Header(default=None, alias="X-Lookup-Token"),
+    db: Session = Depends(get_db),
+) -> PublicTrackOut:
+    """Public request/order tracking lookup via POST body or header (PUB-04, NFR-03)."""
+    raw_ip = request.headers.get("X-Forwarded-For") or (
+        request.client.host if request.client else None
+    )
+    client_ip = parse_client_ip(raw_ip) or "127.0.0.1"
+    raw_token = payload.lookup_token or x_lookup_token
+    return lookup_public_status(db, client_ip=client_ip, code=payload.code, raw_token=raw_token)
