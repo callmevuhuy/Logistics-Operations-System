@@ -55,7 +55,7 @@ DB work packages (milestone M0b, schema authority = `09_ERD_AND_DB_DESIGN.md`):
 | DB-WP2 | Trigger/function set #1–#32 (doc 09 §4.1) + views §4.3 | DB-01..DB-33, DB-36..DB-40 | DONE |
 | DB-WP3 | Invariant/reconciliation queries I-1..I-9 | DB-34 property test | DONE |
 | DB-WP4 | DB roles, column-level grants, maintenance jobs (§1.1, §4.4) | DB-32, DB-33 | DONE |
-| DB-WP5 | Seed scripts: reference data (roles, catalogs, 3 services), UAT, perf (`seed_perf.py`) | counts per 08_Acceptance §2 | TODO |
+| DB-WP5 | Seed scripts: reference data (roles, catalogs, 3 services), UAT, perf (`seed_perf.py`) | counts per 08_Acceptance §2 | DONE |
 
 Stage 2 integration hooks (Phase 1 deliverables; contract = `12_AI_INTEGRATION_CONTRACT.md` §12; no AI logic):
 

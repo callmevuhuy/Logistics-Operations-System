@@ -582,6 +582,7 @@ def post_warehouse_doc(
             fn=_op,
         )
         session.commit()
+        session.expire_all()
     except DBAPIError as exc:
         session.rollback()
         raise translate_db_error(exc) from exc
@@ -653,8 +654,10 @@ def create_adjustment_request(
     lot = session.get(WarehouseLot, lot_id)
     if lot is None:
         raise NotFoundError("Warehouse lot not found.")
-    order = session.get(ServiceOrder, lot.order_id)
-    if order is None or order.status != "IN_PROGRESS":
+    order_status = session.scalar(
+        select(ServiceOrder.status).where(ServiceOrder.id == lot.order_id)
+    )
+    if order_status != "IN_PROGRESS":
         raise ConflictError(
             "Adjustments are only allowed while the warehouse order is IN_PROGRESS.",
             code="ADJUSTMENT_REQUIRES_IN_PROGRESS",
@@ -699,8 +702,10 @@ def create_adjustment_request(
         )
 
     if payload.adjustment_type == "REDUCE_INBOUND":
-        ll = session.get(LotLine, src_line.lot_line_id)
-        if ll is not None and ll.on_hand - payload.quantity < 0:
+        cur_on_hand = session.scalar(
+            select(LotLine.on_hand).where(LotLine.id == src_line.lot_line_id)
+        )
+        if cur_on_hand is not None and cur_on_hand - payload.quantity < 0:
             raise ConflictError(
                 "Reduction exceeds current available stock on hand.",
                 code="STOCK_INSUFFICIENT",
