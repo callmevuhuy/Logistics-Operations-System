@@ -49,6 +49,8 @@ Status: ACCEPTED (default, owner may override) | OPEN. When the owner overrides,
 | D-42 | Incomplete `INTERNAL` requests (`D-17`) still require contact basics (customer/org name, contact person, phone) per SRS §5 (resolves `Q-12`) | Owner confirmation (2026-11-30) |
 | D-43 | Local PostgreSQL 16 role mapping: `logistics_app` acts as `app_owner` (migrations/object owner), `app_rw` for runtime & `tests/db`, `app_ro_analytics` for read-only reporting/Stage 2 exports | Local DB setup confirmed with owner (2026-11-30) |
 | D-44 | Relax `outbox_events.ck_outbox_event_type` prefix to `^[a-z_]+(\.[a-z_]+)+$` via migration `0011` | Trigger #31 emits `cancel_request.status_changed`, which contains an underscore before the dot |
+| D-45 | **Stage 2 Approved Scope (18/28 AI requirements):** Approve `SRI-01..05` (5), `OKA-01/02/04` (3), `IDP-02/04` (2), `PAD-04/05` (2), `WAA-01/02/05` (3), `MAA-01/02/05` (3). Defer 10 high-risk/blocked items (`IDP-01/03`, `OKA-03`, `PAD-01/02/03`, `WAA-03/04`, `MAA-03/04`) | Owner approval (2026-11-30): target ~2/3 scope with highest success probability & lowest data/entity risk |
+| D-46 | **Stage 2 LLM Provider:** Plan external Gemini API integration behind provider-agnostic `LLMClient` adapter with strict local PII masking (`D-35`), paid/non-training tier, JSON schema output, token budget limits, and manual kill-switch fallback | Owner direction (2026-11-30) resolving `Q-16` direction |
 
 ## Assumptions (SRS silent)
 - A-01 Referenced POL/SOP/TPL/FAQ/GUIDE/ORG documents are not available; rules are taken only from the 9 SRS PDFs. Templates (handover/receipt forms) are implemented with fields named in SRS user stories.
@@ -75,9 +77,9 @@ Status: ACCEPTED (default, owner may override) | OPEN. When the owner overrides,
 | Q-11 | Warehouse requests from the website: is `expected_outbound_at` required, or only `expected_inbound_at`? (PUB-02 says "thời gian nhập/xuất dự kiến") | RESOLVED → D-41 (only `expected_inbound_at` required) |
 | Q-12 | For INTERNAL incomplete requests, may contact basics (name/contact person/phone) also be missing? | RESOLVED → D-42 (No — always required per SRS §5) |
 | Q-13 | `audit_log` retention: how long are old monthly partitions kept online before archive? | 24 months online, then detach/archive |
-| Q-14 | Can you provide "Yêu cầu Mock Project Stage 2" (mandatory scope, rubric, deadline)? | Recommended tier T1 (doc 10 §5) |
-| Q-15 | Can you provide `Business_Documents` (policy/SOP/template/FAQ/company profile)? (same as Q-01, now blocking OKA/WAA) | T1 runs without OKA-01/WAA-01 |
-| Q-16 | May LLM/embedding services be hosted externally? Budget? Local GPU? | Provider-agnostic adapter, masking on, no model chosen |
+| Q-14 | Can you provide "Yêu cầu Mock Project Stage 2" (mandatory scope, rubric, deadline)? | RESOLVED → D-45 (18/28 approved Stage 2 requirements locked in) |
+| Q-15 | Can you provide `Business_Documents` (policy/SOP/template/FAQ/company profile)? (same as Q-01, now blocking OKA/WAA) | Package ACTIVE v1.0 baseline pack from SRS + CMS in S0 for `OKA-01/02/04` & `WAA-01/02` unless real docs provided |
+| Q-16 | May LLM/embedding services be hosted externally? Budget? Local GPU? | RESOLVED direction → D-46 (Gemini API paid/non-training tier + local PII masking behind `LLMClient`); finalize daily token/cost budget in S0 |
 | Q-17 | Who plays Product Owner, Process Owner, Data Steward, labelers? | Team members share roles, recorded in each card |
 | Q-18 | Is there real historical data, or only synthetic? | Synthetic only, labelled as such |
 | Q-19 | Team size and calendar for Stage 2? | No calendar conversion yet |

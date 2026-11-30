@@ -36,6 +36,18 @@ DoD của mọi story Phase 1 có thêm: sự kiện outbox được phát và c
 
 Thứ tự: S0 → S1 → (S2 ∥ S3) → S4 → S5 → S6 → S8; S7 chen vào khi đủ điều kiện. MAA-05 bắt đầu ngay từ S1 vì mọi use case đều ghi trace/feedback vào đó.
 
+## 2.1 Phạm vi chốt Stage 2 (`D-45` — 18/28 chức năng) & Gemini API (`D-46`)
+
+- **18 yêu cầu `APPROVED`:**
+  - `S1`: `MAA-05` + Phase 1.1 UI proxy slots (`H-09`) + Gemini `LLMClient` adapter + PII masking gateway + AI database (`ai_enhancement`).
+  - `S2`: Golden eval sets + non-ML baselines cho nhóm `SRI`, `OKA`, `IDP`, `WAA`, `MAA`.
+  - `S3`: RAG Knowledge Base (`Business_Documents` v1.0 từ SRS + CMS + `TPL-TRN-001`) → `OKA-01`, `OKA-02`, `OKA-04`.
+  - `S4`: NLP tiếp nhận → `SRI-01`, `SRI-02`, `SRI-03`, `SRI-04`, `SRI-05` (Gemini Flash + local deterministic ID extractor).
+  - `S5`: Agent quy trình → `WAA-01`, `WAA-02`, `WAA-05` (ưu tiên `WAA-05` đối soát `I-1..I-6` rủi ro ~0).
+  - `S6`: Báo cáo, chứng từ rule & bất thường → `IDP-02`, `IDP-04`, `PAD-04`, `PAD-05`, `MAA-01`, `MAA-02`.
+  - `S7`: **Bỏ qua** toàn bộ 10 mục `DEFERRED` (`OKA-03`, `IDP-01/03`, `PAD-01..03`, `WAA-03/04`, `MAA-03/04`).
+  - `S8`: Injection test, role matrix chéo, p95 ≤ 8s, diễn tập kill switch/rollback & model cards cho đủ 18 mục.
+
 ## 3. Vòng đời một yêu cầu AI
 
 `PROPOSED → APPROVED` (thẻ đủ 7 mục) `→ IN_BUILD → IN_EVAL` (đạt ngưỡng trên tập test, không dùng dev) `→ PILOT` (nhóm người dùng qua `allowed_roles`) `→ LIVE` hoặc `RETIRED` (tắt flag, giữ dữ liệu theo quy định). Mọi bước chuyển ghi vào registry.

@@ -16,4 +16,4 @@ Python 3.12 (`.venv`, zero AI/LLM dependencies in Phase 1) · PostgreSQL 16.16 r
 - **Reporting, NFRs & Release (`M9 → M10`):** Role-scoped dashboard + `/api/v1/metrics/{id}` (`H-08`), formula-safe CSV exports (`ADM-06`), audit & flag web UI, UAT/perf seeds (`DB-WP5`), backup/restore invariants (`NFR-09`), `docs/runbook.md`, parameterized RBAC/security/perf test sweeps.
 
 ## Next
-Phase 1 is closed and ready for Stage 2 (`AGENTS_STAGE2.md`, separate service package `ai_enhancement/` consuming Phase 1 REST APIs & `outbox_events`).
+Phase 1 is closed (`3356bde` README rewritten; tag `phase1-v1.0.0`). Stage 2 scope is locked at **18 / 28 APPROVED AI features** (`D-45`) with planned **Gemini API** integration (`D-46`), ready to begin **S0 → S1** (`ai_enhancement/` + Phase 1.1 `H-09` slot proxy) per `AGENTS_STAGE2.md`.

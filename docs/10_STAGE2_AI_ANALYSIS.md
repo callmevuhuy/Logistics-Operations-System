@@ -112,10 +112,28 @@ Phụ thuộc: WAA-01 ← SRI-01..05 + OKA-01; MAA-05 ← toàn bộ (cung cấp
 
 | ID | Câu hỏi | Mặc định đang dùng |
 |---|---|---|
-| Q-14 | Cung cấp "Yêu cầu Mock Project Stage 2" (phạm vi bắt buộc, rubric, hạn nộp)? | Dùng phạm vi đề xuất T1 |
-| Q-15 | Cung cấp `Business_Documents` (policy/SOP/template/FAQ/hồ sơ công ty)? | T1 chạy không có OKA-01/WAA-01 |
-| Q-16 | Được dùng LLM/embedding trên đám mây không? Ngân sách? Có GPU local? | Adapter trung lập nhà cung cấp; che PII; chưa chọn model |
+| Q-14 | Cung cấp "Yêu cầu Mock Project Stage 2" (phạm vi bắt buộc, rubric, hạn nộp)? | **Đã chốt theo D-45:** Chọn 18/28 yêu cầu (2/3 phạm vi, rủi ro thấp nhất) |
+| Q-15 | Cung cấp `Business_Documents` (policy/SOP/template/FAQ/hồ sơ công ty)? | Soạn gói `Business_Documents` v1.0 chuẩn từ SRS + CMS ở bước S0 để mở khóa OKA/WAA |
+| Q-16 | Được dùng LLM/embedding trên đám mây không? Ngân sách? Có GPU local? | **Đã chốt hướng D-46:** Dùng Gemini API (paid tier, không giữ liệu train) qua `LLMClient` adapter + che PII local |
 | Q-17 | Ai đóng vai Product Owner, Process Owner, Data Steward, người gán nhãn? | Bạn/đội tạm kiêm nhiệm, ghi rõ trong thẻ yêu cầu |
 | Q-18 | Có dữ liệu thật/lịch sử, hay chỉ dữ liệu tổng hợp? | Chỉ tổng hợp, có đánh dấu |
 | Q-19 | Quy mô đội và mốc thời gian cho Stage 2? | Chưa quy đổi lịch |
-| Q-20 | Thông báo sử dụng dữ liệu hiện tại có bao gồm xử lý bằng AI không? | Không giả định; dữ liệu khách thật không dùng đánh giá nếu chưa xác nhận |
+| Q-20 | Thông báo sử dụng dữ liệu hiện tại có bao gồm xử lý bằng AI không? | Không giả định; nâng cấp privacy notice v2.0 nếu bật cho khách thật |
+
+## 8. Quyết định phạm vi đã chốt (`D-45` — 18/28 chức năng & `D-46` Gemini API, 2026-11-30)
+
+Owner chính thức chốt triển khai **18/28 chức năng AI (~64%, đúng ~2/3 danh sách)** theo tiêu chí **tỷ lệ thành công cao nhất + rủi ro dữ liệu/nghiệp vụ thấp nhất**:
+
+- **18 chức năng được duyệt (`APPROVED` trong Registry `14_AI_REQUIREMENT_CARDS.md`):**
+  - **Intake (`5/5`):** `SRI-01`, `SRI-02`, `SRI-03`, `SRI-04`, `SRI-05`
+  - **Knowledge (`3/4`):** `OKA-01`, `OKA-02`, `OKA-04`
+  - **Documents (`2/4`):** `IDP-02`, `IDP-04`
+  - **Anomaly (`2/5`):** `PAD-04`, `PAD-05`
+  - **Agents (`3/5`):** `WAA-01`, `WAA-02`, `WAA-05`
+  - **Analytics & AI Ops (`3/5`):** `MAA-01`, `MAA-02`, `MAA-05`
+- **10 chức năng hoãn/loại (`DEFERRED`):**
+  - Thiếu thực thể Phase 1 (`D-40`): `WAA-03` (khiếu nại), `WAA-04` (đề nghị thay đổi đơn).
+  - Thiếu chuỗi dữ liệu lịch sử thực tế để backtest (`Q-18`): `PAD-01`, `PAD-02`, `PAD-03`, `MAA-03`, `MAA-04`.
+  - Thiếu bộ ảnh scan chữ viết tay đa dạng / phụ thuộc OCR: `IDP-01`, `IDP-03`.
+  - Tần suất dùng rất thấp / thiếu lịch sử nhiều phiên bản policy: `OKA-03`.
+- **LLM Provider (`D-46`):** Dự kiến sử dụng **Gemini API** thông qua interface `LLMClient` trung lập, bắt buộc kèm local PII masking trước khi gọi cloud (`D-35`), JSON schema output, paid tier không dùng dữ liệu để huấn luyện, token budget & circuit breaker.
