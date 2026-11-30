@@ -8,8 +8,12 @@ build/
 dist/
 *.egg-info/
 .venv/
+**/.venv/
 venv/
 ENV/
+ai_enhancement/storage/
+ai_enhancement/artifacts/*.db
+ai_enhancement/artifacts/rag_index/
 
 # Testing / tooling caches
 .pytest_cache/
