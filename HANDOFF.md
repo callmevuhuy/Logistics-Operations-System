@@ -18,5 +18,8 @@ Branch / commit / tag: `main` (Phase 1 tagged `phase1-v1.0.0`; Alembic head = `0
   - `S6 Docs, Anomalies & Analytics (`IDP-02/04`, `PAD-04/05`, `MAA-01/02/05`, `outbox_consumer`)`: Attachment/PDF consistency & anti-liability summaries, warehouse/booking anomaly flags, semantic `/metrics/{id}` QA, role briefings, `ai_runs`/`ai_feedback`/registry telemetry.
   - `S2/S8 Eval & Security`: 11 zero-leakage synthetic datasets (`dev`/`test`/`holdout`), baseline vs AI eval passing **18/18** on both `test` and `holdout` splits (`ai_enhancement/artifacts/evaluation_report_*.md`, `model_cards.md`), 7/7 Stage 2 unit/contract/security tests passing.
 
+## Deliverables
+- [PROJECT_REPORT.md](PROJECT_REPORT.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [README.md](README.md) · [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) · [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md)
+
 ## Next
 Optional: Set `AI_LLM_BACKEND=gemini` + `GEMINI_API_KEY` in `.env` and call `GET /api/llm/check` when ready to demonstrate live Gemini API inference alongside the offline `rule` baseline.

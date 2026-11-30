@@ -2,7 +2,7 @@
 
 > **Ngữ cảnh dự án:** Dự án học thuật xây dựng hệ thống quản lý vận hành nội bộ kết hợp cổng thông tin công khai cho một doanh nghiệp Logistics (đơn vị tiền tệ **VNĐ nguyên**, múi giờ **Asia/Ho_Chi_Minh**), chia làm 2 giai đoạn tách biệt:
 > - **Giai đoạn 1 (Phase 1 + Phase 1.1 — ĐÃ HOÀN THÀNH 100%):** Phần mềm vận hành lõi độc lập, không chứa thư viện AI/LLM, nhưng đã tích hợp đầy đủ các cổng kết nối (hooks `H-01..H-09`) cho Giai đoạn 2.
-> - **Giai đoạn 2 (Stage 2 — SẴN SÀNG TRIỂN KHAI):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`) bổ sung **18/28 chức năng AI** theo chế độ **Dual-Backend (`gemini` + `rule` offline)**, chỉ hoạt động ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
+> - **Giai đoạn 2 (Stage 2 — ĐÃ HOÀN THÀNH 18/18 CHỨC NĂNG AI, tag `stage2-v1.0.0`):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`, `.venv` riêng) bổ sung **18/28 chức năng AI** theo chế độ **Dual-Backend (`gemini` + `rule` offline)**, chỉ hoạt động ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
 
 ---
 
@@ -27,7 +27,7 @@ Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo gi
 
 ### Trạng thái hiện tại
 - **Phase 1 (`M0 → M10`, tag `phase1-v1.0.0`):** Hoàn thành **40/40 user stories** trong SRS, 3 kịch bản E2E (`E2E-01..03`), 24 ca kiểm thử âm (`NEG-01..24`), 12 NFRs.
-- **Cơ sở dữ liệu (PostgreSQL 16, ERD v2.1 + migration `0011`):** 50 bảng, 32 DB triggers, 7 views (`v_order_balance`, `v_lot_stock`, `v_dashboard_*`), ràng buộc chống trùng lịch `EXCLUDE USING gist`, phân quyền tối thiểu 3 role (`logistics_app`, `app_rw`, `app_ro_analytics`).
+- **Cơ sở dữ liệu (PostgreSQL 16, ERD v2.1 + migration `0001..0012`):** 50 bảng, 32 DB triggers, 10 views (7 view vận hành + 3 view ẩn danh `ai_export_*` cho `H-07`), ràng buộc chống trùng lịch `EXCLUDE USING gist`, phân quyền tối thiểu 3 role (`logistics_app`, `app_rw`, `app_ro_analytics`).
 - **Phase 1.1 (Sẵn sàng Stage 2 — Đã hoàn thành):** Đã bổ sung đầy đủ `GET /api/v1/attachments` + `/download` (kiểm quyền theo đối tượng sở hữu + `read:attachments`), `GET /api/v1/bookings`, các route `/requests/{id}/completeness`, `/requests/{id}/timeline`, `/orders/{id}/timeline`, `/api/v1/feature-flags`, sự kiện `surcharge.proposed` & `attachment.added`, và router proxy UI AI thuần HTTP (`H-09`: `GET /ui/ai/slot/{slot}`, `POST /ui/ai/feedback`, kiểm flag trước khi gọi gateway, fail-closed 3s và lọc XSS bằng `nh3`).
 
 ---
@@ -47,10 +47,14 @@ Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo gi
 │   │                    # payments, resources, transport, rental, warehouse, public_site, dashboard,
 │   │                    # exports, attachments, ai_proxy (pure HTTP proxy H-09)
 │   └── web/             # templates Jinja2 + static assets
-├── migrations/          # Alembic revisions (0001..0011) + migrations/sql/ (functions, triggers, views, grants)
+├── ai_enhancement/      # Dịch vụ Stage 2 độc lập (.venv riêng): gateway, rag, intake, agents, documents, anomaly, analytics, eval, tests
+├── migrations/          # Alembic revisions (0001..0012) + migrations/sql/ (functions, triggers, views, grants)
 ├── scripts/             # seed_uat.py, seed_perf.py, backup.sh, restore_check.py
 ├── tests/               # unit/, integration/, db/, concurrency/, e2e/, negative/, security/, perf/
+├── presentation/        # Slide thuyết trình (.pptx) & ghi chú người thuyết trình (SPEAKER_NOTES.md)
 ├── docs/                # Toàn bộ tài liệu phân tích, SRS, ERD, quyết định, lộ trình Phase 1 & Stage 2
+├── PROJECT_REPORT.md    # Báo cáo tổng kết đồ án chi tiết (Phase 1 + Stage 2)
+├── DEMO_SCRIPT.md       # Kịch bản tái lập & demo trực tiếp từ A-Z cho người thứ 3
 ├── Dockerfile           # Container chạy ứng dụng Phase 1
 ├── docker-compose.yml   # Chạy nhanh PostgreSQL 16 + App
 └── HANDOFF.md           # Trạng thái ngắn gọn nhất của dự án (≤1 trang)
@@ -69,8 +73,8 @@ Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo gi
 
 **Windows (PowerShell):**
 ```powershell
-git clone <URL_REPO_CUA_BAN> logistics-ops
-cd logistics-ops
+git clone https://github.com/callmevuhuy/Logistics-Operations-System.git
+cd Logistics-Operations-System
 python -m venv .venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 .\.venv\Scripts\Activate.ps1
@@ -80,8 +84,8 @@ pip install -e ".[dev]"
 
 **Linux / macOS:**
 ```bash
-git clone <URL_REPO_CUA_BAN> logistics-ops
-cd logistics-ops
+git clone https://github.com/callmevuhuy/Logistics-Operations-System.git
+cd Logistics-Operations-System
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
@@ -147,8 +151,8 @@ python scripts/seed_uat.py
 python scripts/restore_check.py
 ```
 
-**Tài khoản mẫu sau khi chạy `scripts/seed_uat.py`** *(chỉ dùng cho demo/học thuật cục bộ, mật khẩu chung: `Password123!`)*:
-- `adm_uat` (`ADM`) · `mgr_uat` (`MGR`) · `sal_uat` (`SAL`) · `dsp_uat` (`DSP`) · `whs_uat` (`WHS`) · `fin_uat` (`FIN`)
+**Tài khoản mẫu sau khi chạy `scripts/seed_uat.py`** *(chỉ dùng cho demo/học thuật cục bộ, mật khẩu mặc định: `UatPass@2026!`)*:
+- `uat_adm` (`ADM`) · `uat_mgr` (`MGR`) · `uat_sal` (`SAL`) · `uat_dsp` (`DSP`) · `uat_whs` (`WHS`) · `uat_fin` (`FIN`) · `uat_dual` (`SAL+DSP`) · `uat_locked` (bị khóa)
 
 ### Bước 5: Khởi chạy ứng dụng
 
@@ -240,6 +244,10 @@ python -m venv ai_enhancement\.venv
 
 | Tài liệu | Nội dung chính |
 |---|---|
+| [PROJECT_REPORT.md](PROJECT_REPORT.md) | Báo cáo tổng kết đồ án (ý tưởng, kiến trúc, công nghệ, kế thừa, lộ trình & kết quả eval) |
+| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Hướng dẫn tái lập từ 0 & kịch bản demo 6 phân cảnh (14 phút) |
+| [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) | Bộ 14 slide thuyết trình bảo vệ đồ án |
+| [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md) | Ghi chú lời thoại thuyết trình từng slide + bộ Q&A hội đồng |
 | [HANDOFF.md](HANDOFF.md) | Trạng thái mới nhất của dự án (≤1 trang) |
 | [AGENTS.md](AGENTS.md) / [AGENTS_STAGE2.md](AGENTS_STAGE2.md) | Quy tắc kỹ thuật bắt buộc cho Phase 1 và Stage 2 |
 | [docs/01_ROADMAP.md](docs/01_ROADMAP.md) | Lộ trình các mốc Phase 1 (`M0 → M10`) |
@@ -247,10 +255,10 @@ python -m venv ai_enhancement\.venv
 | [docs/04_BACKLOG_TRACEABILITY.md](docs/04_BACKLOG_TRACEABILITY.md) | Bảng truy vết 40 user stories, E2E, NEG & NFR |
 | [docs/06_DECISIONS.md](docs/06_DECISIONS.md) | Nhật ký quyết định thiết kế (`D-01..D-49`) & câu hỏi mở |
 | [docs/08_DOMAIN_RULES.md](docs/08_DOMAIN_RULES.md) | Tóm tắt toàn bộ Business Rules (`BR-01..18`) & NFRs |
-| [docs/09_ERD_AND_DB_DESIGN.md](docs/09_ERD_AND_DB_DESIGN.md) | Đặc tả CSDL ERD v2.1 (50 bảng, 32 triggers, 7 views, grants) |
+| [docs/09_ERD_AND_DB_DESIGN.md](docs/09_ERD_AND_DB_DESIGN.md) | Đặc tả CSDL ERD v2.1 (50 bảng, 32 triggers, 10 views, grants) |
 | [docs/10_STAGE2_AI_ANALYSIS.md](docs/10_STAGE2_AI_ANALYSIS.md) | Phân tích 28 yêu cầu AI & quyết định chốt 18 chức năng |
 | [docs/11_STAGE2_AI_ROADMAP.md](docs/11_STAGE2_AI_ROADMAP.md) | Lộ trình chi tiết Stage 2 (`S0 → S8`), tái sử dụng & Gemini hardening |
 | [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md) | Hợp đồng tích hợp Phase 1 ↔ Stage 2 (Auth, API, Outbox, UI slots) |
-| [docs/13_AI_LIFECYCLE_AND_OPS.md](docs/13_AI_LIFECYCLE_AND_OPS.md) | Vòng đời mô hình, đánh giá, registry & rollback |
+| [docs/13_STAGE2_AI_ARCHITECTURE.md](docs/13_STAGE2_AI_ARCHITECTURE.md) | Kiến trúc Stage 2, vòng đời mô hình, registry & rollback |
 | [docs/14_AI_REQUIREMENT_CARDS.md](docs/14_AI_REQUIREMENT_CARDS.md) | Thẻ yêu cầu chi tiết & trạng thái cho 28 chức năng AI |
 | [docs/runbook.md](docs/runbook.md) | Sổ tay vận hành, sao lưu, phục hồi & xử lý sự cố |
