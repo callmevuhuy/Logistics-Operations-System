@@ -7,6 +7,7 @@ Real PostgreSQL always. Freeze time via `core.clock`. Every NFR-05 operation has
 | Folder | Content |
 |---|---|
 | unit | money rounding, date/range overlap, state tables (all illegal pairs), validators, token/hash, formula-safe CSV |
+| db | DB-01..DB-40 (doc 09 §7): each constraint/trigger/privilege is deliberately violated as the `app_rw` role and the stable error code asserted; legitimate path also tested; invariants I-1..I-9 after randomized operations; migration up/down/up; all guard triggers enabled |
 | integration | service+DB per story, audit assertions, migrations |
 | permissions | parametrized role × endpoint matrix (incl. direct object-id access, multi-role union, locked account, revoked role, MGR-not-implicit) |
 | concurrency | quote accept ×2; vehicle hold ×2; reassign with conflict; outbound 7+7 on stock 10; payment overpay ×2; reversal ×2; surcharge approve ×2; token lookup limits |
@@ -29,3 +30,17 @@ Per 08_Acceptance §2: ≥1 account per role + locked + dual-role; ≥5 customer
 
 ## 6. Version-history check
 Grep tests/backlog for superseded policy files (POL-COM-003 v1.0, POL-TRN-001 v1.0/v1.1, SOP-WHS-001 v1.0, SOP-ADM-001 v1.0) used as expected-behavior source; only allowed in tests explicitly labeled `migration/version-history`.
+
+## 7. Added for ERD v2
+- **Incomplete INTERNAL requests (D-17):** WEBSITE request with any missing PUB-02 field is rejected; the same INTERNAL request is saved with the exact `intake_missing_fields` (and an audit row); filling fields via `request_clarifications` shrinks `fn_request_missing_fields`; SEND of a quote is blocked until it is empty (DB-04, DB-26).
+- **Time control:** tests set `app.today_override` (DB) and the injectable app clock together to hit expiry (23:59:59 local), overdue (due date itself is not overdue) and idempotency TTL boundaries.
+- **Privilege tests:** run the whole `tests/db` and `tests/negative` suites with the least-privileged `app_rw` connection; only migrations use `app_owner`.
+- **Public token:** assert `idempotency_records.response_body` never contains the raw token (DB-31) and that the lookup response uses the whitelist serializer.
+
+## 8. AI integration hook tests (Phase 1 side)
+- **Delegation/authorization:** key + delegation token → effective rights equal the user's live roles ∩ scopes for every role group; locked user, revoked role, expired token, wrong `aud`, replayed expired `jti` all rejected; write endpoints reject service-only calls; no `write:*` scope can be created (DB-36).
+- **Audit:** delegated calls record `actor_type = SERVICE`, `on_behalf_of_user_id`, `ai_run_id`; `AI_ASSISTED` writes pair with `ai_run_id` (DB-37).
+- **Events:** one status event per transition and rollback leaves none (DB-38); every domain event in the catalog is emitted by its operation; payload keys ⊆ allowlist, no PII/free text (DB-39).
+- **Read API:** filters/keyset pagination, `completeness`, `timeline`, `allowed_actions` match the state machine and the user's rights; stale `version` → 409.
+- **Slots (Phase 1.1):** AI service down/timeout → page renders normally; flag off → slot absent without calling the gateway; fragments escaped, CSP enforced.
+- **Privacy:** WEBSITE request stores `privacy_notice_version`; `ai_export_*` views contain no PII columns (H-07 test in Stage 2 S2).

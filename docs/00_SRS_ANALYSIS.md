@@ -56,8 +56,14 @@ Public website: M · Kinh doanh: L · Vận tải + nguồn lực: XL · Thuê x
 Giai đoạn 2 coi app GĐ1 là sản phẩm độc lập đang chạy rồi bổ sung AI. Vì vậy GĐ1 cần: API ổn định có OpenAPI; audit và outbox sự kiện; văn bản tự do được lưu có tác giả/nguồn và không ghi đè; bảng yêu cầu có kiểu theo dịch vụ (dễ đối chiếu với kết quả AI trích xuất); whitelist trường PUBLIC/INTERNAL (tái dùng cho chatbot công khai, giữ BR-18); loại tác nhân HUMAN/SERVICE để sau này có tài khoản dịch vụ AI quyền hẹp; seed dữ liệu tiếng Việt thực tế có nhãn chuẩn để làm bộ đánh giá; kho tri thức có metadata ACTIVE/SUPERSEDED. Các quyết định nghiệp vụ (chấp nhận báo giá, hủy, điều chỉnh, đảo thu) vẫn do người — phù hợp SRS và phần "tự động quyết định giá" nằm ngoài phạm vi. Chi tiết: `07_PHASE2_READINESS.md`.
 
 ## 8. Việc cần bạn chốt (ưu tiên)
-1. ~~Có thể cung cấp bộ POL/SOP/TPL/FAQ/GUIDE/ORG không? (Q-01)~~ **Đã chốt (`D-17`):** 9 file PDF SRS là nguồn duy nhất; không có tài liệu ngoài, áp dụng `A-01..A-07`.
-2. ~~Đồng ý stack mặc định D-01..D-03 (Python + FastAPI + PostgreSQL + Jinja2/HTMX) chứ?~~ **Đã chốt:** Dùng PostgreSQL 16 (`D-01`).
-3. Q-02..Q-16 trong `06_DECISIONS.md` (đặc biệt Q-02, Q-03, Q-05, Q-11..Q-16) — mặc định bảo thủ đang áp dụng nếu chưa có chỉnh sửa khác trước M5/M6.
+1. Có thể cung cấp bộ POL/SOP/TPL/FAQ/GUIDE/ORG không? (Q-01)
+2. Đồng ý stack mặc định D-01..D-03 (Python + FastAPI + PostgreSQL + Jinja2/HTMX) chứ? Nếu giảng viên/đội yêu cầu framework khác (Django, Flask), cần đổi ngay từ M0.
+3. Q-02 (kéo dài lịch), Q-03 (làm tròn), Q-05 (hủy với phụ phí) — chốt trước M5/M6.
 4. Hosting/triển khai mục tiêu (Q-06).
 5. Quy mô đội (số dev/agent) để quy đổi effort ra lịch.
+
+## 9. Cập nhật sau khi review ERD (v2)
+Bước **thiết kế ERD và ràng buộc DB** đã được thêm vào lộ trình (M0b). `09_ERD_AND_DB_DESIGN.md` v2 là nguồn schema chuẩn (50 bảng, trigger, role DB). Quyết định mới của chủ dự án: yêu cầu INTERNAL được lưu khi thiếu trường nhưng phải ghi lại thiếu trường nào (D-17). Điểm mơ hồ #2 (nhận biết "điểm lấy là kho") và #3 (kéo dài lịch) nay có hiện thực trong DB: cờ `pickup_is_warehouse` và cột `proposed_end_at`.
+
+## 10. Stage 2 (AI)
+Hai tài liệu Stage 2 đã được điều tra ở `10_STAGE2_AI_ANALYSIS.md`. Hệ quả cho Phase 1: bổ sung các hook tích hợp (ủy quyền dịch vụ, sự kiện, `entry_source`, `privacy_notice_version`) vào ERD v2.1 và DoD của từng story; Phase 1 vẫn không chứa mã AI. Câu hỏi Q-14..Q-20 ở `06_DECISIONS.md`.

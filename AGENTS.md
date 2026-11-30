@@ -11,15 +11,16 @@ Canonical language: English. Updates may be given in EN or VN. Version 1.0.
 5. **Immutability.** Confirmed documents, posted payments, SENT quotes, audit rows are never updated or deleted. Corrections use linked adjustment/reversal records.
 6. **Audit everything in BR-17** (actor, time, object, action, before/after, reason) in the same transaction as the change.
 7. **No leaks (BR-18, NFR-03, NFR-08).** Public responses contain only whitelisted fields. No secrets, tokens, passwords, or unneeded personal data in logs/audit/exports.
-8. **Phase 1 contains NO AI/LLM code or dependencies.** But follow `docs/07_PHASE2_READINESS.md`: it is a design constraint, not a feature list.
+8. **Phase 1 contains NO AI/LLM code or dependencies.** But implement the Stage 2 integration hooks of `docs/12_AI_INTEGRATION_CONTRACT.md` §12 (they are Phase 1 deliverables: delegation auth, outbox events, `entry_source`, flags, read-API additions). Stage 2 work itself follows `AGENTS_STAGE2.md`.
 9. **Implement only what the task asks.** No scope creep, no gold-plating, no features outside the SRS. No explanations in chat beyond the required report (section 9).
 10. **Never mark work done without running the checks** in section 7 and reporting their results.
+11. **The database is part of the contract.** `docs/09_ERD_AND_DB_DESIGN.md` (v2) defines every table, constraint, trigger, view and DB role. Do not create/alter schema objects from ORM autogenerate alone: any schema change = decision record → update doc 09 → Alembic revision → `tests/db` test that violates the new guard. Never bypass a DB guard (no disabling triggers, no superuser/owner connection from the app, no writing `lot_lines.on_hand` or `service_orders.collected_total` from app code).
 
 ## 1. Precedence order (when sources conflict)
 
 1. Explicit instruction from the project owner in the current task
 2. `docs/srs/*.pdf`, esp. 00_Overall_SRS (BR/NFR) and 08_Acceptance
-3. `docs/08_DOMAIN_RULES.md` (condensed SRS) and `docs/06_DECISIONS.md` (accepted decisions)
+3. `docs/09_ERD_AND_DB_DESIGN.md` (v2, **schema authority**), `docs/08_DOMAIN_RULES.md` (condensed SRS) and `docs/06_DECISIONS.md` (accepted decisions)
 4. This file, `docs/02_ARCHITECTURE.md`, `docs/03_WORKFLOW.md`
 5. Your own judgement (record it as a new decision)
 
@@ -42,8 +43,8 @@ app/
                payments, resources, transport, rental, warehouse, public_site, dashboard, exports
     <module>/  models.py schemas.py service.py state.py policy.py api.py web.py
   web/         base templates, static
-migrations/    Alembic (versioned; never edit an applied migration)
-tests/         unit/ integration/ permissions/ concurrency/ e2e/ negative/ perf/ security/
+migrations/    Alembic (versioned; never edit an applied migration); baseline 0001–0010 per doc 09 §5; trigger/function/view SQL in migrations/sql/
+tests/         unit/ db/ integration/ concurrency/ e2e/ negative/ perf/ security/
 scripts/       seed_uat.py, seed_perf.py, backup.sh, restore_check.py
 docs/          index in root README.md
 ```
@@ -51,18 +52,20 @@ Routers call services only; services own the transaction; modules interact via s
 
 ## 5. Non-negotiable engineering invariants
 
-- **IDs:** system-issued human codes (BR-01), prefix + sequence, immutable (DB trigger). Internal PK is separate.
+- **IDs:** system-issued human codes (BR-01) from native PostgreSQL sequences via `fn_next_code(prefix)` (gaps allowed), immutable (DB trigger). Internal PK is separate.
 - **Time:** `timestamptz` in UTC; display Asia/Ho_Chi_Minh. Ranges are `[start, end)` (BR-07). Validity/due dates are local dates; quote validity ends 23:59:59 local. Actual times: not in the future, not before the previous milestone; store `occurred_at` and `entered_at` separately. Planned times at creation: now or future. Use the injectable `clock`, never `datetime.now()` directly.
 - **State machines:** explicit transition tables in `state.py`; anything unlisted is rejected with no data change. Each machine has a test enumerating ALL illegal pairs.
-- **Bookings:** PostgreSQL `EXCLUDE USING gist` on vehicle and driver ranges for active bookings, plus service-level checks (vehicle ACTIVE, capacity, driver ACTIVE, BR-09 "still in use" rule). One shared booking table for transport and rental.
-- **Stock:** ledger of POSTED documents is the truth; per-line `on_hand` maintained under row lock with `CHECK (on_hand >= 0)`; a reconciliation test proves ledger == balance. Never sum different units.
-- **Payments:** lock the order row when posting/reversing. Outstanding = (quote price + APPROVED surcharges) − (posted − reversed). One reversal per payment (unique constraint). Cancelled order → receivable 0, payment status NOT_APPLICABLE.
+- **Bookings:** PostgreSQL `EXCLUDE USING gist` on vehicle and driver ranges for active bookings, plus service-level checks (vehicle ACTIVE, capacity, driver ACTIVE, BR-09 "still in use" rule). One shared booking table with exclusive-arc FKs (`transport_trip_id` xor `rental_record_id`); `IN_USE` unique indexes enforce BR-09; `trg_booking_guard` enforces BR-08. Current assignment is derived from the active booking, never duplicated on trips/rentals.
+- **Stock:** ledger of POSTED documents is the truth; `lot_lines.on_hand` is written ONLY by the DB function `trg_whs_post` (row locks + `CHECK (on_hand >= 0)`); a reconciliation test (doc 09 I-1) proves ledger == balance. Never sum different units.
+- **Payments:** `service_orders.collected_total` / `approved_surcharge_total` are written ONLY by `trg_order_totals_sync`; the order's `CHECK (collected_total <= quoted_amount + approved_surcharge_total)` blocks over-collection under concurrency (map the constraint error to 409). Outstanding = receivable − collected (view `v_order_balance`). One reversal per payment, whole amount, same order. Cancelled order → receivable 0, payment status NOT_APPLICABLE.
 - **Optimistic locking:** `version` column on editable records; stale save → HTTP 409 with reload message (SRS §5).
-- **Idempotency:** client-generated `Idempotency-Key` for public submit, quote acceptance, hold/assign, post document, record/reverse payment, approvals. Same key → same stored result.
+- **Idempotency:** client-generated `Idempotency-Key` for public submit, quote acceptance, hold/assign, post document, record/reverse payment, approvals. Same key → same stored result. Uniqueness is `(scope, actor_key, idempotency_key)`; never store the raw public token in `response_body` (use the encrypted `response_secret`, TTL ≤ 1 h).
 - **Errors:** one envelope `{code, message, fields[], correlation_id}`; field-level validation keeps valid input; no stack traces to users (NFR-10).
 - **Security:** argon2 hashing; server-side revocable sessions (30 min idle); lockout 5 fails/15 min; lookup token ≥128-bit random, stored hashed, only in request body/header, never URL/log; rate limits (lookup 10 fails/IP/15 min; submit 5/IP/10 min); uploads PDF/JPG/PNG ≤5 MB verified by magic bytes, stored outside web root with generated names; CSP + autoescape; CMS HTML sanitized; CSV export neutralizes formula-leading cells.
 - **Lists:** paginated, filterable, searchable by code. UI usable at 1366×768; public site at 390 px.
 - **Retire, don't delete:** no hard delete of referenced objects (BR-16).
+- **Intake completeness (D-17):** `WEBSITE` requests must have every PUB-02 field; `INTERNAL` requests may be saved incomplete but the exact missing fields are stored in `service_requests.intake_missing_fields` and audit; a quote cannot be SENT until `fn_request_missing_fields(id)` is empty.
+- **Attachments:** exclusive-arc owner FKs, insert-only, written in the same transaction as the owner; mandatory evidence is enforced by deferred triggers, not by a back-reference column.
 
 ## 6. How to work a task
 
@@ -80,15 +83,23 @@ Work by milestone (`docs/01_ROADMAP.md`); do not start a milestone before the pr
 
 ```
 ruff check . && ruff format --check . && mypy app
-pytest -q                      # unit + integration + permissions + negative
+pytest -q                      # unit + integration + negative
+pytest -q tests/db             # DB constraint/trigger tests (doc 09 §7), run as the app_rw role
 pytest -q tests/concurrency    # race/idempotency tests on real PostgreSQL
 alembic upgrade head && alembic downgrade -1 && alembic upgrade head
 ```
 Per-story Definition of Done: acceptance criteria tested (happy + reject); permission test per role group; audit rows asserted; idempotency/concurrency test where NFR-05 applies; migration included; backlog/decisions/HANDOFF updated; no silent TODO.
 
-## 8. Phase 2 awareness (apply now, build later)
+## 8. Stage 2 (AI) awareness — what Phase 1 must provide now
 
-Treat Phase 1 as a standalone production app that Phase 2 will wrap, not modify. So: stable versioned REST API + OpenAPI; append-only audit + domain-event outbox; free-text fields kept structured and attributable; every record carries actor and source; field classification PUBLIC/INTERNAL; actor types `HUMAN | SERVICE`; seed generators produce realistic Vietnamese data; config via env/feature flags. Full list: `docs/07_PHASE2_READINESS.md`. Do not add AI libraries, prompts, or model calls.
+Stage 2 treats Phase 1 as an independent production app and adds an AI service around it (`docs/10`–`14`, `AGENTS_STAGE2.md`). Phase 1 therefore must, as part of normal story work:
+- emit outbox events for every state change (DB trigger #31) and every business fact in the catalog of `docs/12` §5, with allowlisted payloads (no PII/free text), and test them;
+- accept `entry_source` (`DIRECT`/`AI_ASSISTED`) and `ai_run_id` on clarification/communication/detail writes, and record delegation (`on_behalf_of_user_id`) in audit;
+- support service credentials with read-only scopes and delegation tokens (effective rights = user's live roles ∩ scopes);
+- expose the read API additions of `docs/12` §6 (filters, `completeness`, `timeline`, `allowed_actions`, metrics at M9);
+- store `privacy_notice_version` on website requests; keep feature flags (`ai.enabled`, `ai.<id>.enabled`, `allowed_roles`) working;
+- keep PUBLIC/INTERNAL field classification and whitelist serializers (BR-18).
+Do not add AI libraries, prompts, or model calls to the Phase 1 codebase. Hook details and milestones: `docs/12` §12.
 
 ## 9. Final report format (after each task, nothing more)
 
@@ -108,4 +119,4 @@ Clone the project folder to the delivery location (robocopy allowed on Windows).
 
 ## 11. Forbidden
 
-Float money · hard-deleting referenced rows · editing applied migrations · business logic only in UI · default/hard-coded credentials · logging tokens/passwords · using superseded policy versions · merging with red tests · AI/LLM code in Phase 1 · silently widening scope.
+Float money · writing `on_hand`/`collected_total` from app code · disabling or bypassing DB triggers · connecting the app as owner/superuser · hard-deleting referenced rows · editing applied migrations · business logic only in UI · default/hard-coded credentials · logging tokens/passwords · using superseded policy versions · merging with red tests · AI/LLM code in Phase 1 · silently widening scope.

@@ -21,7 +21,33 @@ Status: ACCEPTED (default, owner may override) | OPEN. When the owner overrides,
 | D-14 | UI language Vietnamese (strings centralized, i18n-ready); code/identifiers/docs for agents in English | Business users are Vietnamese |
 | D-15 | First admin created by CLI `create-admin` with env-provided password, forced change on first login; no default credentials | ADM-01 |
 | D-16 | Domain-event outbox written now, unused by Phase 1 features | Phase 2 readiness |
-| D-17 | Owner confirmed the 9 SRS PDFs in `docs/srs/` are the sole authoritative requirement source (`Q-01` resolved); no external POL/SOP/TPL/FAQ/GUIDE/ORG documents will be provided; `A-01..A-07` apply | Owner confirmation (2026-11-27) |
+| D-17 | **INTERNAL requests may be saved with missing service fields; the exact missing fields are recorded** (`service_requests.intake_missing_fields`, immutable, + audit). WEBSITE requests must be complete (PUB-02). Contact basics (name, contact person, phone) always required. A quote cannot be SENT until `fn_request_missing_fields` is empty | Owner decision on ERD review; SAL-02 says info is completed before quoting |
+| D-18 | Schema is created by one baseline migration group (`0001–0010`) in the M0b DB gate; milestones add logic/seed; later changes are `0011+` revisions with doc 09 updated | v1 per-milestone creation broke FK order and SAL-06 needs order/ops tables at M4 |
+| D-19 | No identity-document copies are stored; `attachments` has no `ID_DOCUMENT` category or retention column | RNT-03; re-introduce only via a new decision + retention policy |
+| D-20 | Human codes come from native PostgreSQL sequences (`fn_next_code`), gaps allowed | Avoids row-lock contention of a counter table (NFR-04) |
+| D-21 | Exclusive-arc FKs replace polymorphic references (`resource_bookings`, `attachments`); mandatory evidence via deferred constraint triggers | Referential integrity, no circular evidence FK |
+| D-22 | `service_orders.collected_total` and `approved_surcharge_total` are maintained only by `trg_order_totals_sync`; `CHECK (collected_total <= quoted_amount + approved_surcharge_total)` guards BR-13 | DB-level over-collection protection |
+| D-23 | `lot_lines.on_hand` is written only by `trg_whs_post`; ledger reconciliation (I-1) is a standing test | BR-11 under concurrency |
+| D-24 | DB roles `app_owner` / `app_rw` / `app_ro_analytics` with column-level grants; app never connects as owner/superuser | Triggers are a second line of defense; Phase 2 read-only access |
+| D-25 | Idempotency unique key is `(scope, actor_key, idempotency_key)`; public receipt token stored only encrypted (`response_secret`, TTL ≤ 1 h), never in `response_body` | NFR-03/08; v1 design could leak the token |
+| D-26 | `docs/09_ERD_AND_DB_DESIGN.md` v2 is the schema authority; other docs only point to it | Single source of truth |
+| D-27 | Adjustment document types are `ADJUST_REDUCE_INBOUND` / `ADJUST_REVERSE_OUTBOUND` | Names match `adjustment_requests.adjustment_type` and the stock effect |
+| D-28 | Stage 2 AI is a separate service/package (`ai_enhancement/`) with its own database; Phase 1 never imports it and it never imports Phase 1 internals | "Phase 1 as an independent running app" |
+| D-29 | Stage 2 automation level is A0/A1 only; AI has no write access to Phase 1 business data; humans commit through normal endpoints; agent proposals use `pending_action` confirmed by the human | Proposal §2.2, §5 |
+| D-30 | Delegated authority: service key + ≤60 s delegation JWT minted by Phase 1; effective rights = user's live roles ∩ read-only scopes; audit records `on_behalf_of_user_id` | Proposal §3 "quyền hiệu lực của người dùng hoặc service account tối thiểu" |
+| D-31 | AI runtime reads via Phase 1 API; events via `outbox_events`; batch/training via anonymized `ai_export_*` views | No DB coupling, row-level authorization reused |
+| D-32 | Status-change events are emitted by a generic DB trigger (#31) plus service domain events; payloads are allowlisted and PII-free | Reliable features/metrics without PII |
+| D-33 | AI-assisted human writes carry `entry_source = AI_ASSISTED` + `ai_run_id` (clarifications, communication logs, audit) | AINFR-01/04 traceability |
+| D-34 | `privacy_notice_version` is stored on website requests; AI evaluation/training use of customer text needs Data Steward clearance; no fine-tuning on personal data by default | Proposal §2.2, §5 |
+| D-35 | Identifiers (phone, email, plate, codes, amounts, dates, quantity+unit) are extracted by local deterministic rules and kept verbatim; LLMs see masked text; the gateway re-links values | Resolves SRI-04 vs data minimisation |
+| D-36 | Default AI tech: Python/FastAPI, separate PostgreSQL DB + pgvector, provider-agnostic LLM adapter, multilingual embeddings chosen by Recall@5, own eval harness and tracing — all subject to Q-16 and evaluation | Same stack, minimal new infrastructure |
+| D-37 | The MAA-01 semantic layer = Phase 1 `v_dashboard_*` views via a `/metrics` endpoint with role scoping; no free SQL | Proposal MAA-01 |
+| D-38 | AI requirements follow the lifecycle PROPOSED → APPROVED → IN_BUILD → IN_EVAL → PILOT → LIVE/RETIRED with a card (doc 14); doc 10 holds the initial scoring and tiers | Proposal §7 |
+| D-39 | Feature flag keys `ai.enabled` (global) and `ai.<requirement_id>.enabled`; `allowed_roles` for pilots; Phase 1 proxy honors flags even when the AI service is down | AINFR-07 |
+| D-40 | WAA-03 (complaints) and WAA-04 (change requests) are deferred until the Process Owner defines the process/entity (Phase 1 has none); SRI-03 intent labels "complaint/change" are labels only | Gap between Stage 2 and Phase 1 scope |
+| D-41 | Website warehouse requests (`PUB-02`) require `expected_inbound_at` only; `expected_outbound_at` is optional (resolves `Q-11`) | Owner confirmation (2026-11-30) |
+| D-42 | Incomplete `INTERNAL` requests (`D-17`) still require contact basics (customer/org name, contact person, phone) per SRS §5 (resolves `Q-12`) | Owner confirmation (2026-11-30) |
+| D-43 | Local PostgreSQL 16 role mapping: `logistics_app` acts as `app_owner` (migrations/object owner), `app_rw` for runtime & `tests/db`, `app_ro_analytics` for read-only reporting/Stage 2 exports | Local DB setup confirmed with owner (2026-11-30) |
 
 ## Assumptions (SRS silent)
 - A-01 Referenced POL/SOP/TPL/FAQ/GUIDE/ORG documents are not available; rules are taken only from the 9 SRS PDFs. Templates (handover/receipt forms) are implemented with fields named in SRS user stories.
@@ -35,7 +61,7 @@ Status: ACCEPTED (default, owner may override) | OPEN. When the owner overrides,
 ## Open questions (owner to answer; default applies meanwhile)
 | ID | Question | Default in code |
 |---|---|---|
-| Q-01 | Can the missing POL/SOP/TPL/FAQ/GUIDE/ORG documents be provided? | RESOLVED -> D-17 (build strictly from the 9 SRS PDFs + A-01..A-07) |
+| Q-01 | Can the missing POL/SOP/TPL/FAQ/GUIDE/ORG documents be provided? | Build from SRS only |
 | Q-02 | When a trip/rental extension (new expected end) conflicts with a future booking: store it or not? | Do not apply; show conflicting bookings; vehicle stays blocked by actual-state rule (BR-09); extension stored as `proposed_end` for DSP to resolve |
 | Q-03 | Fractional quantities and rounding mode for quote lines? | D-04 |
 | Q-04 | Exact per-role field visibility of customer data (A-03)? | A-03 |
@@ -45,9 +71,13 @@ Status: ACCEPTED (default, owner may override) | OPEN. When the owner overrides,
 | Q-08 | Retention period for evidence files? | Indefinite (A-06) |
 | Q-09 | Delay thresholds ("quá hạn") use planned end only, no grace? | No grace |
 | Q-10 | Should a lost-token reissue notify the customer by any channel? | No (out of scope), SAL tells customer manually |
-| Q-11 | When a `QUOTING` request moves to `CLARIFYING` or `CLOSED_LOST` (SRS §4.1), what happens to a pending `SENT` quote? | Block `CLOSED_LOST` while an active `SENT` quote exists (must be rejected/expired first); disallow quote acceptance while request is `CLARIFYING` |
-| Q-12 | Can an internal request with complete data move `NEW -> QUOTING` directly (SRS §4.1 only lists `NEW -> CLARIFYING -> QUOTING`)? | Enforce `NEW -> CLARIFYING -> QUOTING` strictly (requiring verification/clarifying step before quoting) |
-| Q-13 | Which fields on a `NEW` request may be incomplete prior to clarification (`SAL-02`, `08_Acceptance` §2 vs `PUB-02`)? | Public submit enforces `PUB-02` required fields; internal `NEW` intake may save incomplete operational fields; `SAL-04` quote issue requires ACTIVE linked customer and all service fields complete |
-| Q-14 | Is `due_date` mandatory when SAL confirms a quote into an order (`SAL-06`, `PAY-04`)? | Mandatory input by SAL at order creation (updatable later with reason + audit by SAL/FIN per `PAY-04`) |
-| Q-15 | When linking a warehouse outbound document to a transport order (`WHS-04`), are `DELIVERED`/`COMPLETED` transport orders blocked? | Block linking to `CANCELLED`, `DELIVERED`, or `COMPLETED` transport orders; must be same customer with `pickup_is_warehouse=true` |
-| Q-16 | Which service types may each role propose surcharges on (`SAL-08`)? | `SAL` on all service types; `DSP` on `TRANSPORT` and `RENTAL`; `WHS` on `WAREHOUSE` |
+| Q-11 | Warehouse requests from the website: is `expected_outbound_at` required, or only `expected_inbound_at`? (PUB-02 says "thời gian nhập/xuất dự kiến") | RESOLVED → D-41 (only `expected_inbound_at` required) |
+| Q-12 | For INTERNAL incomplete requests, may contact basics (name/contact person/phone) also be missing? | RESOLVED → D-42 (No — always required per SRS §5) |
+| Q-13 | `audit_log` retention: how long are old monthly partitions kept online before archive? | 24 months online, then detach/archive |
+| Q-14 | Can you provide "Yêu cầu Mock Project Stage 2" (mandatory scope, rubric, deadline)? | Recommended tier T1 (doc 10 §5) |
+| Q-15 | Can you provide `Business_Documents` (policy/SOP/template/FAQ/company profile)? (same as Q-01, now blocking OKA/WAA) | T1 runs without OKA-01/WAA-01 |
+| Q-16 | May LLM/embedding services be hosted externally? Budget? Local GPU? | Provider-agnostic adapter, masking on, no model chosen |
+| Q-17 | Who plays Product Owner, Process Owner, Data Steward, labelers? | Team members share roles, recorded in each card |
+| Q-18 | Is there real historical data, or only synthetic? | Synthetic only, labelled as such |
+| Q-19 | Team size and calendar for Stage 2? | No calendar conversion yet |
+| Q-20 | Does the current data-use notice cover AI processing? Retention of traces/datasets? | Not assumed; real customer text not used for evaluation without clearance |

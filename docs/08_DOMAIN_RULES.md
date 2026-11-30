@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|---|
 | View public content, submit request, lookup own file (code+token) | ✔ | | | | | | |
 | Customers, requests, communication log, quotes, create order, set/update due date, reissue token | | ✔ | | | | view | |
-| Propose surcharge (on order types they handle: SAL all, DSP transport/rental, WHS warehouse) | | ✔ | ✔ | ✔ | | | |
+| Propose surcharge (on order types they handle) | | ✔ | ✔ | ✔ | | | |
 | Approve/reject surcharge; confirm cancel; approve warehouse adjustment; exceptional ops | | | | | | ✔ | |
 | Fleet/driver CRUD, hold/assign vehicles, transport & rental execution | | view | ✔ | | | view | |
 | Warehouse lots, inbound/outbound docs, request adjustment, close service | | view | linked info | ✔ | | view | |
@@ -42,7 +42,7 @@
 - **ServiceRequest:** NEW → CLARIFYING → QUOTING → CONFIRMED. NEW/CLARIFYING → CLOSED_LOST (reason). QUOTING → CLARIFYING; QUOTING → CLOSED_LOST only if no ACCEPTED quote. CONFIRMED only when order created; never downgraded.
 - **Quote:** DRAFT → SENT → ACCEPTED | REJECTED | SUPERSEDED. EXPIRED = SENT past validity (computed on read, cannot accept). Only DRAFT editable. New DRAFT may be based on REJECTED/EXPIRED/previous version. After an order exists: no new price-changing quote (use surcharge).
 - **Order (general):** CONFIRMED → IN_PROGRESS → COMPLETED; CONFIRMED → CANCELLED (BR-15). COMPLETED/CANCELLED never reopen.
-- **Transport:** UNASSIGNED → ASSIGNED → PICKED_UP(order IN_PROGRESS) → IN_TRANSIT → DELIVERED → COMPLETED(order COMPLETED). ASSIGNED → UNASSIGNED before pickup. PICKED_UP rejects if actual weight exceeds vehicle capacity (keep ASSIGNED). DELIVERED needs time, receiver, result, ≥1 evidence file; failed delivery keeps IN_TRANSIT + incident. COMPLETED needs evidence + no PENDING surcharge; records actual resource release time.
+- **Transport:** UNASSIGNED → ASSIGNED → PICKED_UP(order IN_PROGRESS) → IN_TRANSIT → DELIVERED → COMPLETED(order COMPLETED). ASSIGNED → UNASSIGNED before pickup. PICKED_UP rejects if actual weight exceeds vehicle capacity (keep ASSIGNED, TRN-03). DELIVERED needs time, receiver, result, ≥1 evidence file; failed delivery keeps IN_TRANSIT + incident. COMPLETED needs evidence + no PENDING surcharge; records actual resource release time.
 - **Rental:** UNASSIGNED → RESERVED → HANDED_OVER(order IN_PROGRESS) → RETURNED → COMPLETED(order COMPLETED). RESERVED → UNASSIGNED before handover. COMPLETED needs both reports + no PENDING surcharge.
 - **Warehouse:** WAITING_RECEIPT → IN_STORAGE (first POSTED inbound; order IN_PROGRESS) → COMPLETED. Close only if every line on-hand = 0, no DRAFT docs, no pending adjustments/surcharges, and WHS confirms no more receipts. Not auto-closed at zero stock.
 - **Warehouse doc:** DRAFT → POSTED | CANCELLED. Adjustment doc POSTED keeps source link.
@@ -52,7 +52,9 @@
 
 ## 4. Validation conventions
 
-Names 1–200 chars, notes ≤2000, trim whitespace. Phone required, optional leading +, 8–15 digits after normalization; email optional but valid. Phone or email match never auto-merges customers (warn, user chooses or creates separately with reason). Weight kg > 0. Odometer ≥ 0 and return ≥ handover. Plate unique after normalization (uppercase, strip spaces/separators). Money exact to đồng. Concurrent edit → no silent overwrite.
+Names 1–200 chars, notes ≤2000, trim whitespace. Phone required, optional leading +, 8–15 digits after normalization; email optional but valid. Phone or email match never auto-merges customers (warn, user chooses or creates separately with reason, SAL-01). Weight kg > 0. Odometer ≥ 0 and return ≥ handover. Plate unique after normalization (uppercase, strip spaces/separators). Money exact to đồng. Concurrent edit → no silent overwrite.
+
+**Intake completeness (D-17):** WEBSITE requests must contain all PUB-02 service fields. INTERNAL requests may be saved incomplete; the missing field names are stored (`intake_missing_fields`) and audited; contact basics stay required; a quote cannot be SENT until the request is complete.
 
 ## 5. NFR quick list
 

@@ -2,6 +2,8 @@
 
 Phase 2 treats the finished Phase 1 app as an independent running product and adds AI features around it (build → evaluate → deploy). Phase 1 therefore must be a clean, observable, well-bounded system. **No AI code in Phase 1.**
 
+> **Status (after the Stage 2 documents arrived):** this file keeps the general design rules. The concrete contract, hooks and event catalog are in `12_AI_INTEGRATION_CONTRACT.md` and `09_ERD_AND_DB_DESIGN.md` §8; analysis in `10_STAGE2_AI_ANALYSIS.md`; roadmap in `11_STAGE2_AI_ROADMAP.md`. Where they differ, docs 09/12 win.
+
 ## 1. Design rules applied in Phase 1
 1. **Stable API boundary.** Versioned `/api/v1`, OpenAPI, consistent error envelope, pagination, filters. Phase 2 components call the API (or a read-only DB role/exports), never import Phase 1 internals.
 2. **AI is an actor, not a bypass.** `user.actor_type` = HUMAN | SERVICE. A future AI service account gets a narrow role through the same RBAC, state machines, audit and idempotency. AI never gets MGR-like exceptional power. Authoritative decisions (quote acceptance, cancel, adjustments, reversals) remain human (SRS: staff decide, system enforces).
@@ -14,7 +16,11 @@ Phase 2 treats the finished Phase 1 app as an independent running product and ad
 9. **Config and flags.** All behavior via env + feature flags table; Phase 2 features ship dark.
 10. **Observability.** `correlation_id` end to end; structured JSON logs; request timing — reusable for AI latency/cost tracing.
 11. **Read models.** Dashboard queries live in a `read_models` layer (views/SQL) so analytics/forecast features reuse them.
-12. **Idempotent, retriable writes** so AI-driven automation cannot double-act.
+12. **Idempotent, retriable writes** so AI-driven automation cannot double-act (unique `(scope, actor_key, idempotency_key)`).
+13. **Read-only analytics role.** `app_ro_analytics` (doc 09 §1.1) gives Phase 2 read access without secrets (`password_hash`, sessions, token hashes, idempotency rows); an AI service writing back uses a normal `SERVICE` user with a narrow role through the API.
+14. **Outbox is poll-safe.** `outbox_events.txid` lets a consumer read only rows older than the snapshot xmin, avoiding missed events from out-of-order commits.
+15. **Data-quality signals.** `intake_missing_fields` (what the intake lacked) and `request_clarifications` (what staff filled in, when) form a natural labelled dataset for an intake-assistant evaluation.
+16. **Large-table hygiene.** `audit_log` is partitioned and BRIN-indexed so long-running analytics scans do not disturb OLTP.
 
 ## 2. Candidate AI use cases (for planning only)
 | Candidate | Phase 1 hooks it needs |
