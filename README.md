@@ -1,223 +1,237 @@
-# Logistics Operations System (Phase 1 — Software Build)
+# Hệ Thống Quản Lý Vận Hành Logistics (Logistics Operations System)
 
-An internal operations system and public portal for a single-company logistics provider operating **Freight Transport**, **Self-Drive Truck Rental**, and **Transshipment Warehouse** services (`request → quote → confirmed order → execution → manual VND payment tracking`).
-
-> **Current Status:** **Phase 1 Complete (`M0 → M10 DONE`, release tag `phase1-v1.0.0`)**  
-> All **40 SRS user stories** (39 Must, 1 Should), **5 DB work packages** (`DB-WP1..5`), and **Stage 2 Phase 1 integration hooks (`H-01..H-08`)** are implemented and verified against real PostgreSQL 16. Phase 1 intentionally contains **zero AI/LLM libraries or calls** (Stage 2 AI services will live separately in `ai_enhancement/`).
-
----
-
-## 1. Key Capabilities & Roles
-
-- **Three Business Lines:**
-  - **Transport (`TRANSPORT`):** Fleet/driver catalog, GIST time-range shared calendar dispatch/reassignment, pickup/transit/delivery POD evidence, incidents, and extension conflict tracking.
-  - **Rental (`RENTAL`):** Shared vehicle booking calendar with transport, atomic vehicle swaps, handover & return inspection reports with mandatory photo/PDF evidence, odometer/time checks, and append-only notes.
-  - **Warehouse (`WAREHOUSE`):** Multi-unit lot ledger (`lot_lines.on_hand` exclusively trigger-maintained via `trg_whs_post`), partial inbound/outbound documents, linked warehouse-to-transport outbounds, manager-approved adjustments, and explicit lot close.
-- **Commercial, Finance & Public Portal:**
-  - Public service/FAQ/privacy CMS pages (XSS-sanitized via `nh3`), rate-limited public request intake with encrypted `response_secret` + high-entropy tracking token lookup.
-  - Versioned quotes + Vietnamese ReportLab PDF export, idempotent quote acceptance into confirmed orders, surcharges & pre-execution cancellations (`MGR` approval), append-only VND payments, single whole-amount reversals, due-date history, role-scoped dashboard, controlled metrics (`/api/v1/metrics/{id}`), and formula-safe CSV exports.
-- **Roles:** Public visitor (`GST`) and 6 internal roles (`SAL`, `DSP`, `WHS`, `FIN`, `MGR`, `ADM`), plus Stage 2 read-only `SERVICE` delegation actors (`roles ∩ scopes`).
+> **Ngữ cảnh dự án:** Dự án học thuật xây dựng hệ thống quản lý vận hành nội bộ kết hợp cổng thông tin công khai cho một doanh nghiệp Logistics (đơn vị tiền tệ **VNĐ nguyên**, múi giờ **Asia/Ho_Chi_Minh**), chia làm 2 giai đoạn tách biệt:
+> - **Giai đoạn 1 (Phase 1 + Phase 1.1 — ĐÃ HOÀN THÀNH 100%):** Phần mềm vận hành lõi độc lập, không chứa thư viện AI/LLM, nhưng đã tích hợp đầy đủ các cổng kết nối (hooks `H-01..H-09`) cho Giai đoạn 2.
+> - **Giai đoạn 2 (Stage 2 — SẴN SÀNG TRIỂN KHAI):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`) bổ sung **18/28 chức năng AI** theo chế độ **Dual-Backend (`gemini` + `rule` offline)**, chỉ hoạt động ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
 
 ---
 
-## 2. Tech Stack
+## 1. Tổng quan nghiệp vụ & Trạng thái dự án
 
-- **Runtime:** Python 3.12, FastAPI (sync endpoints), Pydantic v2, Jinja2, Uvicorn / Gunicorn
-- **Database:** PostgreSQL 16 (50 tables, 32 triggers, 7 views, exclusion constraints, partitioned `audit_log`), SQLAlchemy 2.x, Alembic (`psycopg` v3)
-- **Security & Docs:** `argon2-cffi`, `cryptography` (AES-GCM), `pyjwt`, `nh3` (HTML sanitizer), `reportlab` (Vietnamese Unicode PDF)
-- **Tooling:** `pytest`, `httpx`, `ruff`, `mypy` (strict), Docker Compose (`postgres:16-alpine` + app)
+### Phạm vi nghiệp vụ cốt lõi (Phase 1)
+Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo giá (PDF) → Đơn hàng xác nhận → Thực thi vận hành → Theo dõi thu tiền thủ công** cho 3 dịch vụ:
+1. **Vận tải hàng hóa (`TRANSPORT`):** Điều phối xe & tài xế, ghi nhận các mốc thực tế (lấy hàng/giao hàng/hoàn tất), xử lý sự cố và gia hạn lịch.
+2. **Cho thuê xe tải không tài xế (`RENTAL`):** Giữ lịch xe dùng chung với vận tải, đổi xe, biên bản giao/nhận xe kèm số công-tơ-mét và chứng từ đính kèm bắt buộc.
+3. **Kho trung chuyển (`WAREHOUSE`):** Quản lý lô hàng, sổ cái phiếu nhập/xuất (`POSTED` bất biến), xuất kho liên kết chuyến vận tải, phiếu điều chỉnh tồn kho do Quản lý duyệt và đóng lô.
+
+### Phân quyền 7 vai trò (RBAC cưỡng chế phía Backend)
+| Mã | Vai trò | Phạm vi chính |
+|---|---|---|
+| `GST` | Khách công khai | Xem trang dịch vụ CMS, gửi yêu cầu dịch vụ, tra cứu bằng mã + token bí mật |
+| `SAL` | Kinh doanh (Sales) | Quản lý khách hàng, tiếp nhận/làm rõ yêu cầu, tạo/gửi báo giá, ghi nhận phản hồi, đề xuất phụ phí/hủy đơn |
+| `DSP` | Điều phối (Dispatch) | Quản lý đội xe/tài xế, lịch dùng chung (`resource_bookings`), vận tải (`TRANSPORT`) & cho thuê (`RENTAL`) |
+| `WHS` | Thủ kho (Warehouse) | Quản lý lô kho, ghi nhận phiếu nhập/xuất, đề xuất điều chỉnh tồn kho, xem chuyến vận tải lấy hàng tại kho |
+| `FIN` | Tài chính (Finance) | Ghi nhận thanh toán, đảo bút toán (reversal), theo dõi công nợ & lịch sử gia hạn hạn thanh toán |
+| `MGR` | Quản lý (Manager) | Duyệt phụ phí, duyệt hủy đơn, duyệt điều chỉnh kho, xem toàn bộ audit log & báo cáo điều hành |
+| `ADM` | Quản trị (Admin) | Quản lý tài khoản/vai trò, danh mục chuẩn, trang CMS, service credentials, feature flags & audit cấu hình |
+
+### Trạng thái hiện tại
+- **Phase 1 (`M0 → M10`, tag `phase1-v1.0.0`):** Hoàn thành **40/40 user stories** trong SRS, 3 kịch bản E2E (`E2E-01..03`), 24 ca kiểm thử âm (`NEG-01..24`), 12 NFRs.
+- **Cơ sở dữ liệu (PostgreSQL 16, ERD v2.1 + migration `0011`):** 50 bảng, 32 DB triggers, 7 views (`v_order_balance`, `v_lot_stock`, `v_dashboard_*`), ràng buộc chống trùng lịch `EXCLUDE USING gist`, phân quyền tối thiểu 3 role (`logistics_app`, `app_rw`, `app_ro_analytics`).
+- **Phase 1.1 (Sẵn sàng Stage 2 — Đã hoàn thành):** Đã bổ sung đầy đủ `GET /api/v1/attachments` + `/download` (kiểm quyền theo đối tượng sở hữu + `read:attachments`), `GET /api/v1/bookings`, các route `/requests/{id}/completeness`, `/requests/{id}/timeline`, `/orders/{id}/timeline`, `/api/v1/feature-flags`, sự kiện `surcharge.proposed` & `attachment.added`, và router proxy UI AI thuần HTTP (`H-09`: `GET /ui/ai/slot/{slot}`, `POST /ui/ai/feedback`, kiểm flag trước khi gọi gateway, fail-closed 3s và lọc XSS bằng `nh3`).
 
 ---
 
-## 3. Repository Layout
+## 2. Kiến trúc công nghệ & Cấu trúc thư mục
+
+- **Backend:** Python 3.12 · FastAPI (sync) · SQLAlchemy 2.x · Alembic · Pydantic v2
+- **Database:** PostgreSQL 16 (bắt buộc cho `btree_gist` exclusion constraints, row locks, triggers)
+- **Web UI:** Jinja2 + HTMX · `nh3` (lọc HTML/XSS) · ReportLab (xuất PDF báo giá hỗ trợ Unicode tiếng Việt)
+- **Bảo mật:** `argon2-cffi` (băm mật khẩu), `PyJWT` (delegation token 60s), `cryptography` (mã hóa AES-GCM secret idempotency), session phía server có idle timeout 30 phút & khóa tài khoản sau 5 lần sai/15 phút.
+- **Kiểm thử & Chất lượng:** `pytest`, `httpx`, `Faker`, `ruff`, `mypy --strict`.
 
 ```text
-app/
-  core/        config, db, security, errors, idempotency, audit, clock, permissions, pagination, files
-  modules/     auth, admin, catalogs, customers, public_site, requests, quotes, orders, surcharges,
-               payments, resources, transport, rental, warehouse, dashboard, exports
-  web/         Jinja2 templates & static assets
-migrations/    Alembic revisions (0001..0011) + raw PostgreSQL DDL/triggers/views in migrations/sql/
-scripts/       seed_uat.py, seed_perf.py, backup.sh, restore_check.py
-tests/         unit/, db/, integration/, concurrency/, e2e/, negative/, permissions/, security/, perf/
-docs/          architecture, domain rules, ERD v2.1, backlog, decisions, runbook, Stage 2 specs & PDFs
+├── app/
+│   ├── core/            # config, db, security, errors, idempotency, audit/outbox, clock, permissions, files
+│   ├── modules/         # auth, admin, catalogs, customers, requests, quotes, orders, surcharges,
+│   │                    # payments, resources, transport, rental, warehouse, public_site, dashboard,
+│   │                    # exports, attachments, ai_proxy (pure HTTP proxy H-09)
+│   └── web/             # templates Jinja2 + static assets
+├── migrations/          # Alembic revisions (0001..0011) + migrations/sql/ (functions, triggers, views, grants)
+├── scripts/             # seed_uat.py, seed_perf.py, backup.sh, restore_check.py
+├── tests/               # unit/, integration/, db/, concurrency/, e2e/, negative/, security/, perf/
+├── docs/                # Toàn bộ tài liệu phân tích, SRS, ERD, quyết định, lộ trình Phase 1 & Stage 2
+├── Dockerfile           # Container chạy ứng dụng Phase 1
+├── docker-compose.yml   # Chạy nhanh PostgreSQL 16 + App
+└── HANDOFF.md           # Trạng thái ngắn gọn nhất của dự án (≤1 trang)
 ```
 
 ---
 
-## 4. Third-Party Reproduction Guide (Local Setup from Scratch)
+## 3. Hướng dẫn tái lập dự án từ đầu (cho người thứ 3)
 
-### Prerequisites
+### Yêu cầu môi trường
 - **Python 3.12+**
-- **PostgreSQL 16** (required for `btree_gist` range exclusion constraints and custom triggers)
+- **PostgreSQL 16+** (đã cài đặt và đang chạy dịch vụ)
 - **Git**
 
-### Step 1: Clone & Install Dependencies
+### Bước 1: Clone mã nguồn và tạo môi trường ảo Python
 
-```bash
-git clone <repository-url>
-cd "Big Project"
-
+**Windows (PowerShell):**
+```powershell
+git clone <URL_REPO_CUA_BAN> logistics-ops
+cd logistics-ops
 python -m venv .venv
-```
-
-Activate the virtual environment:
-- **Windows (PowerShell):**
-  ```powershell
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-  .\.venv\Scripts\Activate.ps1
-  ```
-- **Linux / macOS:**
-  ```bash
-  source .venv/bin/activate
-  ```
-
-Install runtime and dev/test dependencies:
-```bash
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\.venv\Scripts\Activate.ps1
+pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
-### Step 2: Provision PostgreSQL 16 Databases & Least-Privilege Roles
+**Linux / macOS:**
+```bash
+git clone <URL_REPO_CUA_BAN> logistics-ops
+cd logistics-ops
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -e ".[dev]"
+```
 
-This project enforces strict separation between schema owner, application runtime (`app_rw` — cannot update trigger-owned columns like `lot_lines.on_hand` or `service_orders.collected_total`), and read-only analytics (`app_ro_analytics`).
+### Bước 2: Khởi tạo 2 cơ sở dữ liệu và 3 role PostgreSQL 16
 
-Connect to PostgreSQL 16 as superuser (`postgres`) and run:
+Kết nối PostgreSQL bằng tài khoản quản trị (`postgres`) và chạy đoạn SQL sau (đổi mật khẩu theo máy của bạn):
 
 ```sql
--- 1. Create the 3 database roles (replace passwords with your local dev passwords)
-CREATE ROLE logistics_app WITH LOGIN PASSWORD '123';
-CREATE ROLE app_rw WITH LOGIN PASSWORD '123';
-CREATE ROLE app_ro_analytics WITH LOGIN PASSWORD '123';
+-- 1. Tạo 3 role theo nguyên tắc quyền tối thiểu (D-43)
+CREATE ROLE logistics_app LOGIN PASSWORD '123';
+CREATE ROLE app_rw LOGIN PASSWORD '123';
+CREATE ROLE app_ro_analytics LOGIN PASSWORD '123';
 
--- 2. Create primary dev DB and test DB owned by logistics_app
+-- 2. Tạo 2 database: chạy ứng dụng & chạy test
 CREATE DATABASE logistics_ops OWNER logistics_app;
 CREATE DATABASE logistics_ops_test OWNER logistics_app;
 
--- 3. Allow app_owner / runtime extensions inside each DB
+-- 3. Bật extension btree_gist trên cả 2 DB (bắt buộc cho ràng buộc chống trùng lịch)
 \c logistics_ops
 CREATE EXTENSION IF NOT EXISTS btree_gist;
-GRANT ALL ON SCHEMA public TO logistics_app;
 
 \c logistics_ops_test
 CREATE EXTENSION IF NOT EXISTS btree_gist;
-GRANT ALL ON SCHEMA public TO logistics_app;
 ```
 
-> **Note:** On Windows, if your `psql` prompt encounters spaces in the path, run `& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost -p 5432`.
+### Bước 3: Cấu hình file `.env`
 
-### Step 3: Configure Environment (`.env`)
+Sao chép file mẫu và điền thông tin DB cùng các khóa bí mật ngẫu nhiên (**không commit `.env` lên Git**):
 
-Copy `.env.example` to `.env` and fill in your DB credentials and strong random keys (never commit `.env`):
-
-```bash
-cp .env.example .env
+```powershell
+Copy-Item .env.example .env
 ```
 
-Generate cryptographic keys (run inside activated `.venv`):
-
-```bash
-python -c "import secrets, base64; print('SECRET_KEY=' + secrets.token_hex(32)); print('DELEGATION_JWT_SECRET=' + secrets.token_hex(32)); print('IDEMPOTENCY_SECRET_KEY=' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+Sinh nhanh các khóa bí mật hợp lệ bằng Python:
+```powershell
+python -c "import secrets, base64; print('SECRET_KEY=' + secrets.token_urlsafe(32)); print('IDEMPOTENCY_SECRET_KEY=' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()); print('DELEGATION_JWT_SECRET=' + secrets.token_urlsafe(32))"
 ```
 
-Verify `.env` contains working connection strings for both `logistics_ops` and `logistics_ops_test`:
-- `DATABASE_URL` & `TEST_DATABASE_URL` → user `app_rw`
-- `MIGRATION_DATABASE_URL` & `TEST_MIGRATION_DATABASE_URL` → user `logistics_app`
-- `ANALYTICS_DATABASE_URL` & `TEST_ANALYTICS_DATABASE_URL` → user `app_ro_analytics`
+Cập nhật các chuỗi kết nối DB trong `.env` khớp với Bước 2:
+```env
+DATABASE_URL=postgresql+psycopg://app_rw:123@localhost:5432/logistics_ops
+MIGRATION_DATABASE_URL=postgresql+psycopg://logistics_app:123@localhost:5432/logistics_ops
+ANALYTICS_DATABASE_URL=postgresql+psycopg://app_ro_analytics:123@localhost:5432/logistics_ops
 
-### Step 4: Run Database Migrations
+TEST_DATABASE_URL=postgresql+psycopg://app_rw:123@localhost:5432/logistics_ops_test
+TEST_MIGRATION_DATABASE_URL=postgresql+psycopg://logistics_app:123@localhost:5432/logistics_ops_test
+TEST_ANALYTICS_DATABASE_URL=postgresql+psycopg://app_ro_analytics:123@localhost:5432/logistics_ops_test
+```
 
-Run Alembic migrations against the primary DB (and optionally test DB; the `tests/db` suite also validates migrations cleanly):
+### Bước 4: Chạy Alembic migration & nạp dữ liệu mẫu UAT
 
-```bash
+```powershell
+# Chạy migration cho DB chính (Alembic tự dùng MIGRATION_DATABASE_URL)
 alembic upgrade head
+
+# Nạp dữ liệu mẫu UAT tổng hợp (tài khoản mẫu, danh mục, CMS, đơn hàng, chuyến xe, kho, thanh toán)
+python scripts/seed_uat.py
+
+# Kiểm tra toàn vẹn 6 bất biến dữ liệu I-1..I-6 trên DB chính
+python scripts/restore_check.py
 ```
 
-### Step 5: Seed Data or Bootstrap Initial Admin
+**Tài khoản mẫu sau khi chạy `scripts/seed_uat.py`** *(chỉ dùng cho demo/học thuật cục bộ, mật khẩu chung: `Password123!`)*:
+- `adm_uat` (`ADM`) · `mgr_uat` (`MGR`) · `sal_uat` (`SAL`) · `dsp_uat` (`DSP`) · `whs_uat` (`WHS`) · `fin_uat` (`FIN`)
 
-Choose **either**:
-- **Option A — Clean Admin Only (Production / Custom Setup):**
-  ```bash
-  # Windows PowerShell
-  $env:ADMIN_USERNAME="admin"; $env:ADMIN_PASSWORD="StrongPassword@2026!"; python -m app.cli create-admin
+### Bước 5: Khởi chạy ứng dụng
 
-  # Linux / macOS
-  ADMIN_USERNAME=admin ADMIN_PASSWORD="StrongPassword@2026!" python -m app.cli create-admin
-  ```
-- **Option B — Full Anonymized UAT Dataset (Recommended for Demo/QA):**
-  ```bash
-  python -m scripts.seed_uat
-  ```
-  Creates accounts across all roles (`uat_adm`, `uat_sal`, `uat_dsp`, `uat_whs`, `uat_fin`, `uat_mgr`, `uat_dual`, `uat_locked`) with default password `UatPass@2026!`, plus sample catalogs, vehicles, drivers, customers, CMS pages, requests, orders, trips, rentals, lots, documents, and payments.
-
-### Step 6: Start the Application Server
-
-```bash
-uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+```powershell
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Or with Docker Compose:
-```bash
-POSTGRES_PASSWORD=123 docker compose up --build
-```
+**Các đường dẫn chính sau khi chạy:**
+- Trang công khai & gửi yêu cầu dịch vụ: `http://127.0.0.1:8000/`
+- Cổng đăng nhập nội bộ: `http://127.0.0.1:8000/internal/login`
+- Tài liệu OpenAPI (Swagger UI): `http://127.0.0.1:8000/api/v1/docs`
+- Health / Readiness checks: `http://127.0.0.1:8000/healthz` và `http://127.0.0.1:8000/readyz`
 
-Key endpoints once running:
-- Public Landing / Intake / Tracking: `http://localhost:8000/` · `/request` · `/track`
-- Internal Operations Portal / Login: `http://localhost:8000/internal/` · `/internal/login`
-- OpenAPI / Swagger Docs: `http://localhost:8000/docs`
-- Health / Readiness Probes: `GET /healthz` · `GET /readyz`
+### Tùy chọn chạy nhanh bằng Docker Compose
+```powershell
+docker compose up --build
+```
+*(Xem chi tiết cấu hình triển khai, sao lưu & phục hồi tại [docs/runbook.md](docs/runbook.md).)*
 
 ---
 
-## 5. Verification & Test Commands
+## 4. Bộ lệnh kiểm thử & xác minh chất lượng
 
-Every check runs against real PostgreSQL 16 (`TEST_*` env vars; `tests/db` runs strictly under least-privileged `app_rw`):
+Trước khi chạy `tests/db` hoặc `pytest`, đảm bảo DB test (`logistics_ops_test`) đã được migrate (conftest tự migrate hoặc chạy thủ công bằng `MIGRATION_DATABASE_URL=...`).
 
-```bash
+```powershell
+# 1. Lint, format và static type checking (strict mypy)
 ruff format --check .
 ruff check .
 mypy app scripts
 
-pytest -q                      # unit, integration, permissions, negative, security
-pytest -q tests/db             # PostgreSQL constraint, trigger, privilege & invariant tests
-pytest -q tests/concurrency    # multi-thread barrier race & idempotency tests
-pytest -q tests/e2e            # E2E-01 (Transport), E2E-02 (Rental), E2E-03 (Warehouse+Transport)
-pytest -q tests/perf           # NFR-04 scaled latency smoke check (read p95 <= 2s, write p95 <= 3s)
+# 2. Bộ test chính (unit + integration + negative + security)
+pytest -q
 
-alembic upgrade head && alembic downgrade -1 && alembic upgrade head
-python -m scripts.restore_check --check-url "$DATABASE_URL"
+# 3. Bộ test ràng buộc/trigger/quyền PostgreSQL (chạy dưới role app_rw)
+pytest -q tests/db
+
+# 4. Bộ test tranh chấp đồng thời & idempotency trên PostgreSQL thật (NFR-05)
+pytest -q tests/concurrency
+
+# 5. Bộ test End-to-End 3 dịch vụ & kiểm thử hiệu năng
+pytest -q tests/e2e
+pytest -q tests/perf
+
+# 6. Kiểm tra nâng/hạ migration Alembic
+alembic upgrade head
+alembic downgrade -1
+alembic upgrade head
 ```
 
 ---
 
-## 6. Operations, Backups & Stage 2 AI Roadmap
+## 5. Giai đoạn 2 (Stage 2 — AI Enhancement)
 
-- **Production Runbook:** See [docs/runbook.md](docs/runbook.md) for deployment, least-privilege DB operations, kill switches, and backup drills (`scripts/backup.sh`, `scripts/restore_check.py`).
-- **Stage 2 AI Readiness:** Phase 1 exposes `service_credentials`, short-lived delegation JWTs, `outbox_events` triggers, `entry_source`/`ai_run_id`, feature flags (`ai.enabled`), completeness/timeline/allowed-action endpoints, and controlled `/api/v1/metrics/{id}`. Stage 2 implementation rules reside in `AGENTS_STAGE2.md`.
+Giai đoạn 2 được thiết kế dưới dạng dịch vụ độc lập (`ai_enhancement/`) kết nối với Phase 1 qua hợp đồng chuẩn tại [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md):
+
+- **Phạm vi đã chốt (`D-45` — 18/28 chức năng AI):**
+  - *Tiếp nhận thông minh (5):* `SRI-01`, `SRI-02`, `SRI-03`, `SRI-04`, `SRI-05`
+  - *Trợ lý tri thức & SOP (3):* `OKA-01`, `OKA-02`, `OKA-04`
+  - *Kiểm tra chứng từ & bảng kê (2):* `IDP-02`, `IDP-04`
+  - *Cảnh báo bất thường & kiểm tra lịch (2):* `PAD-04`, `PAD-05`
+  - *Agent quy trình có kiểm soát (3):* `WAA-01`, `WAA-02`, `WAA-05`
+  - *Báo cáo điều hành & giám sát AI (3):* `MAA-01`, `MAA-02`, `MAA-05`
+- **Chế độ Dual-Backend học thuật (`D-46`, `D-47`, `D-49`):** Chạy song song **Gemini Developer API** (`google-genai` với đầy đủ cơ chế chống treo retry, chuyển đổi OpenAPI Schema, fallback `ThinkingConfig`, live model discovery & multi-hop failover 404/503/504, che khóa `AIza...`) và **chế độ `rule` offline deterministic** (không cần API key/internet khi chạy test hoặc bảo vệ đồ án).
+- **Quy tắc an toàn bất biến:** Giữ nguyên toàn bộ quy tắc nghiệp vụ SRS/BR, PII masking nội bộ (`D-35`), phân quyền ủy quyền `roles ∩ scopes` (`D-30`), và mức tự động hóa A0/A1 (con người luôn là người xác nhận cuối qua endpoint Phase 1).
 
 ---
 
-## 7. Project Documentation Index
+## 6. Mục lục tài liệu dự án (`docs/`)
 
-Start here: [AGENTS.md](AGENTS.md) → [HANDOFF.md](HANDOFF.md) → [docs/01_ROADMAP.md](docs/01_ROADMAP.md).
-
-| File | Audience | Purpose |
-|---|---|---|
-| [AGENTS.md](AGENTS.md) | agents/devs | Phase 1 critical rules, invariants, checks, report format |
-| [HANDOFF.md](HANDOFF.md) | all | Current project state (`M0 → M10 DONE`) |
-| [docs/runbook.md](docs/runbook.md) | ops/devs | Deployment, migrations, backups, incident playbooks |
-| [docs/00_SRS_ANALYSIS.md](docs/00_SRS_ANALYSIS.md) | owner | SRS investigation, risks, ambiguities |
-| [docs/01_ROADMAP.md](docs/01_ROADMAP.md) | owner | Milestones `M0–M10`, exit gates |
-| [docs/02_ARCHITECTURE.md](docs/02_ARCHITECTURE.md) | devs | Stack, layers, data model, concurrency patterns |
-| [docs/03_WORKFLOW.md](docs/03_WORKFLOW.md) | devs | Task lifecycle & Definition of Done |
-| [docs/04_BACKLOG_TRACEABILITY.md](docs/04_BACKLOG_TRACEABILITY.md) | all | 40 stories ↔ milestone ↔ rules ↔ tests ↔ status |
-| [docs/05_TEST_PLAN.md](docs/05_TEST_PLAN.md) | QA/devs | Suites, `NEG-01..24`, UAT dataset, perf plan |
-| [docs/06_DECISIONS.md](docs/06_DECISIONS.md) | all | Decisions `D-01..44`, assumptions `A-01..07`, questions `Q-01..20` |
-| [docs/08_DOMAIN_RULES.md](docs/08_DOMAIN_RULES.md) | devs | Condensed SRS: roles, `BR-01..18`, state machines |
-| [docs/09_ERD_AND_DB_DESIGN.md](docs/09_ERD_AND_DB_DESIGN.md) | all | **Schema authority (v2.1)**: ERD, 50 tables, 32 triggers, roles |
-| [AGENTS_STAGE2.md](AGENTS_STAGE2.md) | agents/devs | Stage 2 (AI) rules: approved-scope only, no writes to Phase 1, eval-first |
-| [docs/10_STAGE2_AI_ANALYSIS.md](docs/10_STAGE2_AI_ANALYSIS.md) | owner | Analysis of Stage 2 PDFs, scoring of 28 AI requirements |
-| [docs/11_STAGE2_AI_ROADMAP.md](docs/11_STAGE2_AI_ROADMAP.md) | owner | Stage 2 stages `S0–S8`, Phase 1 hooks, go-live gates |
-| [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md) | devs | Contract Phase 1 ↔ AI service: auth, events, APIs, slots, PII |
-| [docs/13_STAGE2_AI_ARCHITECTURE.md](docs/13_STAGE2_AI_ARCHITECTURE.md) | devs | AI service architecture, `ai_enhancement/`, pipelines, eval |
-| [docs/14_AI_REQUIREMENT_CARDS.md](docs/14_AI_REQUIREMENT_CARDS.md) | all | Requirement cards, tiers, registry of 28 AI requirements |
-| `docs/srs/*.pdf` & `docs/srs_stage2/*.pdf` | all | Authoritative Phase 1 SRS and proposed Stage 2 PDFs |
+| Tài liệu | Nội dung chính |
+|---|---|
+| [HANDOFF.md](HANDOFF.md) | Trạng thái mới nhất của dự án (≤1 trang) |
+| [AGENTS.md](AGENTS.md) / [AGENTS_STAGE2.md](AGENTS_STAGE2.md) | Quy tắc kỹ thuật bắt buộc cho Phase 1 và Stage 2 |
+| [docs/01_ROADMAP.md](docs/01_ROADMAP.md) | Lộ trình các mốc Phase 1 (`M0 → M10`) |
+| [docs/02_ARCHITECTURE.md](docs/02_ARCHITECTURE.md) | Kiến trúc hệ thống & quy ước module |
+| [docs/04_BACKLOG_TRACEABILITY.md](docs/04_BACKLOG_TRACEABILITY.md) | Bảng truy vết 40 user stories, E2E, NEG & NFR |
+| [docs/06_DECISIONS.md](docs/06_DECISIONS.md) | Nhật ký quyết định thiết kế (`D-01..D-49`) & câu hỏi mở |
+| [docs/08_DOMAIN_RULES.md](docs/08_DOMAIN_RULES.md) | Tóm tắt toàn bộ Business Rules (`BR-01..18`) & NFRs |
+| [docs/09_ERD_AND_DB_DESIGN.md](docs/09_ERD_AND_DB_DESIGN.md) | Đặc tả CSDL ERD v2.1 (50 bảng, 32 triggers, 7 views, grants) |
+| [docs/10_STAGE2_AI_ANALYSIS.md](docs/10_STAGE2_AI_ANALYSIS.md) | Phân tích 28 yêu cầu AI & quyết định chốt 18 chức năng |
+| [docs/11_STAGE2_AI_ROADMAP.md](docs/11_STAGE2_AI_ROADMAP.md) | Lộ trình chi tiết Stage 2 (`S0 → S8`), tái sử dụng & Gemini hardening |
+| [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md) | Hợp đồng tích hợp Phase 1 ↔ Stage 2 (Auth, API, Outbox, UI slots) |
+| [docs/13_AI_LIFECYCLE_AND_OPS.md](docs/13_AI_LIFECYCLE_AND_OPS.md) | Vòng đời mô hình, đánh giá, registry & rollback |
+| [docs/14_AI_REQUIREMENT_CARDS.md](docs/14_AI_REQUIREMENT_CARDS.md) | Thẻ yêu cầu chi tiết & trạng thái cho 28 chức năng AI |
+| [docs/runbook.md](docs/runbook.md) | Sổ tay vận hành, sao lưu, phục hồi & xử lý sự cố |

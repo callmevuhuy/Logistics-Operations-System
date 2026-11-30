@@ -36,17 +36,22 @@ DoD của mọi story Phase 1 có thêm: sự kiện outbox được phát và c
 
 Thứ tự: S0 → S1 → (S2 ∥ S3) → S4 → S5 → S6 → S8; S7 chen vào khi đủ điều kiện. MAA-05 bắt đầu ngay từ S1 vì mọi use case đều ghi trace/feedback vào đó.
 
-## 2.1 Phạm vi chốt Stage 2 (`D-45` — 18/28 chức năng) & Gemini API (`D-46`)
+## 2.1 Phạm vi chốt Stage 2 (`D-45` — 18/28 chức năng), Ngữ cảnh học thuật (`D-47`), Tái sử dụng (`D-48`) & Gemini Hardening (`D-49`)
 
-- **18 yêu cầu `APPROVED`:**
-  - `S1`: `MAA-05` + Phase 1.1 UI proxy slots (`H-09`) + Gemini `LLMClient` adapter + PII masking gateway + AI database (`ai_enhancement`).
-  - `S2`: Golden eval sets + non-ML baselines cho nhóm `SRI`, `OKA`, `IDP`, `WAA`, `MAA`.
-  - `S3`: RAG Knowledge Base (`Business_Documents` v1.0 từ SRS + CMS + `TPL-TRN-001`) → `OKA-01`, `OKA-02`, `OKA-04`.
-  - `S4`: NLP tiếp nhận → `SRI-01`, `SRI-02`, `SRI-03`, `SRI-04`, `SRI-05` (Gemini Flash + local deterministic ID extractor).
-  - `S5`: Agent quy trình → `WAA-01`, `WAA-02`, `WAA-05` (ưu tiên `WAA-05` đối soát `I-1..I-6` rủi ro ~0).
-  - `S6`: Báo cáo, chứng từ rule & bất thường → `IDP-02`, `IDP-04`, `PAD-04`, `PAD-05`, `MAA-01`, `MAA-02`.
+- **Ngữ cảnh học thuật & Dual-Backend (`D-47`):** Dự án học thuật sử dụng dữ liệu tổng hợp/UAT, giảm tải thủ tục hành chính doanh nghiệp (DPA/hội đồng), nhưng **giữ vững 100% quy tắc nghiệp vụ SRS/BR, PII masking (`D-35`), A0/A1 không ghi DB (`D-29`) và RBAC ủy quyền (`D-30`)**. Toàn bộ `ai_enhancement/` hỗ trợ song song `gemini` (Gemini Developer API) và `rule` (offline deterministic, không cần mạng/API key) để test/CI và bảo vệ đồ án chạy ổn định tuyệt đối.
+- **Tái sử dụng có chọn lọc (`D-48`):** Viết lại sạch cho domain Logistics bên trong `ai_enhancement/` dựa trên các pattern đã kiểm chứng từ `AI Agent Development` (Gemini hybrid gateway, bounded orchestrator, JSON-Schema/RBAC dispatcher, redacted trace, RAG versioning + claim-evidence check) và `RAG ( Done )` (versioned index + `active_index.json` hot-rollback + VN trigram baseline, VN entity extractor cục bộ, VN prompt-injection guard, JSONL eval harness).
+- **Gemini API Hardening bắt buộc (`D-49`):** Tắt retry ẩn của SDK (`retry_options=attempts=1` + timeout rõ ràng), chuyển đổi JSON Schema Draft 2020-12 → OpenAPI Schema (`types.Schema.model_validate`) kèm fallback plain-JSON khi gặp 400, cấu hình `ThinkingConfig` theo dòng model (`thinking_budget=0` cho 2.5 Flash; `LOW/MINIMAL` cho 3.x/4.x) kèm fallback `None` khi gặp 400, live model discovery (`models.list`) + multi-hop failover (≤4 bước) khi gặp 404/503/504 + endpoint kiểm tra `/api/llm/check`, che `AIza...` trong mọi log lỗi, và giữ Round-1 safety guard + telemetry `backend="rule"` trung thực.
+- **18 yêu cầu `APPROVED` & trình tự thực thi (`S0 → S8`):**
+  - `Phase 1.1` **(ĐÃ HOÀN THÀNH):** `H-09` AI UI proxy (`/ui/ai/slot/{slot}`, `/ui/ai/feedback`), `GET /api/v1/attachments` + `/download`, `GET /api/v1/bookings`, alias `/completeness`, `/timeline`, `/feature-flags`, sự kiện `surcharge.proposed` & `attachment.added`, sửa UUID `run_id`.
+  - `S0`: Đóng gói bộ tài liệu tri thức chuẩn v1.0 (`Business_Documents` từ SRS + CMS + `TPL-TRN-001`) và chốt định nghĩa thẻ/ngưỡng cho 18 chức năng (`14_AI_REQUIREMENT_CARDS.md`).
+  - `S1`: Dựng `ai_enhancement/` độc lập: FastAPI AI Gateway, AI DB schema (`ai_runs`, `ai_feedback`, `ai_pending_actions`, `ai_outbox_offset`, `ai_registry`), `phase1_client` (Bearer + `X-Delegation`), PII masker (`D-35`), `LLMClient` dual-backend (`rule` + `gemini` theo `D-49`), **`MAA-05`** telemetry/cost, stub slot end-to-end & kill-switch test.
+  - `S2`: Bộ dữ liệu đánh giá tổng hợp tiếng Việt (`dev` + `holdout` JSONL), `ai_export_*` anonymized views (`H-07`), baseline phi-ML (VN trigram RAG + local VN extractor + rule router) và harness chấm điểm tự động.
+  - `S3`: Knowledge Service + RAG (versioned bundle + `active_index.json` hot-rollback + `ACTIVE`/`SUPERSEDED` resolver + claim-evidence check + `access_level` filter) → **`OKA-01`**, **`OKA-02`**, **`OKA-04`**.
+  - `S4`: NLP tiếp nhận (local deterministic VN extractor + PII masker + VN prompt-injection guard + Gemini structured output + `rule` fallback) → **`SRI-01`**, **`SRI-02`**, **`SRI-03`**, **`SRI-04`**, **`SRI-05`**.
+  - `S5`: Bounded Agent Orchestrator + JSON-Schema/RBAC Tool Dispatcher + `pending_action` preview/confirm flow → **`WAA-05`** (đối soát `I-1..I-6` trước), **`WAA-01`**, **`WAA-02`**.
+  - `S6`: Chứng từ & bất thường theo rule/API + Báo cáo điều hành trên `v_dashboard_*`/`/metrics` & `outbox_events` → **`IDP-02`**, **`IDP-04`**, **`PAD-04`**, **`PAD-05`**, **`MAA-01`**, **`MAA-02`**.
   - `S7`: **Bỏ qua** toàn bộ 10 mục `DEFERRED` (`OKA-03`, `IDP-01/03`, `PAD-01..03`, `WAA-03/04`, `MAA-03/04`).
-  - `S8`: Injection test, role matrix chéo, p95 ≤ 8s, diễn tập kill switch/rollback & model cards cho đủ 18 mục.
+  - `S8`: Hardening & Báo cáo học thuật: bộ test prompt-injection tiếng Việt, ma trận phân quyền chéo vai trò (`SAL/DSP/WHS/FIN/MGR/ADM/PUBLIC`), đo p95 ≤ 8s, diễn tập kill switch/rollback, so sánh số liệu **Baseline (`rule`) vs AI (`gemini`)** & xuất model cards cho đủ 18 mục.
 
 ## 3. Vòng đời một yêu cầu AI
 

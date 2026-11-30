@@ -51,7 +51,7 @@ The browser talks only to Phase 1. The AI gateway is never exposed publicly and 
 | Interactive context for one record | Phase 1 `GET /api/v1/...` with delegation | Direct SQL against Phase 1 tables |
 | Event/feature history (`PAD-*`, `MAA-*`, metrics) | Consume `outbox_events` (poll rows with `txid` below the snapshot xmin; keep offset in AI DB) | Reading `audit_log` as an event stream |
 | Training / evaluation text | `ai_export_*` views: pseudonymized ids, PII columns excluded or hashed, `privacy_notice_version` filter applied, Data Steward approval recorded | `service_requests.initial_*` raw columns, token hashes, sessions, idempotency rows |
-| Files (IDP) | `GET /api/v1/attachments/{id}/download` with delegation (permission of the owning object) | Reading the file volume directly |
+| Files (IDP) | `GET /api/v1/attachments?owner_type=...&owner_id=...` & `GET /api/v1/attachments/{id}/download` with delegation (`read:attachments` + permission of the owning object) | Reading the file volume directly |
 
 ## 5. Event catalog (`outbox_events`, event_version 1)
 
@@ -64,19 +64,20 @@ All events: `event_type`, `aggregate_type`, `aggregate_id`, `aggregate_code`, `o
 | `request.clarified` | service | `field_name`, `entry_source` |
 | `request.assigned` | service | `assignee_id` |
 | `quote.sent` / `quote.superseded` / `quote.responded` | service | `request_id`, `version_no`, `total_amount`, `valid_until`, `outcome` |
-| `order.created` | service | `request_id`, `quote_id`, `service_type`, `quoted_amount`, `due_date`, `committed_start_at`, `committed_end_at` |
+| `order.confirmed` / `order.cancelled` | service | `request_id`, `quote_id`, `service_type`, `quoted_amount`, `due_date`, `committed_start_at`, `committed_end_at` |
 | `order.due_date_changed` | trigger #29 | `old_due_date`, `new_due_date` |
 | `surcharge.proposed` / `surcharge.decided` | service | `order_id`, `amount`, `decision` |
-| `payment.posted` / `payment.reversed` | service | `order_id`, `amount`, `method` |
-| `booking.held` / `booking.changed` / `booking.released` | service | `vehicle_id`, `driver_id`, `start_at`, `end_at`, `source` (`TRANSPORT`/`RENTAL`) |
-| `trip.milestone_recorded` | service | `trip_id`, `milestone`, `occurred_at`, `entered_at` |
+| `payment.recorded` / `payment.reversed` | service | `order_id`, `amount`, `method` |
+| `booking.held` / `booking.released` | service | `vehicle_id`, `driver_id`, `start_at`, `end_at`, `source` (`TRANSPORT`/`RENTAL`) |
+| `trip.assigned` / `trip.milestone_recorded` | service | `trip_id`, `vehicle_id`, `driver_id`, `milestone`, `occurred_at`, `entered_at` |
 | `incident.opened` / `incident.resolved` | service | `trip_id`, `incident_type` |
-| `rental.report_recorded` | service | `rental_id`, `report_type`, `odometer_km` |
-| `whs.document_posted` | trigger/service | `lot_id`, `doc_type`, `line_count`, `total_qty_by_unit` |
-| `whs.adjustment_decided` | service | `source_document_id`, `adjustment_type`, `decision` |
+| `rental.held` / `rental.handed_over` / `rental.returned` / `rental.completed` | service | `rental_id`, `report_type`, `odometer_km` |
+| `whs_doc.posted` | service | `lot_id`, `doc_type`, `line_count`, `total_qty_by_unit` |
+| `adjustment.proposed` / `adjustment.approved` / `adjustment.rejected` | service | `source_document_id`, `adjustment_type`, `decision` |
+| `warehouse_lot.completed` | service | `lot_id` |
 | `attachment.added` | service | `owner_type`, `owner_id`, `mime_type`, `size_bytes` |
 | `cms.page_published` | service | `page_type`, `service_type` |
-| `security.role_changed` | service | `target_user_id`, `role_code`, `action` |
+| `security.role_changed` / `security.credential_issued` / `security.credential_revoked` | service | `target_user_id`, `role_code`, `action` |
 
 Tests: DB-38 (status events exist and roll back with the transaction), DB-39 (payload allowlist), integration test per domain event.
 
@@ -142,8 +143,8 @@ Timeouts, circuit breaker, bounded retries and cost limits live in the gateway (
 | H-05 | Feature flags API + `allowed_roles`, ADM flag screen | M1/M9 | Flag tests |
 | H-06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 |
 | H-07 | `ai_export_*` views + role grants (anonymized) | Stage 2 S2 | Export leak test (no PII columns) |
-| H-08 | Read API additions (filters, completeness, timeline, `allowed_actions`, metrics) | M2…M9 with each module; metrics at M9 | OpenAPI + permission tests |
-| H-09 | AI proxy router + slots + feedback endpoint | Phase 1.1 (after M10) / Stage 2 S1 | Slot failure never blocks the page; flag-off renders nothing |
+| H-08 | Read API additions (filters, completeness, timeline, `allowed_actions`, `GET /bookings`, `GET /attachments/{id}/download`, `/feature-flags`, metrics) | M2…M9 + Phase 1.1 (**DONE**) | OpenAPI + permission tests |
+| H-09 | AI proxy router (`/ui/ai/slot/{slot}`, `/ui/ai/feedback`) + slot partial (`_ai_slot.html`) | Phase 1.1 (**DONE**) | Slot failure never blocks the page; flag-off renders nothing; `nh3` XSS stripping |
 
 ## 13. Versioning
 
