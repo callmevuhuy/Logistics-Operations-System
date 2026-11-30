@@ -16,6 +16,9 @@ from app.modules.admin.api import router as admin_api_router
 from app.modules.admin.web import router as admin_web_router
 from app.modules.auth.api import router as auth_api_router
 from app.modules.auth.web import router as auth_web_router
+from app.modules.catalogs.api import router as catalogs_api_router
+from app.modules.customers.api import router as customers_api_router
+from app.modules.requests.api import router as requests_api_router
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 templates = Jinja2Templates(directory=str(WEB_DIR / "templates"))
@@ -62,6 +65,9 @@ def create_app() -> FastAPI:
 
     api_v1.include_router(auth_api_router)
     api_v1.include_router(admin_api_router)
+    api_v1.include_router(catalogs_api_router)
+    api_v1.include_router(customers_api_router)
+    api_v1.include_router(requests_api_router)
 
     app.include_router(api_v1)
     app.include_router(auth_web_router)

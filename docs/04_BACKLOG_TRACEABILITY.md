@@ -7,10 +7,10 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | ADM-01 | Login and session management | M1 | NFR-02, NFR-01 | NEG-21/22 | M | DONE |
 | ADM-02 | Accounts and role assignment | M1 | §2 roles, NFR-01 | NEG-21/22 | M | DONE |
 | ADM-04 | Audit viewer | M1 (core) / M9 (UI polish) | BR-17, NFR-08 | NEG-24 | M | IN_PROGRESS |
-| ADM-03 | Shared catalogs | M2 | BR-16, BR-10 | NEG-14 | S | TODO |
-| SAL-01 | Customer records | M2 | BR-01, BR-16, §5 validation | NEG-03 | M | TODO |
-| SAL-02 | Intake and clarification (INTERNAL may be saved incomplete; missing fields recorded, D-17) | M2 | BR-01, BR-02, §4.1, D-17 | NEG-02, DB-26 | M | TODO |
-| SAL-03 | Assignment and communication log | M2 | BR-17, BR-18 | NEG-24 | S | TODO |
+| ADM-03 | Shared catalogs | M2 | BR-16, BR-10 | NEG-14 | S | DONE |
+| SAL-01 | Customer records | M2 | BR-01, BR-16, §5 validation | NEG-03 | M | DONE |
+| SAL-02 | Intake and clarification (INTERNAL may be saved incomplete; missing fields recorded, D-17) | M2 | BR-01, BR-02, §4.1, D-17 | NEG-02, DB-26 | M | DONE |
+| SAL-03 | Assignment and communication log | M2 | BR-17, BR-18 | NEG-24 | S | DONE |
 | PUB-05 | CMS | M3 | NFR-12 | NEG-23 | M | TODO |
 | PUB-01 | Public company/service pages | M3 | NFR-06, BR-18 | NEG-23 | M | TODO |
 | PUB-02 | Submit service request | M3 | BR-01, BR-02, NFR-05, NFR-12 | NEG-01 | M | TODO |
@@ -63,7 +63,7 @@ Stage 2 integration hooks (Phase 1 deliverables; contract = `12_AI_INTEGRATION_C
 |---|---|---|---|---|
 | AI-H01 | `service_credentials`, issue/revoke (ADM), guard trigger | M0b / M1 | DB-36; revoke effective next request | DONE |
 | AI-H02 | Delegation verification; effective rights = live roles ∩ scopes; audit `on_behalf_of_user_id` | M1 | permission matrix with delegation | DONE |
-| AI-H03 | `entry_source` / `ai_run_id` on clarification, communication, detail writes | M2 | DB-37; API pairing test | TODO |
+| AI-H03 | `entry_source` / `ai_run_id` on clarification, communication, detail writes | M2 | DB-37; API pairing test | DONE |
 | AI-H04 | Outbox emitter + trigger #31 + domain events per catalog | M0b + each module milestone | DB-38/39; per-event tests | TODO |
 | AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | IN_PROGRESS |
 | AI-H06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 | TODO |

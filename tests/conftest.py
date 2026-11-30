@@ -89,6 +89,17 @@ def clean_db(owner_engine: Engine, db_session_factory: sessionmaker[Session]) ->
         get_settings.cache_clear()
     with owner_engine.begin() as conn:
         conn.execute(text(f"TRUNCATE TABLE {_DYNAMIC_TABLES} RESTART IDENTITY CASCADE"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO catalog_services (code, name, description, is_active) VALUES
+                    ('TRANSPORT', 'Vận tải hàng hóa', 'Vận tải nội địa một điểm lấy và một điểm giao trên mỗi chuyến', TRUE),
+                    ('RENTAL', 'Cho thuê xe vận tải', 'Cho thuê xe không kèm tài xế theo khung thời gian đặt trước', TRUE),
+                    ('WAREHOUSE', 'Kho bãi trung chuyển', 'Lưu trữ ngắn hạn theo lô và dòng hàng, nhập xuất từng phần', TRUE)
+                ON CONFLICT (code) DO NOTHING
+                """
+            )
+        )
         for prefix in (
             "cus",
             "req",
