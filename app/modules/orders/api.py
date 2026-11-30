@@ -16,6 +16,7 @@ from app.modules.orders.schemas import (
     OrderDetailOut,
     OrderOut,
     OrderSalesNotesUpdate,
+    OrderTimelineOut,
 )
 
 router = APIRouter(tags=["orders"])
@@ -111,6 +112,16 @@ def api_get_order_detail(
         allowed_actions=bundle["allowed_actions"],
         timeline=bundle["timeline"],
     )
+
+
+@router.get("/orders/{order_id}/timeline", response_model=OrderTimelineOut)
+def api_get_order_timeline(
+    order_id: int,
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> OrderTimelineOut:
+    bundle = order_service.get_order_detail(db, actor=actor, order_id=order_id)
+    return OrderTimelineOut(order_id=bundle["order"].id, timeline=bundle["timeline"])
 
 
 @router.patch("/orders/{order_id}/sales-notes", response_model=OrderOut)

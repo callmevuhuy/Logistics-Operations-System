@@ -40,6 +40,10 @@ class Settings(BaseSettings):
 
     display_timezone: str = Field(default="Asia/Ho_Chi_Minh")
 
+    # Stage 2 AI UI proxy settings (Phase 1.1 / H-09 — pure HTTP proxy, no AI libraries)
+    ai_gateway_url: str = Field(default="")
+    ai_slot_timeout_seconds: float = Field(default=3.0, ge=0.1, le=30.0)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

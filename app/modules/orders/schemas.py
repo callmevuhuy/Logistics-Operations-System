@@ -71,6 +71,11 @@ class OrderOut(BaseModel):
     version: int
 
 
+class OrderTimelineOut(BaseModel):
+    order_id: int
+    timeline: list[dict[str, Any]]
+
+
 class OrderDetailOut(OrderOut):
     order_snapshot: dict[str, Any]
     operational_record_code: str | None = None

@@ -105,6 +105,16 @@ def propose_surcharge(
         after_data={"order_code": order.code, "amount": sur.amount, "status": "PENDING"},
         reason=clean_reason,
     )
+    emit_outbox(
+        session,
+        event_type="surcharge.proposed",
+        aggregate_type="surcharge",
+        aggregate_id=sur.id,
+        aggregate_code=sur.code,
+        actor=actor,
+        payload={"order_id": sur.order_id, "amount": sur.amount},
+        occurred_at=current,
+    )
     try:
         session.commit()
     except DBAPIError as exc:

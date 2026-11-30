@@ -11,8 +11,9 @@ from app.core.pagination import PageParams, PageResult
 from app.core.permissions import Actor
 from app.modules.auth.deps import get_current_actor
 from app.modules.resources import service as resource_service
-from app.modules.resources.models import Driver, Vehicle
+from app.modules.resources.models import Driver, ResourceBooking, Vehicle
 from app.modules.resources.schemas import (
+    BookingOut,
     DriverCreate,
     DriverOut,
     DriverUpdate,
@@ -178,4 +179,54 @@ def api_update_driver(
 ) -> DriverOut:
     return _to_drv_out(
         resource_service.update_driver(db, actor=actor, driver_id=driver_id, payload=payload)
+    )
+
+
+def _to_booking_out(b: ResourceBooking) -> BookingOut:
+    return BookingOut(
+        id=b.id,
+        vehicle_id=b.vehicle_id,
+        driver_id=b.driver_id,
+        transport_trip_id=b.transport_trip_id,
+        rental_record_id=b.rental_record_id,
+        start_at=b.start_at,
+        end_at=b.end_at,
+        proposed_end_at=b.proposed_end_at,
+        status=b.status,
+        released_at=b.released_at,
+        actual_released_at=b.actual_released_at,
+        release_reason=b.release_reason,
+    )
+
+
+@router.get("/bookings", response_model=PageResult[BookingOut])
+def api_list_bookings(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    vehicle_id: int | None = Query(default=None),
+    driver_id: int | None = Query(default=None),
+    status: str | None = Query(default=None),
+    source: str | None = Query(default=None),
+    start_from: datetime | None = Query(default=None),
+    end_to: datetime | None = Query(default=None),
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> PageResult[BookingOut]:
+    res = resource_service.list_bookings(
+        db,
+        actor=actor,
+        page_params=PageParams(page=page, page_size=page_size),
+        vehicle_id=vehicle_id,
+        driver_id=driver_id,
+        status=status,
+        source=source,
+        start_from=start_from,
+        end_to=end_to,
+    )
+    return PageResult(
+        items=[_to_booking_out(b) for b in res.items],
+        total=res.total,
+        page=res.page,
+        page_size=res.page_size,
+        total_pages=res.total_pages,
     )

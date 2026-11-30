@@ -17,8 +17,10 @@ from app.modules.requests.schemas import (
     InternalRequestCreate,
     RequestAssignPayload,
     RequestClarifyPayload,
+    RequestCompletenessOut,
     RequestDetailOut,
     RequestSummaryOut,
+    RequestTimelineOut,
     RequestTransitionPayload,
     TokenReissueOut,
     TokenReissuePayload,
@@ -223,6 +225,34 @@ def api_get_request(
         allowed_actions=bundle["allowed_actions"],
         timeline=bundle["timeline"],
     )
+
+
+@router.get("/{request_id}/completeness", response_model=RequestCompletenessOut)
+def api_get_request_completeness(
+    request_id: int,
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> RequestCompletenessOut:
+    bundle = request_service.get_request_detail(db, actor=actor, request_id=request_id)
+    req: ServiceRequest = bundle["request"]
+    missing: list[str] = bundle["missing_fields"]
+    return RequestCompletenessOut(
+        request_id=req.id,
+        intake_missing_fields=list(req.intake_missing_fields),
+        missing_fields=missing,
+        is_complete_for_quote=(len(missing) == 0),
+    )
+
+
+@router.get("/{request_id}/timeline", response_model=RequestTimelineOut)
+def api_get_request_timeline(
+    request_id: int,
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> RequestTimelineOut:
+    bundle = request_service.get_request_detail(db, actor=actor, request_id=request_id)
+    req: ServiceRequest = bundle["request"]
+    return RequestTimelineOut(request_id=req.id, timeline=bundle["timeline"])
 
 
 @router.post("/{request_id}/clarify", response_model=RequestSummaryOut)

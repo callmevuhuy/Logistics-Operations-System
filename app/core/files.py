@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from app.core.audit import emit_outbox
 from app.core.clock import now
 from app.core.config import get_settings
 from app.core.errors import NotFoundError
@@ -73,6 +74,7 @@ def create_attachment(
 
     safe_name = Path(original_filename or "upload").name[:255] or f"upload{ext}"
     digest = hashlib.sha256(data).hexdigest()
+    current = now()
     att = Attachment(
         quote_response_id=quote_response_id,
         surcharge_id=surcharge_id,
@@ -87,7 +89,35 @@ def create_attachment(
         size_bytes=len(data),
         sha256=digest,
         uploaded_by_id=actor.user_id or 0,
-        uploaded_at=now(),
+        uploaded_at=current,
     )
     session.add(att)
+    session.flush()
+    owner_pairs = (
+        ("quote_response", quote_response_id),
+        ("surcharge", surcharge_id),
+        ("trip_milestone", trip_milestone_id),
+        ("incident", incident_id),
+        ("handover_report", handover_report_id),
+        ("warehouse_document", warehouse_document_id),
+        ("adjustment_request", adjustment_request_id),
+    )
+    owner_type, owner_id = next(
+        ((t, oid) for t, oid in owner_pairs if oid is not None),
+        ("unknown", 0),
+    )
+    emit_outbox(
+        session,
+        event_type="attachment.added",
+        aggregate_type="attachment",
+        aggregate_id=att.id,
+        actor=actor,
+        payload={
+            "owner_type": owner_type,
+            "owner_id": owner_id,
+            "mime_type": att.mime_type,
+            "size_bytes": att.size_bytes,
+        },
+        occurred_at=current,
+    )
     return att

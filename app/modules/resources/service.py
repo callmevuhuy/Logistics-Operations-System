@@ -487,3 +487,46 @@ def try_extend_booking_or_propose(
     booking.updated_at = now_ts
     session.flush()
     return True, []
+
+
+def list_bookings(
+    session: Session,
+    *,
+    actor: Actor,
+    page_params: PageParams,
+    vehicle_id: int | None = None,
+    driver_id: int | None = None,
+    status: str | None = None,
+    source: str | None = None,
+    start_from: datetime | None = None,
+    end_to: datetime | None = None,
+) -> PageResult[ResourceBooking]:
+    """List shared fleet bookings with filters for dispatch, analytics, and Stage 2 (docs/12 §6)."""
+    require_fleet_reader(actor)
+    stmt = select(ResourceBooking)
+    if vehicle_id is not None:
+        stmt = stmt.where(ResourceBooking.vehicle_id == vehicle_id)
+    if driver_id is not None:
+        stmt = stmt.where(ResourceBooking.driver_id == driver_id)
+    if status:
+        stmt = stmt.where(ResourceBooking.status == status.strip().upper())
+    if source:
+        norm_source = source.strip().upper()
+        if norm_source == "TRANSPORT":
+            stmt = stmt.where(ResourceBooking.transport_trip_id.is_not(None))
+        elif norm_source == "RENTAL":
+            stmt = stmt.where(ResourceBooking.rental_record_id.is_not(None))
+    if start_from is not None:
+        stmt = stmt.where(ResourceBooking.end_at > start_from)
+    if end_to is not None:
+        stmt = stmt.where(ResourceBooking.start_at < end_to)
+
+    total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    items = list(
+        session.scalars(
+            stmt.order_by(ResourceBooking.start_at.asc(), ResourceBooking.id.asc())
+            .offset(page_params.offset)
+            .limit(page_params.page_size)
+        ).all()
+    )
+    return PageResult.build(items=items, total=total, params=page_params)

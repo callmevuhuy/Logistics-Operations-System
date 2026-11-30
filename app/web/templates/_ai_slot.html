@@ -1,0 +1,9 @@
+{% if ai_enabled %}
+<aside class="card ai-slot-container" data-ai-slot-host="{{ slot_name }}">
+  <div
+    hx-get="/ui/ai/slot/{{ slot_name }}{% if entity_id %}?entity_id={{ entity_id }}{% endif %}"
+    hx-trigger="load"
+    hx-swap="innerHTML"
+  ></div>
+</aside>
+{% endif %}

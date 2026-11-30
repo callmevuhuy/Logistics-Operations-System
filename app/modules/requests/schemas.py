@@ -172,6 +172,18 @@ class TimelineEventOut(BaseModel):
     detail: str | None = None
 
 
+class RequestCompletenessOut(BaseModel):
+    request_id: int
+    intake_missing_fields: list[str]
+    missing_fields: list[str]
+    is_complete_for_quote: bool
+
+
+class RequestTimelineOut(BaseModel):
+    request_id: int
+    timeline: list[TimelineEventOut]
+
+
 class RequestDetailOut(RequestSummaryOut):
     initial_notes: str | None
     closed_lost_reason: str | None

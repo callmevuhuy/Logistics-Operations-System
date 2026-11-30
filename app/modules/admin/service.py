@@ -1,5 +1,6 @@
 """Admin service layer: users, roles, credentials, feature flags, audit queries."""
 
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
@@ -680,7 +681,16 @@ def issue_delegation_token_for_human(
     ):
         raise ForbiddenError("Requested AI feature is disabled.", code="feature_disabled")
 
-    effective_run_id = run_id or str(generate_token(16))
+    if run_id is not None:
+        try:
+            effective_run_id = str(uuid.UUID(run_id))
+        except ValueError as exc:
+            raise ValidationAppError(
+                "run_id must be a valid UUID.",
+                fields=[FieldError(field="run_id", message="Invalid UUID format.")],
+            ) from exc
+    else:
+        effective_run_id = str(uuid.uuid4())
     token = mint_delegation_token(
         secret=get_settings().delegation_jwt_secret,
         user_id=actor.user_id,

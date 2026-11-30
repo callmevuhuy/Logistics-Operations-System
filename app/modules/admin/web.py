@@ -34,6 +34,7 @@ def web_internal_home(request: Request, db: Session = Depends(get_db)) -> Respon
             return RedirectResponse(url="/internal/change-password", status_code=303)
         raise
     summary = get_dashboard_summary(db, actor=actor)
+    ai_enabled = admin_service.is_feature_enabled_for_actor(db, key="ai.enabled", actor=actor)
     return templates.TemplateResponse(
         request=request,
         name="internal_home.html",
@@ -41,6 +42,7 @@ def web_internal_home(request: Request, db: Session = Depends(get_db)) -> Respon
             "actor": actor,
             "roles": sorted(r.value for r in actor.roles),
             "summary": summary,
+            "ai_enabled": ai_enabled,
         },
     )
 

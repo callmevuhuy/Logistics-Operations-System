@@ -1,0 +1,19 @@
+"""Pydantic schemas for Stage 2 AI feedback proxy (docs/12 §7, H-09)."""
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class AiFeedbackPayload(BaseModel):
+    ai_run_id: uuid.UUID
+    slot: str = Field(min_length=1, max_length=64)
+    action: Literal["ACCEPTED", "EDITED", "DISMISSED", "THUMBS_UP", "THUMBS_DOWN"]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AiFeedbackResult(BaseModel):
+    recorded: bool
+    ai_run_id: str
+    reason: str | None = None

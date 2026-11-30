@@ -182,6 +182,7 @@ def api_revoke_service_credential(
 
 
 @router.get("/admin/feature-flags", response_model=list[FeatureFlagOut])
+@router.get("/feature-flags", response_model=list[FeatureFlagOut])
 def api_list_feature_flags(
     actor: Actor = Depends(get_current_actor),
     db: Session = Depends(get_db),

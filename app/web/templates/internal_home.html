@@ -24,6 +24,11 @@
     {% endfor %}
   </div>
   {% endif %}
+  {% if ai_enabled %}
+  {% set slot_name = "dashboard.brief" %}
+  {% set entity_id = "" %}
+  {% include "_ai_slot.html" %}
+  {% endif %}
   <form method="post" action="/internal/logout">
     <button type="submit">Đăng xuất</button>
   </form>

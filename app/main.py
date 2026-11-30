@@ -13,6 +13,8 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, set_correlation_id
 from app.modules.admin.api import router as admin_api_router
 from app.modules.admin.web import router as admin_web_router
+from app.modules.ai_proxy.web import router as ai_proxy_web_router
+from app.modules.attachments.api import router as attachments_api_router
 from app.modules.auth.api import router as auth_api_router
 from app.modules.auth.web import router as auth_web_router
 from app.modules.catalogs.api import router as catalogs_api_router
@@ -81,6 +83,7 @@ def create_app() -> FastAPI:
 
     api_v1.include_router(auth_api_router)
     api_v1.include_router(admin_api_router)
+    api_v1.include_router(attachments_api_router)
     api_v1.include_router(catalogs_api_router)
     api_v1.include_router(customers_api_router)
     api_v1.include_router(requests_api_router)
@@ -100,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(api_v1)
     app.include_router(auth_web_router)
     app.include_router(admin_web_router)
+    app.include_router(ai_proxy_web_router)
     app.include_router(public_web_router)
 
     static_dir = WEB_DIR / "static"
