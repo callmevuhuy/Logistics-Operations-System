@@ -31,11 +31,11 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | TRN-03 | Pickup and transit | M6 | BR-09 | NEG-09 | M | DONE |
 | TRN-04 | Delivery and completion | M6 | BR-06, NFR-07 | NEG-09 | M | DONE |
 | TRN-05 | Incidents and delays | M6 | BR-09 | NEG-10 | M | DONE |
-| RNT-01 | Search and hold vehicle | M7 | BR-07/08 | NEG-06/07 | M | TODO |
-| RNT-02 | Change/release hold | M7 | BR-08 | NEG-08 | M | TODO |
-| RNT-03 | Handover report | M7 | BR-09, NFR-07 | NEG-06/11 | M | TODO |
-| RNT-04 | Return | M7 | BR-09 | NEG-10/11 | M | TODO |
-| RNT-05 | Complete rental | M7 | BR-06 | E2E-02 | S | TODO |
+| RNT-01 | Search and hold vehicle | M7 | BR-07/08 | NEG-06/07 | M | DONE |
+| RNT-02 | Change/release hold | M7 | BR-08 | NEG-08 | M | DONE |
+| RNT-03 | Handover report | M7 | BR-09, NFR-07 | NEG-06/11 | M | DONE |
+| RNT-04 | Return | M7 | BR-09 | NEG-10/11 | M | DONE |
+| RNT-05 | Complete rental | M7 | BR-06 | E2E-02 | S | DONE |
 | WHS-01 | Create lot | M8 | BR-10 | NEG-14 | M | TODO |
 | WHS-02 | Inbound documents | M8 | BR-11, NFR-05 | NEG-12 | L | TODO |
 | WHS-03 | Partial outbound | M8 | BR-11, NFR-05 | NEG-12 | L | TODO |

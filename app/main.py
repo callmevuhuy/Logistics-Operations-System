@@ -22,6 +22,7 @@ from app.modules.payments.api import router as payments_api_router
 from app.modules.public_site.api import admin_cms_router, public_api_router
 from app.modules.public_site.web import router as public_web_router
 from app.modules.quotes.api import router as quotes_api_router
+from app.modules.rental.api import router as rental_api_router
 from app.modules.requests.api import router as requests_api_router
 from app.modules.resources.api import router as resources_api_router
 from app.modules.surcharges.api import router as surcharges_api_router
@@ -86,6 +87,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(payments_api_router)
     api_v1.include_router(resources_api_router)
     api_v1.include_router(transport_api_router)
+    api_v1.include_router(rental_api_router)
     api_v1.include_router(admin_cms_router)
     api_v1.include_router(public_api_router)
 
