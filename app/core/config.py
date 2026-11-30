@@ -1,4 +1,4 @@
-"""Environment-driven settings (NFR-11, D-01..D-17)."""
+"""Environment-driven settings (NFR-11, D-01..D-43)."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -22,9 +22,15 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
 
     database_url: str = Field(default="")
+    migration_database_url: str = Field(default="")
+    analytics_database_url: str = Field(default="")
     test_database_url: str = Field(default="")
+    test_migration_database_url: str = Field(default="")
+    test_analytics_database_url: str = Field(default="")
 
     secret_key: str = Field(default="")
+    idempotency_secret_key: str = Field(default="")
+    delegation_jwt_secret: str = Field(default="")
     session_cookie_name: str = Field(default="los_session")
     session_idle_minutes: int = Field(default=30, ge=1)
     session_cookie_secure: bool = Field(default=False)

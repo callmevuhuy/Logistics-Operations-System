@@ -1,4 +1,4 @@
-"""Alembic migration environment."""
+"""Alembic migration environment (runs as MIGRATION_DATABASE_URL / app_owner)."""
 
 from logging.config import fileConfig
 
@@ -7,7 +7,6 @@ from sqlalchemy import engine_from_config, pool
 
 import app.core.audit  # noqa: F401
 import app.core.models  # noqa: F401
-import app.core.sequences  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base
 
@@ -23,9 +22,10 @@ def _get_url() -> str:
     url = config.get_main_option("sqlalchemy.url")
     if url:
         return url
-    settings_url = get_settings().database_url
+    settings = get_settings()
+    settings_url = settings.migration_database_url or settings.database_url
     if not settings_url:
-        raise RuntimeError("DATABASE_URL must be configured for Alembic migrations.")
+        raise RuntimeError("MIGRATION_DATABASE_URL or DATABASE_URL must be configured.")
     return settings_url
 
 

@@ -19,6 +19,8 @@ dependencies = [
     "jinja2>=3.1.4,<4.0.0",
     "python-multipart>=0.0.17,<1.0.0",
     "argon2-cffi>=23.1.0,<26.0.0",
+    "cryptography>=43.0.0,<46.0.0",
+    "pyjwt>=2.10.0,<3.0.0",
     "nh3>=0.2.18,<1.0.0",
     "reportlab>=4.2.5,<5.0.0",
 ]
@@ -44,6 +46,9 @@ exclude = ["migrations/versions"]
 select = ["E", "F", "I", "B", "UP", "N"]
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
@@ -62,6 +67,7 @@ testpaths = [
 python_files = ["test_*.py"]
 addopts = "-ra"
 markers = [
+    "db: database constraint, trigger, role, and invariant tests (run as app_rw)",
     "concurrency: multi-thread race and idempotency tests on real PostgreSQL",
     "e2e: end-to-end API and UI tests",
     "perf: performance benchmark tests",

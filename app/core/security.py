@@ -1,14 +1,20 @@
-"""Security primitives: argon2 hashing, tokens, HTML sanitization, CSV & upload safety."""
+"""Security primitives: argon2, tokens, AES-GCM, JWT delegation, XSS/CSV/upload."""
 
+import base64
 import hashlib
+import os
 import secrets
-from typing import Final
+import uuid
+from typing import Any, Final
 
+import jwt
 import nh3
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from app.core.errors import FieldError, ValidationAppError
+from app.core.clock import now
+from app.core.errors import AuthError, FieldError, ValidationAppError
 
 _PASSWORD_HASHER = PasswordHasher()
 
@@ -43,8 +49,92 @@ def generate_token(nbytes: int = 32) -> str:
 
 
 def hash_token(raw_token: str) -> str:
-    """Return SHA-256 hex digest of a raw session or lookup token (D-11, NFR-03)."""
+    """Return SHA-256 hex digest of a raw session, credential, or lookup token (D-11, NFR-03)."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _derive_aes_key(key_material: str) -> bytes:
+    if not key_material:
+        raise RuntimeError("Encryption key material is not configured.")
+    try:
+        raw = base64.urlsafe_b64decode(key_material.encode("ascii"))
+        if len(raw) == 32:
+            return raw
+    except Exception:
+        pass
+    return hashlib.sha256(key_material.encode("utf-8")).digest()
+
+
+def encrypt_secret(plaintext: str, key_material: str) -> bytes:
+    """Encrypt a short-lived secret (e.g. receipt token) with AES-256-GCM (D-25)."""
+    key = _derive_aes_key(key_material)
+    nonce = os.urandom(12)
+    ciphertext = AESGCM(key).encrypt(nonce, plaintext.encode("utf-8"), None)
+    return nonce + ciphertext
+
+
+def decrypt_secret(blob: bytes, key_material: str) -> str:
+    """Decrypt an AES-256-GCM blob produced by encrypt_secret."""
+    if len(blob) < 13:
+        raise ValueError("Invalid encrypted secret blob.")
+    key = _derive_aes_key(key_material)
+    nonce, ciphertext = blob[:12], blob[12:]
+    plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
+    return plaintext.decode("utf-8")
+
+
+def mint_delegation_token(
+    *,
+    secret: str,
+    user_id: int,
+    ctx: dict[str, Any],
+    run_id: str | None = None,
+    ttl_seconds: int = 60,
+) -> str:
+    """Mint a short-lived (<=60s) HS256 delegation JWT (docs/12 §3.2, H-02)."""
+    if not secret:
+        raise RuntimeError("DELEGATION_JWT_SECRET is not configured.")
+    if ttl_seconds < 1 or ttl_seconds > 60:
+        raise ValueError("Delegation JWT TTL must be between 1 and 60 seconds.")
+    issued = int(now().timestamp())
+    payload = {
+        "iss": "phase1",
+        "aud": "ai-gateway",
+        "sub": str(user_id),
+        "jti": str(uuid.uuid4()),
+        "iat": issued,
+        "exp": issued + ttl_seconds,
+        "ctx": ctx,
+        "run_id": run_id or str(uuid.uuid4()),
+    }
+    return str(jwt.encode(payload, secret, algorithm="HS256"))
+
+
+def verify_delegation_token(token: str, secret: str) -> dict[str, Any]:
+    """Validate HS256 delegation JWT against injectable clock (issuer, aud, exp, sub, run_id)."""
+    if not secret:
+        raise AuthError("Delegation verification is not configured.")
+    try:
+        decoded = jwt.decode(
+            token,
+            secret,
+            algorithms=["HS256"],
+            audience="ai-gateway",
+            issuer="phase1",
+            options={
+                "verify_exp": False,
+                "verify_iat": False,
+                "require": ["iss", "aud", "sub", "jti", "iat", "exp", "run_id"],
+            },
+        )
+        current_ts = int(now().timestamp())
+        exp = int(decoded["exp"])
+        iat = int(decoded["iat"])
+        if current_ts > exp or iat > current_ts + 5:
+            raise AuthError("Invalid or expired delegation token.", code="invalid_delegation")
+        return dict(decoded)
+    except (jwt.InvalidTokenError, TypeError, ValueError) as exc:
+        raise AuthError("Invalid or expired delegation token.", code="invalid_delegation") from exc
 
 
 def sanitize_html(raw_html: str) -> str:

@@ -1,4 +1,4 @@
-"""Cross-cutting ORM models introduced in M0 (attachments, rate limits, feature flags)."""
+"""Cross-cutting ORM models aligned with ERD v2.1 (attachments, rate limits, feature flags)."""
 
 from datetime import datetime
 
@@ -7,38 +7,42 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
-    Index,
     Integer,
     String,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.dialects.postgresql import ARRAY, INET
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
 
 class Attachment(Base):
-    """Metadata for uploaded PDF/JPG/PNG evidence stored outside web root (NFR-07, D-13)."""
+    """Metadata for uploaded PDF/JPG/PNG evidence with exclusive-arc owner FKs (docs/09 #42)."""
 
     __tablename__ = "attachments"
     __table_args__ = (
         CheckConstraint(
-            "entity_type IN ('QUOTE_RESPONSE','SURCHARGE','TRIP_MILESTONE',"
-            "'HANDOVER_REPORT','WAREHOUSE_DOC','ADJUSTMENT_REQUEST')",
-            name="ck_attachments_entity_type",
+            "num_nonnulls(quote_response_id, surcharge_id, trip_milestone_id, "
+            "incident_id, handover_report_id, warehouse_document_id, adjustment_request_id) = 1",
+            name="ck_attachments_single_owner",
         ),
         CheckConstraint(
             "mime_type IN ('application/pdf','image/jpeg','image/png')",
             name="ck_attachments_mime_type",
         ),
         CheckConstraint("size_bytes > 0 AND size_bytes <= 5242880", name="ck_attachments_size"),
-        Index("idx_attachments_entity", "entity_type", "entity_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    entity_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    quote_response_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    surcharge_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    trip_milestone_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    incident_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    handover_report_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    warehouse_document_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    adjustment_request_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     storage_key: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     mime_type: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -70,12 +74,13 @@ class PublicRateLimit(Base):
 
 
 class FeatureFlag(Base):
-    """Environment/feature toggles for dark Phase 2 hooks (07_PHASE2_READINESS)."""
+    """Environment/feature toggles with optional pilot allowed_roles (H-05)."""
 
     __tablename__ = "feature_flags"
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    allowed_roles: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_by_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
