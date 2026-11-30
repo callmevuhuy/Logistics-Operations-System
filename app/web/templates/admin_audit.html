@@ -2,9 +2,12 @@
 {% block content %}
 <section class="card">
   <h1>Nhật ký kiểm toán (Audit Log)</h1>
-  <form method="get" action="/internal/admin/audit" style="margin-bottom:1rem;">
+  <form method="get" action="/internal/admin/audit" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem;">
     <input type="text" name="object_type" value="{{ object_type }}" placeholder="Loại đối tượng...">
     <input type="text" name="object_code" value="{{ object_code }}" placeholder="Mã đối tượng...">
+    <input type="text" name="action" value="{{ action }}" placeholder="Hành động (CREATE/UPDATE/...)">
+    <input type="text" name="occurred_from" value="{{ occurred_from }}" placeholder="Từ ngày (ISO)">
+    <input type="text" name="occurred_to" value="{{ occurred_to }}" placeholder="Đến ngày (ISO)">
     <button type="submit">Lọc</button>
   </form>
   <table class="data-table">

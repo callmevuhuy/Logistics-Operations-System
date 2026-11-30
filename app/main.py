@@ -17,6 +17,8 @@ from app.modules.auth.api import router as auth_api_router
 from app.modules.auth.web import router as auth_web_router
 from app.modules.catalogs.api import router as catalogs_api_router
 from app.modules.customers.api import router as customers_api_router
+from app.modules.dashboard.api import router as dashboard_api_router
+from app.modules.exports.api import router as exports_api_router
 from app.modules.orders.api import router as orders_api_router
 from app.modules.payments.api import router as payments_api_router
 from app.modules.public_site.api import admin_cms_router, public_api_router
@@ -90,6 +92,8 @@ def create_app() -> FastAPI:
     api_v1.include_router(transport_api_router)
     api_v1.include_router(rental_api_router)
     api_v1.include_router(warehouse_api_router)
+    api_v1.include_router(dashboard_api_router)
+    api_v1.include_router(exports_api_router)
     api_v1.include_router(admin_cms_router)
     api_v1.include_router(public_api_router)
 

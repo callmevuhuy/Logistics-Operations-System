@@ -6,7 +6,7 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 |---|---|---|---|---|---|---|
 | ADM-01 | Login and session management | M1 | NFR-02, NFR-01 | NEG-21/22 | M | DONE |
 | ADM-02 | Accounts and role assignment | M1 | §2 roles, NFR-01 | NEG-21/22 | M | DONE |
-| ADM-04 | Audit viewer | M1 (core) / M9 (UI polish) | BR-17, NFR-08 | NEG-24 | M | IN_PROGRESS |
+| ADM-04 | Audit viewer | M1 (core) / M9 (UI polish) | BR-17, NFR-08 | NEG-24 | M | DONE |
 | ADM-03 | Shared catalogs | M2 | BR-16, BR-10 | NEG-14 | S | DONE |
 | SAL-01 | Customer records | M2 | BR-01, BR-16, §5 validation | NEG-03 | M | DONE |
 | SAL-02 | Intake and clarification (INTERNAL may be saved incomplete; missing fields recorded, D-17) | M2 | BR-01, BR-02, §4.1, D-17 | NEG-02, DB-26 | M | DONE |
@@ -42,8 +42,8 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | WHS-04 | Stock lookup and transport link | M8 | BR-10 | NEG-14 | M | DONE |
 | WHS-05 | Adjustments | M8 | BR-12 | NEG-13 | L | DONE |
 | WHS-06 | Close warehouse service | M8 | BR-11 | NEG-15 | S | DONE |
-| ADM-05 | Dashboard | M9 | BR-06, BR-10, BR-13 | NEG-20 | M | TODO |
-| ADM-06 | CSV export (Should) | M9 | NFR-01 | formula-safety test | S | TODO |
+| ADM-05 | Dashboard | M9 | BR-06, BR-10, BR-13 | NEG-20 | M | DONE |
+| ADM-06 | CSV export (Should) | M9 | NFR-01 | formula-safety test | S | DONE |
 
 Cross-cutting NFR work packages (tracked in M0 and M10): NFR-01 permission matrix tests · NFR-02/03 security · NFR-04 perf · NFR-06 responsive · NFR-07 uploads · NFR-08 logging · NFR-09 backup/restore · NFR-10/11 deploy/runbook · NFR-12 XSS/rate-limit.
 
@@ -65,9 +65,9 @@ Stage 2 integration hooks (Phase 1 deliverables; contract = `12_AI_INTEGRATION_C
 | AI-H02 | Delegation verification; effective rights = live roles ∩ scopes; audit `on_behalf_of_user_id` | M1 | permission matrix with delegation | DONE |
 | AI-H03 | `entry_source` / `ai_run_id` on clarification, communication, detail writes | M2 | DB-37; API pairing test | DONE |
 | AI-H04 | Outbox emitter + trigger #31 + domain events per catalog | M0b + each module milestone | DB-38/39; per-event tests | DONE |
-| AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | IN_PROGRESS |
+| AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | DONE |
 | AI-H06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 | DONE |
-| AI-H08 | Read API additions (filters, completeness, timeline, `allowed_actions`, metrics) | M2…M9 | OpenAPI + permission tests | TODO |
+| AI-H08 | Read API additions (filters, completeness, timeline, `allowed_actions`, metrics) | M2…M9 | OpenAPI + permission tests | DONE |
 | AI-H09 | AI proxy router + slots + feedback endpoint (flag-gated, default off) | Phase 1.1 | slot failure never blocks page | TODO |
 
 Stage 2 requirement backlog (28 AI requirements, tiers, cards): `14_AI_REQUIREMENT_CARDS.md`; roadmap `11_STAGE2_AI_ROADMAP.md`.

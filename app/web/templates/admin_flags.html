@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Quản lý cờ tính năng (Feature Flags)</h1>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Khóa (Key)</th>
+        <th>Bật</th>
+        <th>Vai trò cho phép</th>
+        <th>Mô tả</th>
+        <th>Cập nhật</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in flags %}
+      <tr>
+        <td>{{ f.key }}</td>
+        <td>{{ "Bật" if f.enabled else "Tắt" }}</td>
+        <td>{{ (f.allowed_roles or []) | join(", ") }}</td>
+        <td>{{ f.description or "" }}</td>
+        <td>
+          <form method="post" action="/internal/admin/feature-flags" style="display:flex;gap:0.25rem;flex-wrap:wrap;">
+            <input type="hidden" name="key" value="{{ f.key }}">
+            <label><input type="checkbox" name="enabled" value="true" {% if f.enabled %}checked{% endif %}> Bật</label>
+            <input type="text" name="allowed_roles" value="{{ (f.allowed_roles or []) | join(',') }}" placeholder="SAL,DSP">
+            <input type="text" name="reason" placeholder="Lý do thay đổi">
+            <button type="submit">Lưu</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h2>Thêm / Cập nhật cờ tính năng</h2>
+  <form method="post" action="/internal/admin/feature-flags" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
+    <input type="text" name="key" required placeholder="ai.enabled">
+    <label><input type="checkbox" name="enabled" value="true"> Bật</label>
+    <input type="text" name="allowed_roles" placeholder="SAL,MGR">
+    <input type="text" name="description" placeholder="Mô tả">
+    <input type="text" name="reason" placeholder="Lý do">
+    <button type="submit">Cập nhật</button>
+  </form>
+</section>
+{% endblock %}

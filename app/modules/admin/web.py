@@ -1,5 +1,6 @@
 """Server-rendered HTML pages for internal portal, password change, user admin, and audit."""
 
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, Query, Request, Response
@@ -11,9 +12,11 @@ from app.core.db import get_db
 from app.core.errors import AppError, AuthError, ForbiddenError
 from app.core.pagination import PageParams
 from app.core.permissions import RoleCode
+from app.modules.admin import policy as admin_policy
 from app.modules.admin import service as admin_service
 from app.modules.auth.deps import get_current_actor
 from app.modules.auth.service import change_own_password
+from app.modules.dashboard.service import get_dashboard_summary
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "web" / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -30,12 +33,14 @@ def web_internal_home(request: Request, db: Session = Depends(get_db)) -> Respon
         if exc.code == "must_change_password":
             return RedirectResponse(url="/internal/change-password", status_code=303)
         raise
+    summary = get_dashboard_summary(db, actor=actor)
     return templates.TemplateResponse(
         request=request,
         name="internal_home.html",
         context={
             "actor": actor,
             "roles": sorted(r.value for r in actor.roles),
+            "summary": summary,
         },
     )
 
@@ -117,6 +122,9 @@ def web_admin_audit(
     page: int = Query(default=1, ge=1),
     object_type: str | None = Query(default=None),
     object_code: str | None = Query(default=None),
+    action: str | None = Query(default=None),
+    occurred_from: datetime | None = Query(default=None),
+    occurred_to: datetime | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> Response:
     try:
@@ -129,6 +137,9 @@ def web_admin_audit(
         page_params=PageParams(page=page, page_size=20),
         object_type=object_type,
         object_code=object_code,
+        action=action,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
     )
     return templates.TemplateResponse(
         request=request,
@@ -139,5 +150,54 @@ def web_admin_audit(
             "result": result,
             "object_type": object_type or "",
             "object_code": object_code or "",
+            "action": action or "",
+            "occurred_from": occurred_from.isoformat() if occurred_from else "",
+            "occurred_to": occurred_to.isoformat() if occurred_to else "",
         },
     )
+
+
+@router.get("/admin/feature-flags", response_class=HTMLResponse)
+def web_admin_feature_flags(request: Request, db: Session = Depends(get_db)) -> Response:
+    try:
+        actor = get_current_actor(request, db)
+    except AuthError:
+        return RedirectResponse(url="/internal/login", status_code=303)
+    admin_policy.require_admin(actor)
+    flags = admin_service.list_feature_flags(db, actor=actor)
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_flags.html",
+        context={"actor": actor, "flags": flags, "error": None},
+    )
+
+
+@router.post("/admin/feature-flags", response_class=HTMLResponse)
+def web_admin_feature_flags_update(
+    request: Request,
+    key: str = Form(...),
+    enabled: bool = Form(default=False),
+    description: str | None = Form(default=None),
+    allowed_roles: str | None = Form(default=None),
+    reason: str | None = Form(default=None),
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        actor = get_current_actor(request, db)
+    except AuthError:
+        return RedirectResponse(url="/internal/login", status_code=303)
+    roles_list = (
+        [r.strip() for r in allowed_roles.split(",") if r.strip()]
+        if allowed_roles is not None and allowed_roles.strip()
+        else None
+    )
+    admin_service.update_feature_flag(
+        db,
+        actor=actor,
+        key=key,
+        enabled=enabled,
+        description=description,
+        allowed_roles=roles_list,
+        reason=reason,
+    )
+    return RedirectResponse(url="/internal/admin/feature-flags", status_code=303)

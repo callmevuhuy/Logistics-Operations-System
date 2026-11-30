@@ -6,12 +6,24 @@
   <nav style="display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0;">
     {% if "ADM" in roles %}
     <a href="/internal/admin/users">Quản lý tài khoản</a>
+    <a href="/internal/admin/feature-flags">Cờ tính năng (Feature Flags)</a>
     {% endif %}
     {% if "MGR" in roles or "ADM" in roles %}
     <a href="/internal/admin/audit">Nhật ký kiểm toán</a>
     {% endif %}
     <a href="/internal/change-password">Đổi mật khẩu</a>
   </nav>
+  {% if summary and summary.metrics %}
+  <h2>Tổng quan vận hành theo vai trò</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;margin-bottom:1rem;">
+    {% for metric_key, metric_val in summary.metrics.items() %}
+    <div style="padding:0.75rem;border:1px solid #d1d5db;border-radius:6px;">
+      <div style="font-size:0.85rem;color:#4b5563;">{{ metric_key }}</div>
+      <div style="font-size:1.25rem;font-weight:700;">{{ metric_val }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
   <form method="post" action="/internal/logout">
     <button type="submit">Đăng xuất</button>
   </form>
