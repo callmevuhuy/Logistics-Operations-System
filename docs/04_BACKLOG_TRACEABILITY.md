@@ -11,10 +11,10 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 | SAL-01 | Customer records | M2 | BR-01, BR-16, §5 validation | NEG-03 | M | DONE |
 | SAL-02 | Intake and clarification (INTERNAL may be saved incomplete; missing fields recorded, D-17) | M2 | BR-01, BR-02, §4.1, D-17 | NEG-02, DB-26 | M | DONE |
 | SAL-03 | Assignment and communication log | M2 | BR-17, BR-18 | NEG-24 | S | DONE |
-| PUB-05 | CMS | M3 | NFR-12 | NEG-23 | M | TODO |
-| PUB-01 | Public company/service pages | M3 | NFR-06, BR-18 | NEG-23 | M | TODO |
-| PUB-02 | Submit service request | M3 | BR-01, BR-02, NFR-05, NFR-12 | NEG-01 | M | TODO |
-| PUB-03 | Receipt code and token | M3 | BR-01, NFR-03 | NEG-01/02 | S | TODO |
+| PUB-05 | CMS | M3 | NFR-12 | NEG-23 | M | DONE |
+| PUB-01 | Public company/service pages | M3 | NFR-06, BR-18 | NEG-23 | M | DONE |
+| PUB-02 | Submit service request | M3 | BR-01, BR-02, NFR-05, NFR-12 | NEG-01 | M | DONE |
+| PUB-03 | Receipt code and token | M3 | BR-01, NFR-03 | NEG-01/02 | S | DONE |
 | SAL-04 | Draft/issue quote (+PDF) | M4 | BR-01, BR-03, BR-04 | NEG-04 | L | TODO |
 | SAL-05 | Quote versions and responses | M4 | BR-04, NFR-07 | NEG-04 | M | TODO |
 | SAL-06 | Accept quote → order | M4 | BR-01, BR-05, NFR-05 | NEG-05 | L | TODO |
@@ -66,7 +66,7 @@ Stage 2 integration hooks (Phase 1 deliverables; contract = `12_AI_INTEGRATION_C
 | AI-H03 | `entry_source` / `ai_run_id` on clarification, communication, detail writes | M2 | DB-37; API pairing test | DONE |
 | AI-H04 | Outbox emitter + trigger #31 + domain events per catalog | M0b + each module milestone | DB-38/39; per-event tests | TODO |
 | AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | IN_PROGRESS |
-| AI-H06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 | TODO |
+| AI-H06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 | DONE |
 | AI-H08 | Read API additions (filters, completeness, timeline, `allowed_actions`, metrics) | M2…M9 | OpenAPI + permission tests | TODO |
 | AI-H09 | AI proxy router + slots + feedback endpoint (flag-gated, default off) | Phase 1.1 | slot failure never blocks page | TODO |
 

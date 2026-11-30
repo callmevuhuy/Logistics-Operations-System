@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero card">
+  <h1>Dịch vụ Vận tải, Thuê xe &amp; Kho bãi Trung chuyển</h1>
+  <p>Giải pháp logistics nội địa minh bạch, đúng giờ và đáng tin cậy.</p>
+  <p><a class="btn" href="/request">Gửi yêu cầu dịch vụ</a></p>
+</section>
+
+<section class="grid-cards">
+  {% for svc in services %}
+  <article class="card">
+    <h2>{{ svc.name }}</h2>
+    <p>{{ svc.description or "" }}</p>
+    <a href="/request?service_type={{ svc.code }}">Đặt {{ svc.name }}</a>
+  </article>
+  {% endfor %}
+</section>
+
+{% if pages %}
+<section class="card">
+  <h2>Thông tin dịch vụ</h2>
+  <ul>
+    {% for p in pages %}
+    <li><a href="/pages/{{ p.slug }}">{{ p.title }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if contacts %}
+<section class="card">
+  <h2>Liên hệ</h2>
+  <ul>
+    {% for c in contacts %}
+    <li><strong>{{ c.label }}:</strong> {{ c.value }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

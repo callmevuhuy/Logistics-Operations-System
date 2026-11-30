@@ -1,19 +1,19 @@
 # HANDOFF — living state (overwrite each session; keep ≤1 page)
 
 Updated: 2026-11-30 by Antigravity
-Active milestone: M3 Public Site, CMS, Public Intake (M2 DONE)
-Last completed story: ADM-03, SAL-01, SAL-02, SAL-03, H-03
+Active milestone: M4 Quotes, PDF, Acceptance → Orders, Public Lookup (M3 DONE)
+Last completed story: PUB-01, PUB-02, PUB-03, PUB-05, H-06
 
 ## Environment
 Python 3.12 (`.venv`) · PostgreSQL 16.16 (`logistics_ops`, `logistics_ops_test`)
 
 ## Done since last handoff
-- M2 (`ADM-03`, `SAL-01`, `SAL-02`, `SAL-03`, `H-03`, `H-08` requests): `catalogs`, `customers`, `requests` modules, state machine, `D-17`/`D-42`, `NEG-03` tests (24 pytest passing).
+- M3 (`PUB-01`, `PUB-02`, `PUB-03`, `PUB-05`, `H-06`): `public_site` module, `nh3` CMS & revisions, rate limiting, encrypted receipt idempotency, responsive HTML templates, `NEG-01`/`NEG-23` (27 pytest passing).
 
 ## In progress
-- Implementing M3 (`public_site`: CMS `nh3`, public pages, public intake, rate limits, `H-06`).
+- Implementing M4 (`quotes`, `orders` creation hook, ReportLab PDF, `PUB-04` lookup).
 
 ## Next 3 tasks
-1. M3: `public_site` + `NEG-01`, `NEG-23`, `H-06`.
-2. M4: `quotes`, PDF, `PUB-04` lookup (`NEG-02/04/05`).
-3. M5: `orders`, `surcharges`, `payments`.
+1. M4: `quotes` + `orders` baseline + PDF + `PUB-04` (`NEG-02/04/05`).
+2. M5: `surcharges`, `payments`, `cancel_requests` (`SAL-07..09`, `PAY-01..04`).
+3. M6: `resources` & `transport`.

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="card">
+  <h1>{{ page.title }}</h1>
+  {% if page.reference_price_note %}
+  <p class="price-note"><em>{{ page.reference_price_note }}</em></p>
+  {% endif %}
+  <div class="cms-body">{{ page.body_html | safe }}</div>
+  <p><a href="/">Về trang chủ</a> · <a href="/request">Gửi yêu cầu dịch vụ</a></p>
+</article>
+{% endblock %}

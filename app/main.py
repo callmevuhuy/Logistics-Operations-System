@@ -4,9 +4,8 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app.core.config import get_settings
 from app.core.db import check_db_ready
@@ -18,10 +17,11 @@ from app.modules.auth.api import router as auth_api_router
 from app.modules.auth.web import router as auth_web_router
 from app.modules.catalogs.api import router as catalogs_api_router
 from app.modules.customers.api import router as customers_api_router
+from app.modules.public_site.api import admin_cms_router, public_api_router
+from app.modules.public_site.web import router as public_web_router
 from app.modules.requests.api import router as requests_api_router
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
-templates = Jinja2Templates(directory=str(WEB_DIR / "templates"))
 
 
 def create_app() -> FastAPI:
@@ -45,6 +45,12 @@ def create_app() -> FastAPI:
         cid = set_correlation_id(request.headers.get("X-Correlation-ID"))
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = cid
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if "text/html" in response.headers.get("content-type", ""):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "object-src 'none'; frame-ancestors 'none'"
+            )
         return response
 
     @app.get("/healthz", tags=["ops"])
@@ -68,22 +74,17 @@ def create_app() -> FastAPI:
     api_v1.include_router(catalogs_api_router)
     api_v1.include_router(customers_api_router)
     api_v1.include_router(requests_api_router)
+    api_v1.include_router(admin_cms_router)
+    api_v1.include_router(public_api_router)
 
     app.include_router(api_v1)
     app.include_router(auth_web_router)
     app.include_router(admin_web_router)
+    app.include_router(public_web_router)
 
     static_dir = WEB_DIR / "static"
     if static_dir.exists():
         app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
-
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def root_placeholder(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request=request,
-            name="base.html",
-            context={"title": settings.app_name},
-        )
 
     return app
 

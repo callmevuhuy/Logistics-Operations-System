@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Đã tiếp nhận yêu cầu</h1>
+  <p>Mã yêu cầu của bạn: <strong>{{ receipt.request_code }}</strong></p>
+  <p>Mã tra cứu bảo mật (chỉ hiển thị một lần, vui lòng lưu lại):</p>
+  <pre>{{ receipt.lookup_token }}</pre>
+  <p>Trạng thái hiện tại: {{ receipt.status }}</p>
+  <p><a href="/">Về trang chủ</a></p>
+</section>
+{% endblock %}
