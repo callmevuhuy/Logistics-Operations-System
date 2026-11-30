@@ -1,6 +1,6 @@
 """Pagination primitives for list endpoints (NFR-06)."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PageParams(BaseModel):
@@ -17,6 +17,8 @@ class PageParams(BaseModel):
 
 class PageResult[T](BaseModel):
     """Paginated response envelope."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
     items: list[T]
     total: int

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Quản lý người dùng &amp; phân quyền</h1>
+  <form method="get" action="/internal/admin/users" style="margin-bottom:1rem;">
+    <input type="text" name="search" value="{{ search }}" placeholder="Tìm username hoặc tên...">
+    <button type="submit">Tìm kiếm</button>
+  </form>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Tên đăng nhập</th>
+        <th>Họ tên</th>
+        <th>Loại</th>
+        <th>Vai trò</th>
+        <th>Trạng thái</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td>{{ u.display_name }}</td>
+        <td>{{ u.actor_type }}</td>
+        <td>{{ u.user_roles | map(attribute='role') | map(attribute='code') | sort | join(', ') }}</td>
+        <td>{{ u.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p>Tổng cộng: {{ result.total }} (Trang {{ result.page }}/{{ result.total_pages }})</p>
+</section>
+{% endblock %}

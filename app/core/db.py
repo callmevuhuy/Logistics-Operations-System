@@ -142,6 +142,7 @@ def translate_db_error(exc: DBAPIError) -> ConflictError | ValidationAppError | 
             "RESOURCE_IN_USE",
             "ALREADY_REVERSED",
             "STALE_STATE",
+            "LAST_ADMIN_PROTECTED",
         }:
             return ConflictError(msg, code=stable_code)
         if stable_code in {"FORBIDDEN_ROLE", "PERMISSION_DENIED"}:

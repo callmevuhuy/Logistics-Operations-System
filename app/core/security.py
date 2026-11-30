@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import ipaddress
 import os
 import secrets
 import uuid
@@ -189,3 +190,14 @@ def validate_upload_bytes(data: bytes, max_bytes: int = MAX_UPLOAD_BYTES) -> str
             ],
         )
     return mime
+
+
+def parse_client_ip(raw_ip: str | None) -> str | None:
+    """Return normalized IPv4/IPv6 string for PostgreSQL INET columns, or None if invalid."""
+    if not raw_ip:
+        return None
+    candidate = raw_ip.split(",")[0].strip()
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None

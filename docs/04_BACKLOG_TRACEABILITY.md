@@ -4,9 +4,9 @@ Status: `TODO | IN_PROGRESS | DONE | BLOCKED`. Priority: all Must except ADM-06 
 
 | Story | Title | Milestone | Rules | Tests | Effort | Status |
 |---|---|---|---|---|---|---|
-| ADM-01 | Login and session management | M1 | NFR-02, NFR-01 | NEG-21/22 | M | TODO |
-| ADM-02 | Accounts and role assignment | M1 | §2 roles, NFR-01 | NEG-21/22 | M | TODO |
-| ADM-04 | Audit viewer | M1 (core) / M9 (UI polish) | BR-17, NFR-08 | NEG-24 | M | TODO |
+| ADM-01 | Login and session management | M1 | NFR-02, NFR-01 | NEG-21/22 | M | DONE |
+| ADM-02 | Accounts and role assignment | M1 | §2 roles, NFR-01 | NEG-21/22 | M | DONE |
+| ADM-04 | Audit viewer | M1 (core) / M9 (UI polish) | BR-17, NFR-08 | NEG-24 | M | IN_PROGRESS |
 | ADM-03 | Shared catalogs | M2 | BR-16, BR-10 | NEG-14 | S | TODO |
 | SAL-01 | Customer records | M2 | BR-01, BR-16, §5 validation | NEG-03 | M | TODO |
 | SAL-02 | Intake and clarification (INTERNAL may be saved incomplete; missing fields recorded, D-17) | M2 | BR-01, BR-02, §4.1, D-17 | NEG-02, DB-26 | M | TODO |
@@ -61,11 +61,11 @@ Stage 2 integration hooks (Phase 1 deliverables; contract = `12_AI_INTEGRATION_C
 
 | ID | Hook | Milestone | Evidence | Status |
 |---|---|---|---|---|
-| AI-H01 | `service_credentials`, issue/revoke (ADM), guard trigger | M0b / M1 | DB-36; revoke effective next request | TODO |
-| AI-H02 | Delegation verification; effective rights = live roles ∩ scopes; audit `on_behalf_of_user_id` | M1 | permission matrix with delegation | TODO |
+| AI-H01 | `service_credentials`, issue/revoke (ADM), guard trigger | M0b / M1 | DB-36; revoke effective next request | DONE |
+| AI-H02 | Delegation verification; effective rights = live roles ∩ scopes; audit `on_behalf_of_user_id` | M1 | permission matrix with delegation | DONE |
 | AI-H03 | `entry_source` / `ai_run_id` on clarification, communication, detail writes | M2 | DB-37; API pairing test | TODO |
 | AI-H04 | Outbox emitter + trigger #31 + domain events per catalog | M0b + each module milestone | DB-38/39; per-event tests | TODO |
-| AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | TODO |
+| AI-H05 | Feature flags API, `allowed_roles`, ADM flag screen | M1 / M9 | flag tests | IN_PROGRESS |
 | AI-H06 | `privacy_notice_version` on public submit; CMS notice versioning | M3 | DB-40 | TODO |
 | AI-H08 | Read API additions (filters, completeness, timeline, `allowed_actions`, metrics) | M2…M9 | OpenAPI + permission tests | TODO |
 | AI-H09 | AI proxy router + slots + feedback endpoint (flag-gated, default off) | Phase 1.1 | slot failure never blocks page | TODO |

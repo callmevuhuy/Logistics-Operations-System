@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Cổng vận hành nội bộ</h1>
+  <p>Xin chào <strong>{{ actor.username }}</strong>. Vai trò: {{ roles | join(", ") }}</p>
+  <nav style="display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0;">
+    {% if "ADM" in roles %}
+    <a href="/internal/admin/users">Quản lý tài khoản</a>
+    {% endif %}
+    {% if "MGR" in roles or "ADM" in roles %}
+    <a href="/internal/admin/audit">Nhật ký kiểm toán</a>
+    {% endif %}
+    <a href="/internal/change-password">Đổi mật khẩu</a>
+  </nav>
+  <form method="post" action="/internal/logout">
+    <button type="submit">Đăng xuất</button>
+  </form>
+</section>
+{% endblock %}

@@ -12,6 +12,10 @@ from app.core.config import get_settings
 from app.core.db import check_db_ready
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, set_correlation_id
+from app.modules.admin.api import router as admin_api_router
+from app.modules.admin.web import router as admin_web_router
+from app.modules.auth.api import router as auth_api_router
+from app.modules.auth.web import router as auth_web_router
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 templates = Jinja2Templates(directory=str(WEB_DIR / "templates"))
@@ -56,7 +60,12 @@ def create_app() -> FastAPI:
     def ping() -> dict[str, str]:
         return {"status": "ok", "version": "v1"}
 
+    api_v1.include_router(auth_api_router)
+    api_v1.include_router(admin_api_router)
+
     app.include_router(api_v1)
+    app.include_router(auth_web_router)
+    app.include_router(admin_web_router)
 
     static_dir = WEB_DIR / "static"
     if static_dir.exists():

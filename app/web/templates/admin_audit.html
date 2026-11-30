@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Nhật ký kiểm toán (Audit Log)</h1>
+  <form method="get" action="/internal/admin/audit" style="margin-bottom:1rem;">
+    <input type="text" name="object_type" value="{{ object_type }}" placeholder="Loại đối tượng...">
+    <input type="text" name="object_code" value="{{ object_code }}" placeholder="Mã đối tượng...">
+    <button type="submit">Lọc</button>
+  </form>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Thời gian</th>
+        <th>Tác nhân</th>
+        <th>Hành động</th>
+        <th>Đối tượng</th>
+        <th>Mã</th>
+        <th>Lý do</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in logs %}
+      <tr>
+        <td>{{ row.occurred_at }}</td>
+        <td>{{ row.actor_username or row.actor_type }}</td>
+        <td>{{ row.action }}</td>
+        <td>{{ row.object_type }}</td>
+        <td>{{ row.object_code or row.object_id or "" }}</td>
+        <td>{{ row.reason or "" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p>Tổng cộng: {{ result.total }} (Trang {{ result.page }}/{{ result.total_pages }})</p>
+</section>
+{% endblock %}
