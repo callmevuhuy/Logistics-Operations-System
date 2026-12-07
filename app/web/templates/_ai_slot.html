@@ -1,5 +1,9 @@
 {% if ai_enabled %}
-<aside class="card ai-slot-container" data-ai-slot-host="{{ slot_name }}">
+<aside class="ai-slot-container" data-ai-slot-host="{{ slot_name }}">
+  <div class="ai-slot-header">
+    <span class="badge badge-ai">✨ Stage 2 AI Slot · {{ slot_name }}</span>
+    <span class="text-subtle">Proxy H-09 · X-Delegation ≤ 60s · nh3 Sanitized</span>
+  </div>
   <div
     hx-get="/ui/ai/slot/{{ slot_name }}{% if entity_id %}?entity_id={{ entity_id }}{% endif %}"
     hx-trigger="load"

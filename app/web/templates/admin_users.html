@@ -1,35 +1,61 @@
 {% extends "base.html" %}
+{% set role_labels = {
+  "ADM": "Admin",
+  "MGR": "Manager",
+  "SAL": "Sales",
+  "DSP": "Dispatcher",
+  "WHS": "Warehouse",
+  "FIN": "Finance"
+} %}
 {% block content %}
 <section class="card">
-  <h1>Quản lý người dùng &amp; phân quyền</h1>
-  <form method="get" action="/internal/admin/users" style="margin-bottom:1rem;">
-    <input type="text" name="search" value="{{ search }}" placeholder="Tìm username hoặc tên...">
+  <div class="card-header">
+    <div>
+      <h1>Quản lý người dùng &amp; phân quyền</h1>
+      <p class="text-subtle" style="margin:0;">Tài khoản HUMAN và tài khoản SERVICE chỉ-đọc cho Stage 2 (ADM-02, H-01).</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/internal/">← Về cổng nội bộ</a>
+  </div>
+
+  <form method="get" action="/internal/admin/users" class="inline-form" style="margin-bottom:16px;">
+    <input type="text" name="search" value="{{ search }}" placeholder="Tìm theo username hoặc họ tên...">
     <button type="submit">Tìm kiếm</button>
+    {% if search %}
+    <a class="btn btn-secondary btn-sm" href="/internal/admin/users">Xóa lọc</a>
+    {% endif %}
   </form>
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Tên đăng nhập</th>
-        <th>Họ tên</th>
-        <th>Loại</th>
-        <th>Vai trò</th>
-        <th>Trạng thái</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for u in users %}
-      <tr>
-        <td>{{ u.id }}</td>
-        <td>{{ u.username }}</td>
-        <td>{{ u.display_name }}</td>
-        <td>{{ u.actor_type }}</td>
-        <td>{{ u.user_roles | map(attribute='role') | map(attribute='code') | sort | join(', ') }}</td>
-        <td>{{ u.status }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  <p>Tổng cộng: {{ result.total }} (Trang {{ result.page }}/{{ result.total_pages }})</p>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tên đăng nhập</th>
+          <th>Họ tên</th>
+          <th>Loại</th>
+          <th>Vai trò</th>
+          <th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="mono">{{ u.id }}</td>
+          <td class="mono"><strong>{{ u.username }}</strong></td>
+          <td>{{ u.display_name }}</td>
+          <td><span class="badge {% if u.actor_type == 'SERVICE' %}badge-ai{% else %}badge-neutral{% endif %}">{{ u.actor_type }}</span></td>
+          <td>
+            {% set rlist = u.user_roles | map(attribute='role') | map(attribute='code') | sort | list %}
+            {% for rc in rlist %}
+            <span class="badge badge-blue">{{ role_labels.get(rc, rc) }}</span>
+            {% endfor %}
+          </td>
+          <td><span class="badge {% if u.status == 'ACTIVE' %}badge-green{% else %}badge-red{% endif %}">{{ u.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-subtle" style="margin-top:12px;">Tổng cộng: <strong>{{ result.total }}</strong> tài khoản (Trang {{ result.page }}/{{ result.total_pages }})</p>
 </section>
 {% endblock %}

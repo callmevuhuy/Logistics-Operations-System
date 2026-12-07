@@ -16,12 +16,12 @@ EVAL_DATA_DIR = AI_ROOT_DIR / "data" / "eval"
 ARTIFACTS_DIR = AI_ROOT_DIR / "artifacts"
 
 SUPPORTED_LLM_BACKENDS = frozenset({"rule", "gemini"})
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 SUPPORTED_GEMINI_MODELS = (
+    "gemini-4-hydrogen",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-4-hydrogen",
     "gemini-3.1-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.5-flash-lite",

@@ -1,36 +1,326 @@
 {% extends "base.html" %}
+{% set role_labels = {
+  "ADM": "Admin",
+  "MGR": "Manager",
+  "SAL": "Sales",
+  "DSP": "Dispatcher",
+  "WHS": "Warehouse",
+  "FIN": "Finance"
+} %}
+{% set metric_labels = {
+  "requests.new_count": "Yêu cầu mới tiếp nhận",
+  "requests.unassigned_count": "Yêu cầu chưa phân công",
+  "orders.active_count": "Đơn hàng đang thực hiện",
+  "transport.active_count": "Chuyến vận tải đang chạy",
+  "transport.overdue_count": "Chuyến vận tải quá hạn",
+  "rental.active_count": "Hợp đồng thuê xe đang giao",
+  "rental.overdue_count": "Hợp đồng thuê xe quá hạn",
+  "fleet.in_use_count": "Xe đang sử dụng (IN_USE)",
+  "fleet.maintenance_count": "Xe đang bảo trì",
+  "warehouse.active_lots_count": "Lô kho đang lưu trữ",
+  "finance.total_outstanding_vnd": "Tổng công nợ phải thu",
+  "finance.overdue_orders_count": "Đơn quá hạn thanh toán",
+  "admin.users_count": "Tổng tài khoản hệ thống",
+  "admin.active_flags_count": "Cờ tính năng đang bật"
+} %}
 {% block content %}
 <section class="card">
-  <h1>Cổng vận hành nội bộ</h1>
-  <p>Xin chào <strong>{{ actor.username }}</strong>. Vai trò: {{ roles | join(", ") }}</p>
-  <nav style="display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0;">
+  <div class="card-header">
+    <div>
+      <h1>Cổng vận hành nội bộ</h1>
+      <p class="text-muted" style="margin:0;">
+        Xin chào <strong>{{ actor.username }}</strong> · Vai trò:
+        {% for r in roles %}
+        <span class="badge badge-blue">{{ role_labels.get(r, r) }}</span>
+        {% endfor %}
+      </p>
+    </div>
+    <form method="post" action="/internal/logout" style="margin:0;">
+      <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button>
+    </form>
+  </div>
+
+  <div class="mode-banner {% if ai_enabled %}mode-banner-stage2{% else %}mode-banner-phase1{% endif %}">
+    <div>
+      {% if ai_enabled %}
+      <span class="badge badge-ai">✨ GIAI ĐOẠN 2: AI ĐANG HOẠT ĐỘNG</span>
+      <strong style="margin-left:8px;">Trợ lý AI Stage 2 đã kết nối qua Phase 1 Proxy (chỉ-đọc, có người duyệt)</strong>
+      {% else %}
+      <span class="badge badge-neutral">GIAI ĐOẠN 1: PHẦN MỀM LÕI ĐỘC LẬP</span>
+      <strong style="margin-left:8px;">Cờ <code>ai.enabled</code> đang TẮT — vận hành thuần quy tắc PostgreSQL</strong>
+      {% endif %}
+    </div>
     {% if "ADM" in roles %}
-    <a href="/internal/admin/users">Quản lý tài khoản</a>
-    <a href="/internal/admin/feature-flags">Cờ tính năng (Feature Flags)</a>
+    <a class="btn {% if ai_enabled %}btn-secondary{% else %}btn-ai{% endif %} btn-sm" href="/internal/admin/feature-flags">
+      {% if ai_enabled %}Quản lý / Tắt Kill Switch AI{% else %}Bật công tắc AI (Feature Flags){% endif %}
+    </a>
+    {% endif %}
+  </div>
+
+  <nav class="sub-nav" aria-label="Chức năng quản trị">
+    {% if "ADM" in roles %}
+    <a href="/internal/admin/users">👤 Quản lý tài khoản</a>
+    <a href="/internal/admin/feature-flags">🎛️ Cờ tính năng (Feature Flags)</a>
     {% endif %}
     {% if "MGR" in roles or "ADM" in roles %}
-    <a href="/internal/admin/audit">Nhật ký kiểm toán</a>
+    <a href="/internal/admin/audit">📜 Nhật ký kiểm toán (Audit)</a>
     {% endif %}
-    <a href="/internal/change-password">Đổi mật khẩu</a>
+    {% if "MGR" in roles or "FIN" in roles or "SAL" in roles %}
+    <a href="/api/v1/exports/orders.csv">📥 Xuất CSV Đơn hàng (An toàn)</a>
+    {% endif %}
+    <a href="/api/v1/docs" target="_blank">⚙️ Swagger REST API</a>
+    <a href="/internal/change-password">🔑 Đổi mật khẩu</a>
   </nav>
+
   {% if summary and summary.metrics %}
-  <h2>Tổng quan vận hành theo vai trò</h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;margin-bottom:1rem;">
+  <h2 style="margin-bottom:12px;">Tổng quan vận hành theo vai trò</h2>
+  <div class="kpi-grid">
     {% for metric_key, metric_val in summary.metrics.items() %}
-    <div style="padding:0.75rem;border:1px solid #d1d5db;border-radius:6px;">
-      <div style="font-size:0.85rem;color:#4b5563;">{{ metric_key }}</div>
-      <div style="font-size:1.25rem;font-weight:700;">{{ metric_val }}</div>
+    <div class="kpi-card {% if 'finance' in metric_key %}kpi-finance{% elif 'overdue' in metric_key or 'maintenance' in metric_key %}kpi-alert{% endif %}">
+      <div class="kpi-label">{{ metric_labels.get(metric_key, metric_key) }}</div>
+      <div class="kpi-value" data-kpi-format="{{ metric_key }}" data-raw-value="{{ metric_val }}">{{ metric_val }}</div>
+      <div class="kpi-key">{{ metric_key }}</div>
     </div>
     {% endfor %}
   </div>
   {% endif %}
+
   {% if ai_enabled %}
   {% set slot_name = "dashboard.brief" %}
   {% set entity_id = "" %}
   {% include "_ai_slot.html" %}
   {% endif %}
-  <form method="post" action="/internal/logout">
-    <button type="submit">Đăng xuất</button>
-  </form>
 </section>
+
+{% set can_requests = ("SAL" in roles or "MGR" in roles) %}
+{% set can_orders = ("SAL" in roles or "FIN" in roles or "MGR" in roles or "DSP" in roles or "WHS" in roles) %}
+{% set can_dispatch = ("DSP" in roles or "MGR" in roles) %}
+{% set can_warehouse = ("WHS" in roles or "MGR" in roles) %}
+
+{% if can_requests or can_orders or can_dispatch or can_warehouse or ai_enabled %}
+<section class="card" id="ops-workspace" data-ai-enabled="{{ 'true' if ai_enabled else 'false' }}" data-roles="{{ roles | join(',') }}">
+  <div class="card-header">
+    <div>
+      <h2>Không gian nghiệp vụ trực tiếp</h2>
+      <p class="text-subtle" style="margin:0;">Hiển thị đúng các phân hệ và thao tác được cấp quyền cho vai trò của bạn{% if ai_enabled %} · kết hợp Trợ lý AI Giai đoạn 2{% endif %}.</p>
+    </div>
+  </div>
+
+  <div class="tab-bar" role="tablist">
+    {% if can_requests %}
+    <button type="button" class="tab-btn" data-tab="requests">📋 Yêu cầu dịch vụ</button>
+    {% endif %}
+    {% if can_orders %}
+    <button type="button" class="tab-btn" data-tab="orders">🧾 Đơn hàng &amp; Công nợ</button>
+    {% endif %}
+    {% if can_dispatch %}
+    <button type="button" class="tab-btn" data-tab="dispatch">🚛 Điều phối &amp; Đội xe</button>
+    {% endif %}
+    {% if can_warehouse %}
+    <button type="button" class="tab-btn" data-tab="warehouse">📦 Kho Sổ cái</button>
+    {% endif %}
+    {% if ai_enabled %}
+    <button type="button" class="tab-btn tab-ai" data-tab="ai-ask">✨ Hỏi đáp AI</button>
+    {% endif %}
+  </div>
+
+  {% if can_requests %}
+  <div class="tab-panel" data-panel="requests">
+    <div class="inline-form" style="margin-bottom:14px;">
+      <input id="req-search-input" type="text" placeholder="Tìm theo mã (VD: REQ-000001) hoặc tên khách...">
+      <select id="req-filter-select" style="width:auto;min-width:210px;">
+        <option value="ALL">Tất cả yêu cầu</option>
+        <option value="INCOMPLETE">Chỉ hồ sơ thiếu trường (D-17)</option>
+        <option value="NEW">Trạng thái: NEW</option>
+        <option value="QUOTING">Trạng thái: QUOTING</option>
+        <option value="CONFIRMED">Trạng thái: CONFIRMED</option>
+      </select>
+      <button type="button" id="btn-check-req1" class="btn btn-secondary btn-sm">⚠️ Rà soát nhanh REQ-000001 (D-17)</button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mã yêu cầu</th>
+            <th>Dịch vụ</th>
+            <th>Khách hàng</th>
+            <th>Trạng thái</th>
+            <th>Độ đầy đủ (D-17)</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="requests-tbody"></tbody>
+      </table>
+    </div>
+    <div id="requests-detail-box" class="detail-drawer" style="display:none;"></div>
+    <div id="requests-ai-box" class="ai-drawer" style="display:none;"></div>
+  </div>
+  {% endif %}
+
+  {% if can_orders %}
+  <div class="tab-panel" data-panel="orders">
+    <div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      {% if "FIN" in roles or "MGR" in roles %}
+      <button type="button" id="btn-view-debt" class="btn btn-secondary btn-sm">💰 Xem danh sách Công nợ &amp; Quá hạn</button>
+      {% endif %}
+      {% if "FIN" in roles %}
+      <button type="button" id="btn-test-overcollect" class="btn btn-danger btn-sm">🛡️ Thử thu vượt 2.000.000 đ trên ORD-000003 (Test khóa DB 409)</button>
+      {% endif %}
+      {% if ai_enabled %}
+      <button type="button" id="btn-run-payment-risk" class="btn btn-ai btn-sm">✨ Quét rủi ro &amp; Đối soát I-1..I-6 (PAD-05 / WAA-05)</button>
+      {% endif %}
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mã đơn</th>
+            <th>Dịch vụ</th>
+            <th>Trạng thái</th>
+            <th class="text-right">Phải thu</th>
+            <th class="text-right">Đã thu</th>
+            <th class="text-right">Còn nợ</th>
+            <th>Chứng từ / Lịch sử / AI</th>
+          </tr>
+        </thead>
+        <tbody id="orders-tbody"></tbody>
+      </table>
+    </div>
+    <div id="orders-detail-box" class="detail-drawer" style="display:none;"></div>
+    <div id="orders-ai-box" class="ai-drawer" style="display:none;"></div>
+  </div>
+  {% endif %}
+
+  {% if can_dispatch %}
+  <div class="tab-panel" data-panel="dispatch">
+    <div class="grid-2" style="margin-bottom:18px;">
+      <div>
+        <h3>Lịch điều phối dùng chung (Vận tải + Thuê xe)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nguồn</th>
+                <th>Tài nguyên</th>
+                <th>Khung giờ [start, end)</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3>Trạng thái Đội xe</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Biển số</th>
+                <th class="text-right">Tải trọng</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="vehicles-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin-bottom:8px;">Hợp đồng cho thuê xe (Rentals — Kiểm tra xe hợp lệ &amp; Khóa đội xe)</h3>
+    <div class="table-wrap" style="margin-bottom:18px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mã thuê xe</th>
+            <th>Khung giờ thuê</th>
+            <th>Xe đang giữ</th>
+            <th>Trạng thái</th>
+            <th>Thao tác kiểm tra</th>
+          </tr>
+        </thead>
+        <tbody id="rentals-tbody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-bottom:8px;">Chuyến vận tải (Transport Trips)</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mã chuyến</th>
+            <th>Tuyến đường</th>
+            <th>Trạng thái</th>
+            <th>Thao tác AI</th>
+          </tr>
+        </thead>
+        <tbody id="trips-tbody"></tbody>
+      </table>
+    </div>
+    <div id="dispatch-detail-box" class="detail-drawer" style="display:none;"></div>
+    <div id="dispatch-ai-box" class="ai-drawer" style="display:none;"></div>
+  </div>
+  {% endif %}
+
+  {% if can_warehouse %}
+  <div class="tab-panel" data-panel="warehouse">
+    <p class="text-subtle">Tồn kho được tính theo từng đơn vị tính từ sổ cái bất biến (<code>trg_whs_post</code>), tuyệt đối không cộng gộp khác ĐVT.</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mã lô</th>
+            <th>Đơn hàng</th>
+            <th>Trạng thái</th>
+            <th>Tồn kho theo ĐVT</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="lots-tbody"></tbody>
+      </table>
+    </div>
+    <div id="warehouse-detail-box" class="detail-drawer" style="display:none;"></div>
+    <div id="warehouse-ai-box" class="ai-drawer" style="display:none;"></div>
+  </div>
+  {% endif %}
+
+  {% if ai_enabled %}
+  <div class="tab-panel" data-panel="ai-ask">
+    <div class="card-muted" style="margin-bottom:16px;border-color:var(--ai-border);background:var(--ai-soft);">
+      <h3 style="color:#312e81;margin-bottom:8px;">✨ Bảng Trình diễn 18 Chức năng AI Giai đoạn 2 (100% trên Web — không cần PowerShell)</h3>
+      <p class="text-subtle" style="margin-bottom:12px;">Bấm từng nút dưới đây để kiểm chứng trực tiếp Dual-Backend (<code>rule</code> / <code>gemini-4-hydrogen</code>), che PII (<code>D-35</code>), RAG loại bản cũ, chống hứa bồi thường, phát hiện bất thường, tường lửa Prompt Injection, Telemetry <code>MAA-05</code> và kiểm định <strong>18/18 PASS</strong>.</p>
+      <div class="prompt-chips">
+        <button type="button" class="prompt-chip" data-demo-scenario="llm_status">🔌 2.1 Kiểm tra Dual-Backend &amp; Gemini 4 Hydrogen</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="sri_intake">📨 2.2 Tiếp nhận SRI-01..05 + Che PII (D-35)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="oka_rbac">📚 2.3 RAG OKA-01 (Loại v1.0 &amp; Chặn PUBLIC)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="idp_incident">🧾 2.4 Chứng từ IDP-02 &amp; Chống bồi thường IDP-04</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="pad_anomalies">🚨 2.5 Bất thường Kho PAD-04 &amp; Liên module PAD-05</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="prompt_injection">🛡️ 2.7 Chặn Prompt Injection Tiếng Việt</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="maa05_telemetry">📈 2.6 Telemetry Giám sát AI (MAA-05)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="eval_holdout">🏆 2.7 Kiểm định Định lượng 18/18 PASS (Holdout)</button>
+      </div>
+      <div class="inline-form" style="margin-top:8px;">
+        <input id="ai-sri-sample" type="text" value="cty minh phat can gui GẤP 2.5 tấn thiết bị từ KCN Tân Bình đi Cảng Cát Lái, xe 51D-100.01, liên hệ Anh Minh 0909100001" placeholder="Nhập tin nhắn khách tùy ý để thử SRI-01..05 + Che PII...">
+        <button type="button" id="btn-run-sri-custom" class="btn btn-ai btn-sm">✨ Phân tích tin nhắn này</button>
+      </div>
+    </div>
+
+    <h3 style="margin-bottom:8px;">Hỏi đáp Trực tiếp (OKA-01 Tri thức SOP &amp; MAA-01 Số liệu SQL thật)</h3>
+    <div class="prompt-chips">
+      <button type="button" class="prompt-chip" data-preset-slot="request.detail.knowledge" data-preset-q="Quy trình xử lý sự cố vận tải và mẫu biên bản chuẩn là gì?">📚 Hỏi quy trình sự cố vận tải (OKA-01)</button>
+      <button type="button" class="prompt-chip" data-preset-slot="dashboard.ask" data-preset-q="Hiện có bao nhiêu yêu cầu mới và tổng công nợ còn phải thu là bao nhiêu?">📊 Hỏi Công nợ &amp; Yêu cầu mới (MAA-01)</button>
+    </div>
+    <form id="ai-ask-form" class="inline-form">
+      <select id="ai-ask-slot" style="width:auto;min-width:210px;">
+        <option value="request.detail.knowledge">Tra cứu SOP / Quy định (OKA-01)</option>
+        <option value="dashboard.ask">Hỏi đáp số liệu SQL (MAA-01)</option>
+      </select>
+      <input id="ai-ask-question" type="text" placeholder="Nhập câu hỏi tiếng Việt của bạn..." required>
+      <button type="submit" class="btn-ai">✨ Hỏi AI</button>
+    </form>
+    <div id="ai-ask-result" class="ai-drawer" style="display:none;"></div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

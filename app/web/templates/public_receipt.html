@@ -1,11 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="card">
+<section class="card" style="max-width:680px;margin:1rem auto;">
+  <div class="alert alert-success">
+    <strong>Yêu cầu của bạn đã được tiếp nhận thành công!</strong>
+  </div>
   <h1>Đã tiếp nhận yêu cầu</h1>
-  <p>Mã yêu cầu của bạn: <strong>{{ receipt.request_code }}</strong></p>
-  <p>Mã tra cứu bảo mật (chỉ hiển thị một lần, vui lòng lưu lại):</p>
-  <pre>{{ receipt.lookup_token }}</pre>
-  <p>Trạng thái hiện tại: {{ receipt.status }}</p>
-  <p><a href="/">Về trang chủ</a></p>
+  <p>Mã yêu cầu của bạn: <span class="badge badge-blue mono" style="font-size:0.95rem;"><strong>{{ receipt.request_code }}</strong></span></p>
+  <p>Trạng thái hiện tại: <span class="badge badge-green">{{ receipt.status }}</span></p>
+
+  <div style="margin-top:16px;">
+    <p style="margin-bottom:6px;"><strong>Mã tra cứu bảo mật (chỉ hiển thị một lần, vui lòng lưu lại):</strong></p>
+    <div class="token-box">
+      <pre id="lookup-token-value">{{ receipt.lookup_token }}</pre>
+      <button type="button" class="btn btn-secondary btn-sm" data-copy-target="lookup-token-value">Sao chép</button>
+    </div>
+    <p class="text-subtle">Hệ thống chỉ lưu giá trị băm của token trong cơ sở dữ liệu (BR-18). Không chia sẻ token cho người không liên quan.</p>
+  </div>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
+    <a class="btn" href="/track">Tra cứu trạng thái ngay →</a>
+    <a class="btn btn-secondary" href="/">Về trang chủ</a>
+  </div>
 </section>
 {% endblock %}

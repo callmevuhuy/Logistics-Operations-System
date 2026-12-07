@@ -1,73 +1,96 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="card">
-  <h1>Gửi yêu cầu dịch vụ</h1>
+<section class="card" style="max-width:860px;margin:0 auto;">
+  <div class="card-header">
+    <div>
+      <h1>Gửi yêu cầu dịch vụ</h1>
+      <p class="text-subtle" style="margin:0;">Điền thông tin bên dưới để nhận mã yêu cầu và mã tra cứu bảo mật một lần (PUB-02).</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/track">Đã có mã? Tra cứu →</a>
+  </div>
+
   {% if error_message %}
   <div class="alert alert-error">
-    <p>{{ error_message }}</p>
+    <strong>{{ error_message }}</strong>
     {% if errors %}
-    <ul>
+    <ul style="margin:8px 0 0;padding-left:20px;">
       {% for f in errors %}
-      <li>{{ f.field }}: {{ f.message }}</li>
+      <li><code>{{ f.field }}</code>: {{ f.message }}</li>
       {% endfor %}
     </ul>
     {% endif %}
   </div>
   {% endif %}
+
   <form method="post" action="/request">
     <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
     <input type="hidden" name="privacy_notice_version" value="{{ privacy_notice_version }}">
-    <div>
-      <label for="service_type">Loại dịch vụ</label>
-      <select id="service_type" name="service_type">
-        <option value="TRANSPORT" {% if selected_service == 'TRANSPORT' %}selected{% endif %}>Vận tải hàng hóa</option>
-        <option value="RENTAL" {% if selected_service == 'RENTAL' %}selected{% endif %}>Thuê xe</option>
-        <option value="WAREHOUSE" {% if selected_service == 'WAREHOUSE' %}selected{% endif %}>Kho bãi</option>
-      </select>
+
+    <div class="card-muted" style="margin-bottom:16px;">
+      <h3>1. Thông tin dịch vụ &amp; Liên hệ</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="service_type">Loại dịch vụ *</label>
+          <select id="service_type" name="service_type">
+            <option value="TRANSPORT" {% if selected_service == 'TRANSPORT' %}selected{% endif %}>Vận tải hàng hóa (TRANSPORT)</option>
+            <option value="RENTAL" {% if selected_service == 'RENTAL' %}selected{% endif %}>Thuê xe tải (RENTAL)</option>
+            <option value="WAREHOUSE" {% if selected_service == 'WAREHOUSE' %}selected{% endif %}>Kho trung chuyển (WAREHOUSE)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="customer_name">Tên khách hàng / Tổ chức *</label>
+          <input id="customer_name" name="customer_name" type="text" placeholder="VD: Công ty TNHH Minh Phát" value="{{ form_values.get('customer_name', '') }}" required>
+        </div>
+        <div class="form-group">
+          <label for="contact_person">Người liên hệ *</label>
+          <input id="contact_person" name="contact_person" type="text" placeholder="VD: Anh Minh" value="{{ form_values.get('contact_person', '') }}" required>
+        </div>
+        <div class="form-group">
+          <label for="phone">Số điện thoại *</label>
+          <input id="phone" name="phone" type="text" placeholder="VD: 0909100001" value="{{ form_values.get('phone', '') }}" required>
+        </div>
+        <div class="form-group">
+          <label for="email">Email (tùy chọn)</label>
+          <input id="email" name="email" type="email" placeholder="contact@congty.vn" value="{{ form_values.get('email', '') }}">
+        </div>
+      </div>
     </div>
-    <div>
-      <label for="customer_name">Tên khách hàng / Tổ chức</label>
-      <input id="customer_name" name="customer_name" type="text" value="{{ form_values.get('customer_name', '') }}" required>
+
+    <div class="card-muted">
+      <h3>2. Chi tiết tuyến &amp; Hàng hóa (Vận tải)</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="pickup_location">Điểm lấy hàng</label>
+          <input id="pickup_location" name="pickup_location" type="text" placeholder="VD: KCN Tân Bình, TP.HCM" value="{{ form_values.get('pickup_location', '') }}">
+        </div>
+        <div class="form-group">
+          <label for="delivery_location">Điểm giao hàng</label>
+          <input id="delivery_location" name="delivery_location" type="text" placeholder="VD: Cảng Cát Lái, TP. Thủ Đức" value="{{ form_values.get('delivery_location', '') }}">
+        </div>
+        <div class="form-group">
+          <label for="cargo_description">Mô tả hàng hóa</label>
+          <input id="cargo_description" name="cargo_description" type="text" placeholder="VD: Thiết bị cơ khí đóng kiện" value="{{ form_values.get('cargo_description', '') }}">
+        </div>
+        <div class="form-group">
+          <label for="estimated_weight_kg">Khối lượng dự kiến (kg)</label>
+          <input id="estimated_weight_kg" name="estimated_weight_kg" type="text" inputmode="decimal" placeholder="VD: 1200" value="{{ form_values.get('estimated_weight_kg', '') }}">
+        </div>
+        <div class="form-group">
+          <label for="expected_pickup_at">Thời gian lấy dự kiến</label>
+          <input id="expected_pickup_at" name="expected_pickup_at" type="text" value="{{ form_values.get('expected_pickup_at', '') }}">
+        </div>
+      </div>
     </div>
-    <div>
-      <label for="contact_person">Người liên hệ</label>
-      <input id="contact_person" name="contact_person" type="text" value="{{ form_values.get('contact_person', '') }}" required>
+
+    <label class="checkbox-box">
+      <input type="checkbox" name="privacy_acknowledged" value="1" {% if form_values.get('privacy_acknowledged') %}checked{% endif %}>
+      <span>Tôi đồng ý với thông báo quyền riêng tư (phiên bản <strong>{{ privacy_notice_version }}</strong>) và xác nhận thông tin gửi lên là chính xác.</span>
+    </label>
+
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <button type="submit">Gửi yêu cầu dịch vụ</button>
+      <a class="btn btn-secondary" href="/">Hủy và về trang chủ</a>
     </div>
-    <div>
-      <label for="phone">Số điện thoại</label>
-      <input id="phone" name="phone" type="text" value="{{ form_values.get('phone', '') }}" required>
-    </div>
-    <div>
-      <label for="email">Email (tùy chọn)</label>
-      <input id="email" name="email" type="email" value="{{ form_values.get('email', '') }}">
-    </div>
-    <div>
-      <label for="pickup_location">Điểm lấy hàng (Vận tải)</label>
-      <input id="pickup_location" name="pickup_location" type="text" value="{{ form_values.get('pickup_location', '') }}">
-    </div>
-    <div>
-      <label for="delivery_location">Điểm giao hàng (Vận tải)</label>
-      <input id="delivery_location" name="delivery_location" type="text" value="{{ form_values.get('delivery_location', '') }}">
-    </div>
-    <div>
-      <label for="cargo_description">Mô tả hàng hóa</label>
-      <input id="cargo_description" name="cargo_description" type="text" value="{{ form_values.get('cargo_description', '') }}">
-    </div>
-    <div>
-      <label for="estimated_weight_kg">Khối lượng dự kiến (kg)</label>
-      <input id="estimated_weight_kg" name="estimated_weight_kg" type="text" value="{{ form_values.get('estimated_weight_kg', '') }}">
-    </div>
-    <div>
-      <label for="expected_pickup_at">Thời gian lấy dự kiến (ISO)</label>
-      <input id="expected_pickup_at" name="expected_pickup_at" type="text" value="{{ form_values.get('expected_pickup_at', '') }}">
-    </div>
-    <div>
-      <label>
-        <input type="checkbox" name="privacy_acknowledged" value="1">
-        Tôi đồng ý với thông báo quyền riêng tư (phiên bản {{ privacy_notice_version }})
-      </label>
-    </div>
-    <button type="submit">Gửi yêu cầu</button>
   </form>
 </section>
 {% endblock %}

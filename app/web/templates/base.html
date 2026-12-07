@@ -3,19 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>{{ title | default("Logistics Operations System") }}</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=20261208a">
 </head>
 <body>
   <header class="site-header">
-    <div class="container">
-      <strong>Logistics Operations System</strong>
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">LO</span>
+        <span>
+          Logistics Operations System
+          <span class="brand-sub">Vận tải · Cho thuê xe · Kho trung chuyển</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="Điều hướng chính">
+        <a href="/">Trang chủ</a>
+        <a href="/request">Gửi yêu cầu</a>
+        <a href="/track">Tra cứu hồ sơ</a>
+        <a href="/api/v1/docs" target="_blank">API Docs</a>
+        <a class="nav-cta" href="/internal/">Cổng nội bộ</a>
+      </nav>
     </div>
   </header>
-  <main class="container">
+
+  <main class="container main-content">
     {% block content %}
-    <p>Hệ thống đang sẵn sàng.</p>
+    <div class="card"><p>Hệ thống đang sẵn sàng.</p></div>
     {% endblock %}
   </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>Logistics Operations System</strong> · Phase 1 Core + Stage 2 AI Enhancement</span>
+      <span>Múi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND</span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js?v=20261208a" defer></script>
 </body>
 </html>

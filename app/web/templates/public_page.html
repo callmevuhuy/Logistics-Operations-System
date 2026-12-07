@@ -1,11 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<article class="card">
-  <h1>{{ page.title }}</h1>
+<article class="card" style="max-width:860px;margin:0 auto;">
+  <div class="card-header">
+    <div>
+      <span class="badge badge-blue" style="margin-bottom:8px;">Trang thông tin công khai</span>
+      <h1>{{ page.title }}</h1>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/">← Về trang chủ</a>
+  </div>
+
   {% if page.reference_price_note %}
-  <p class="price-note"><em>{{ page.reference_price_note }}</em></p>
+  <p class="price-note">Ghi chú giá tham khảo: {{ page.reference_price_note }}</p>
   {% endif %}
+
   <div class="cms-body">{{ page.body_html | safe }}</div>
-  <p><a href="/">Về trang chủ</a> · <a href="/request">Gửi yêu cầu dịch vụ</a></p>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border);">
+    <a class="btn" href="/request">Gửi yêu cầu dịch vụ này</a>
+    <a class="btn btn-secondary" href="/track">Tra cứu hồ sơ</a>
+  </div>
 </article>
 {% endblock %}

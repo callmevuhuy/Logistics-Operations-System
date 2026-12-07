@@ -54,7 +54,8 @@ Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo gi
 ├── presentation/        # Slide thuyết trình (.pptx) & ghi chú người thuyết trình (SPEAKER_NOTES.md)
 ├── docs/                # Toàn bộ tài liệu phân tích, SRS, ERD, quyết định, lộ trình Phase 1 & Stage 2
 ├── PROJECT_REPORT.md    # Báo cáo tổng kết đồ án chi tiết (Phase 1 + Stage 2)
-├── DEMO_SCRIPT.md       # Kịch bản tái lập & demo trực tiếp từ A-Z cho người thứ 3
+├── DEMO_SCRIPT.md       # Kịch bản tái lập & demo Before vs After 100% trên Web UI từ A-Z
+├── DEFERRED_AI_FEATURES_REPORT.md  # Báo cáo tổng hợp 10 chức năng AI bị hoãn (DEFERRED) & lý do
 ├── Dockerfile           # Container chạy ứng dụng Phase 1
 ├── docker-compose.yml   # Chạy nhanh PostgreSQL 16 + App
 └── HANDOFF.md           # Trạng thái ngắn gọn nhất của dự án (≤1 trang)
@@ -216,7 +217,8 @@ Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc 
   - *Cảnh báo bất thường (`PAD-04, PAD-05`):* Bắt lệch tồn kho `I-1`, nhập trễ, điều chỉnh cao, lịch xe sát giờ (`BR-09`), đơn hoàn tất còn nợ quá hạn.
   - *Agent quy trình có kiểm soát (`WAA-01, WAA-02, WAA-05`):* Orchestrator giới hạn bước/retry + JSON Schema & RBAC Dispatcher + luồng nháp A1 `pending_action` (con người xác nhận cuối qua Phase 1 API với `Idempotency-Key` & `entry_source=AI_ASSISTED`).
   - *Báo cáo điều hành & giám sát AI (`MAA-01, MAA-02, MAA-05`):* Hỏi đáp phân tích bám 100% số liệu từ `/api/v1/metrics/{id}`, báo cáo đầu ngày theo vai trò, watermark consumer cho `outbox_events`, và bảng điều khiển `MAA-05` theo dõi chất lượng/độ trễ/token/cảnh báo.
-- **Chế độ Dual-Backend học thuật (`D-46`, `D-47`, `D-49`):** Hỗ trợ cả **Gemini Developer API** (áp dụng đủ 6 lớp bảo vệ: tắt retry ẩn SDK, chuyển đổi OpenAPI Schema + fallback plain-JSON, `ThinkingConfig` theo dòng model, auto-discovery + multi-hop failover 404/503/504, che khóa `AIza...`, Round-1 safety gate) và **chế độ `rule` offline deterministic** (mặc định, chạy 100% không cần mạng/API key).
+- **Chế độ Dual-Backend học thuật (`D-46`, `D-47`, `D-49`):** Hỗ trợ cả **Gemini Developer API** (mặc định **`gemini-4-hydrogen`**, tự động failover sang `gemini-2.5-flash`/`gemini-2.5-flash-lite` với đủ 6 lớp bảo vệ: tắt retry ẩn SDK, chuyển đổi OpenAPI Schema + fallback plain-JSON, `ThinkingConfig` theo dòng model, auto-discovery + multi-hop failover 404/503/504, che khóa `AIza...`, Round-1 safety gate) và **chế độ `rule` offline deterministic** (mặc định, chạy 100% không cần mạng/API key).
+- **Giao diện trình diễn Web trực quan (100% trên trình duyệt):** Cổng nội bộ `/internal/` hiển thị tên vai trò tự nhiên (`Admin`, `Manager`, `Sales`, `Dispatcher`, `Warehouse`, `Finance`), chia tab nghiệp vụ theo đúng quyền hạn, kèm công tắc **1-Click Bật AI / Kill Switch** cho Admin và **Bảng trình diễn 8 kịch bản AI Giai đoạn 2** (bao gồm kiểm định 18/18 PASS trực tiếp trên Web).
 
 ### Chạy dịch vụ & kiểm thử Stage 2 (`ai_enhancement/`)
 
@@ -245,7 +247,8 @@ python -m venv ai_enhancement\.venv
 | Tài liệu | Nội dung chính |
 |---|---|
 | [PROJECT_REPORT.md](PROJECT_REPORT.md) | Báo cáo tổng kết đồ án (ý tưởng, kiến trúc, công nghệ, kế thừa, lộ trình & kết quả eval) |
-| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Hướng dẫn tái lập từ 0 & kịch bản demo 6 phân cảnh (14 phút) |
+| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Hướng dẫn tái lập từ 0 & kịch bản demo Before vs After (100% thao tác trên Web UI) |
+| [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) | Báo cáo phân tích chi tiết 10/28 chức năng AI bị hoãn (`DEFERRED`) & điều kiện mở khóa |
 | [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) | Bộ 14 slide thuyết trình bảo vệ đồ án |
 | [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md) | Ghi chú lời thoại thuyết trình từng slide + bộ Q&A hội đồng |
 | [HANDOFF.md](HANDOFF.md) | Trạng thái mới nhất của dự án (≤1 trang) |

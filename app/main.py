@@ -58,11 +58,22 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = cid
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.url.path.startswith("/static/") and settings.app_env != "production":
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
         if "text/html" in response.headers.get("content-type", ""):
-            response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                "object-src 'none'; frame-ancestors 'none'"
-            )
+            if request.url.path in {"/api/v1/docs", "/redoc", "/docs/oauth2-redirect"}:
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; "
+                    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    "img-src 'self' data: https://fastapi.tiangolo.com; "
+                    "object-src 'none'; frame-ancestors 'none'"
+                )
+            else:
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                    "object-src 'none'; frame-ancestors 'none'"
+                )
         return response
 
     @app.get("/healthz", tags=["ops"])

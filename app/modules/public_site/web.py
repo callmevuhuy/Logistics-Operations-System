@@ -1,9 +1,11 @@
 """Public website HTML routes: /, /pages/{slug}, /request (PUB-01, PUB-02, PUB-03, H-06)."""
 
+import re
 import secrets
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse
@@ -11,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.errors import AppError, ValidationAppError
+from app.core.errors import AppError, FieldError, ValidationAppError
 from app.core.security import parse_client_ip
 from app.modules.public_site import service as pub_service
 from app.modules.public_site.schemas import PublicSubmitRequest
@@ -70,19 +72,90 @@ def web_public_request_form(
     )
 
 
-def _opt_decimal(val: str | None) -> Decimal | None:
+LOCAL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+_DATE_FORMATS: tuple[str, ...] = (
+    "%d/%m/%Y %H:%M:%S",
+    "%d/%m/%Y %H:%M",
+    "%d/%m/%Y",
+    "%d-%m-%Y %H:%M:%S",
+    "%d-%m-%Y %H:%M",
+    "%d-%m-%Y",
+    "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%d %H:%M",
+    "%Y-%m-%d",
+)
+
+
+def _opt_decimal(val: str | None, *, field_name: str = "estimated_weight_kg") -> Decimal | None:
+    """Parse a positive weight/capacity value strictly in kilograms (kg)."""
     if not val or not val.strip():
         return None
+    raw = re.sub(r"\s*(?:kgs?|ký|ki-?lô-?gam)\s*$", "", val.strip(), flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"\s+", "", raw)
+    # Normalize mixed separators or 3-digit thousand grouping (e.g. "1,200" or "1.200")
+    if "," in cleaned and "." in cleaned:
+        if cleaned.rfind(",") > cleaned.rfind("."):
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    elif re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", cleaned):
+        cleaned = cleaned.replace(".", "").replace(",", "")
+    elif "," in cleaned:
+        cleaned = cleaned.replace(",", ".")
+
     try:
-        return Decimal(val.strip())
-    except InvalidOperation:
-        return None
+        parsed = Decimal(cleaned)
+    except InvalidOperation as exc:
+        raise ValidationAppError(
+            "Khối lượng (kg) phải là số dương hợp lệ.",
+            fields=[FieldError(field=field_name, message="Khối lượng (kg) không hợp lệ.")],
+        ) from exc
+    if parsed <= 0:
+        raise ValidationAppError(
+            "Khối lượng (kg) phải lớn hơn 0.",
+            fields=[FieldError(field=field_name, message="Khối lượng (kg) phải lớn hơn 0.")],
+        )
+    return parsed
 
 
-def _opt_datetime(val: str | None) -> datetime | None:
+def _opt_datetime(val: str | None, *, field_name: str = "expected_pickup_at") -> datetime | None:
     if not val or not val.strip():
         return None
-    return datetime.fromisoformat(val.strip())
+    raw = re.sub(r"\s+", " ", val.strip())
+    # Collapse accidental double slashes/dashes (e.g. 10/12//2026)
+    raw = re.sub(r"/+", "/", raw)
+    raw = re.sub(r"-+", "-", raw)
+
+    # Try standard ISO 8601 first (preserves explicit timezone if provided)
+    if "T" in raw or re.fullmatch(r"\d{4}-\d{2}-\d{2}(?: .*)?", raw):
+        try:
+            iso_dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if iso_dt.tzinfo is None:
+                if (
+                    iso_dt.hour == 0
+                    and iso_dt.minute == 0
+                    and iso_dt.second == 0
+                    and len(raw) == 10
+                ):
+                    iso_dt = iso_dt.replace(hour=8, minute=0, second=0)
+                iso_dt = iso_dt.replace(tzinfo=LOCAL_TZ)
+            return iso_dt
+        except ValueError:
+            pass
+
+    for fmt in _DATE_FORMATS:
+        try:
+            parsed = datetime.strptime(raw, fmt)
+            if "%H" not in fmt:
+                parsed = parsed.replace(hour=8, minute=0, second=0)
+            return parsed.replace(tzinfo=LOCAL_TZ)
+        except ValueError:
+            continue
+
+    raise ValidationAppError(
+        "Thời gian nhập vào chưa hợp lệ, vui lòng kiểm tra lại.",
+        fields=[FieldError(field=field_name, message="Ngày/giờ không hợp lệ.")],
+    )
 
 
 @router.post("/request", response_class=HTMLResponse)
@@ -125,6 +198,7 @@ def web_public_request_submit(
         "expected_start_at": expected_start_at,
         "expected_end_at": expected_end_at,
         "usage_purpose": usage_purpose,
+        "privacy_acknowledged": "1" if privacy_acknowledged is not None else "",
     }
     try:
         st_upper = service_type.strip().upper()
@@ -133,17 +207,23 @@ def web_public_request_submit(
                 pickup_location=pickup_location or None,
                 delivery_location=delivery_location or None,
                 cargo_description=cargo_description or None,
-                estimated_weight_kg=_opt_decimal(estimated_weight_kg),
-                expected_pickup_at=_opt_datetime(expected_pickup_at),
+                estimated_weight_kg=_opt_decimal(
+                    estimated_weight_kg, field_name="estimated_weight_kg"
+                ),
+                expected_pickup_at=_opt_datetime(
+                    expected_pickup_at, field_name="expected_pickup_at"
+                ),
             )
             if st_upper == "TRANSPORT"
             else None
         )
         rnt = (
             RentalDetailInput(
-                desired_capacity_kg=_opt_decimal(desired_capacity_kg),
-                expected_start_at=_opt_datetime(expected_start_at),
-                expected_end_at=_opt_datetime(expected_end_at),
+                desired_capacity_kg=_opt_decimal(
+                    desired_capacity_kg, field_name="desired_capacity_kg"
+                ),
+                expected_start_at=_opt_datetime(expected_start_at, field_name="expected_start_at"),
+                expected_end_at=_opt_datetime(expected_end_at, field_name="expected_end_at"),
                 usage_purpose=usage_purpose or None,
             )
             if st_upper == "RENTAL"
@@ -189,6 +269,11 @@ def web_public_request_submit(
             status_code=422,
         )
     except AppError as exc:
+        next_idem = (
+            secrets.token_urlsafe(16)
+            if exc.http_status == 409
+            else (idempotency_key or secrets.token_urlsafe(16))
+        )
         return templates.TemplateResponse(
             request=request,
             name="public_request_form.html",
@@ -196,7 +281,7 @@ def web_public_request_submit(
                 **bundle,
                 "selected_service": service_type.upper(),
                 "privacy_notice_version": PRIVACY_NOTICE_VERSION,
-                "idempotency_key": idempotency_key or secrets.token_urlsafe(16),
+                "idempotency_key": next_idem,
                 "form_values": raw_form,
                 "errors": [],
                 "error_message": exc.message,

@@ -1,45 +1,94 @@
 {% extends "base.html" %}
+{% set role_labels = {
+  "ADM": "Admin",
+  "MGR": "Manager",
+  "SAL": "Sales",
+  "DSP": "Dispatcher",
+  "WHS": "Warehouse",
+  "FIN": "Finance"
+} %}
 {% block content %}
 <section class="card">
-  <h1>Quản lý cờ tính năng (Feature Flags)</h1>
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Khóa (Key)</th>
-        <th>Bật</th>
-        <th>Vai trò cho phép</th>
-        <th>Mô tả</th>
-        <th>Cập nhật</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for f in flags %}
-      <tr>
-        <td>{{ f.key }}</td>
-        <td>{{ "Bật" if f.enabled else "Tắt" }}</td>
-        <td>{{ (f.allowed_roles or []) | join(", ") }}</td>
-        <td>{{ f.description or "" }}</td>
-        <td>
-          <form method="post" action="/internal/admin/feature-flags" style="display:flex;gap:0.25rem;flex-wrap:wrap;">
-            <input type="hidden" name="key" value="{{ f.key }}">
-            <label><input type="checkbox" name="enabled" value="true" {% if f.enabled %}checked{% endif %}> Bật</label>
-            <input type="text" name="allowed_roles" value="{{ (f.allowed_roles or []) | join(',') }}" placeholder="SAL,DSP">
-            <input type="text" name="reason" placeholder="Lý do thay đổi">
-            <button type="submit">Lưu</button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  <h2>Thêm / Cập nhật cờ tính năng</h2>
-  <form method="post" action="/internal/admin/feature-flags" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
-    <input type="text" name="key" required placeholder="ai.enabled">
-    <label><input type="checkbox" name="enabled" value="true"> Bật</label>
-    <input type="text" name="allowed_roles" placeholder="SAL,MGR">
-    <input type="text" name="description" placeholder="Mô tả">
-    <input type="text" name="reason" placeholder="Lý do">
-    <button type="submit">Cập nhật</button>
-  </form>
+  <div class="card-header">
+    <div>
+      <h1>Quản lý cờ tính năng (Feature Flags &amp; AI Kill Switch)</h1>
+      <p class="text-subtle" style="margin:0;">Bật/tắt tức thì <code>ai.enabled</code> hoặc từng chức năng AI theo vai trò — mọi thay đổi đều ghi vào Audit Log (H-05, AINFR-07).</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/internal/">← Về cổng nội bộ</a>
+  </div>
+
+  <div class="mode-banner mode-banner-stage2" style="margin-bottom:20px;">
+    <div>
+      <strong>Chuyển chế độ Demo nhanh (Before vs After):</strong>
+      <div class="text-subtle">Bật toàn bộ 18 chức năng AI Giai đoạn 2 trong 1 cú click hoặc kích hoạt Kill Switch quay về Giai đoạn 1 ngay lập tức.</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <form method="post" action="/internal/admin/feature-flags/stage2-toggle" style="margin:0;">
+        <input type="hidden" name="mode" value="enable">
+        <button type="submit" class="btn-ai btn-sm">✨ Bật toàn bộ AI Giai đoạn 2</button>
+      </form>
+      <form method="post" action="/internal/admin/feature-flags/stage2-toggle" style="margin:0;">
+        <input type="hidden" name="mode" value="disable">
+        <button type="submit" class="btn-danger btn-sm">🛑 Kill Switch (Tắt AI)</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="table-wrap" style="margin-bottom:22px;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Khóa (Key)</th>
+          <th>Trạng thái</th>
+          <th>Vai trò cho phép</th>
+          <th>Mô tả</th>
+          <th>Cập nhật nhanh</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in flags %}
+        <tr>
+          <td class="mono"><strong>{{ f.key }}</strong></td>
+          <td>
+            <span class="badge {% if f.enabled %}badge-green{% else %}badge-neutral{% endif %}">
+              {{ "Bật" if f.enabled else "Tắt" }}
+            </span>
+          </td>
+          <td>
+            {% for r in (f.allowed_roles or []) %}
+            <span class="badge badge-blue">{{ role_labels.get(r, r) }}</span>
+            {% endfor %}
+          </td>
+          <td class="text-muted">{{ f.description or "" }}</td>
+          <td>
+            <form method="post" action="/internal/admin/feature-flags" class="inline-form">
+              <input type="hidden" name="key" value="{{ f.key }}">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:0.84rem;">
+                <input type="checkbox" name="enabled" value="true" {% if f.enabled %}checked{% endif %}> Bật
+              </label>
+              <input type="text" name="allowed_roles" value="{{ (f.allowed_roles or []) | join(',') }}" placeholder="SAL,DSP,WHS,FIN,MGR" style="min-width:130px;">
+              <input type="text" name="reason" placeholder="Lý do thay đổi" style="min-width:120px;">
+              <button type="submit" class="btn-sm">Lưu</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-muted">
+    <h2>Thêm / Cập nhật cờ tính năng mới</h2>
+    <form method="post" action="/internal/admin/feature-flags" class="inline-form" style="margin-top:10px;">
+      <input type="text" name="key" required placeholder="VD: ai.maa-02.enabled">
+      <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;">
+        <input type="checkbox" name="enabled" value="true"> Bật
+      </label>
+      <input type="text" name="allowed_roles" placeholder="SAL,DSP,WHS,FIN,MGR">
+      <input type="text" name="description" placeholder="Mô tả ngắn">
+      <input type="text" name="reason" placeholder="Lý do">
+      <button type="submit">Cập nhật cờ</button>
+    </form>
+  </div>
 </section>
 {% endblock %}

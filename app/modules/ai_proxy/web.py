@@ -21,6 +21,8 @@ def web_ai_slot(
     slot: str,
     entity_id: str | None = Query(default=None, max_length=64),
     feature_key: str | None = Query(default=None, max_length=64),
+    question: str | None = Query(default=None, max_length=400),
+    scenario: str | None = Query(default=None, max_length=64),
     actor: Actor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
@@ -30,6 +32,8 @@ def web_ai_slot(
         slot=slot,
         entity_id=entity_id,
         feature_key=feature_key,
+        question=question,
+        scenario=scenario,
     )
     return HTMLResponse(content=fragment, status_code=200)
 

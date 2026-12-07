@@ -1,40 +1,133 @@
 {% extends "base.html" %}
+{% set fallback_services = [
+  {
+    "code": "TRANSPORT",
+    "name": "Vận tải hàng hóa nội địa",
+    "badge": "Giao nhận đúng giờ",
+    "description": "Điều phối xe tải & tài xế chuyên tuyến, theo dõi mốc nhận – vận chuyển – giao hàng kèm chứng từ POD và quản lý sự cố minh bạch."
+  },
+  {
+    "code": "RENTAL",
+    "name": "Cho thuê xe tải không tài xế",
+    "badge": "Lịch xe không trùng lặp",
+    "description": "Đặt giữ xe theo khung giờ chính xác với khóa chống trùng lịch PostgreSQL, biên bản giao/nhận công-tơ-mét và gia hạn linh hoạt."
+  },
+  {
+    "code": "WAREHOUSE",
+    "name": "Kho trung chuyển & Sổ cái tồn",
+    "badge": "Sổ cái bất biến",
+    "description": "Lưu trữ theo từng lô & từng đơn vị tính riêng biệt, chứng từ nhập/xuất bất biến chống âm kho và liên kết trực tiếp với chuyến vận tải."
+  }
+] %}
 {% block content %}
 <section class="hero card">
+  <span class="hero-eyebrow">Nền tảng Logistics Nội địa · Phase 1 Core + Stage 2 AI</span>
   <h1>Dịch vụ Vận tải, Thuê xe &amp; Kho bãi Trung chuyển</h1>
-  <p>Giải pháp logistics nội địa minh bạch, đúng giờ và đáng tin cậy.</p>
-  <p><a class="btn" href="/request">Gửi yêu cầu dịch vụ</a></p>
+  <p>Giải pháp quản trị vận hành minh bạch từ tiếp nhận yêu cầu, báo giá PDF, điều phối đội xe dùng chung lịch cho đến sổ cái kho bất biến và theo dõi công nợ.</p>
+  <div class="hero-actions">
+    <a class="btn" href="/request">＋ Gửi yêu cầu dịch vụ</a>
+    <a class="btn btn-hero-outline" href="/track">🔍 Tra cứu mã hồ sơ</a>
+    <a class="btn btn-hero-outline" href="/internal/login">🔐 Cổng nhân viên nội bộ</a>
+  </div>
 </section>
 
-<section class="grid-cards">
-  {% for svc in services %}
-  <article class="card">
-    <h2>{{ svc.name }}</h2>
-    <p>{{ svc.description or "" }}</p>
-    <a href="/request?service_type={{ svc.code }}">Đặt {{ svc.name }}</a>
-  </article>
-  {% endfor %}
+<section class="steps-strip">
+  <div class="step-item">
+    <span class="step-num">1</span>
+    <div>
+      <strong>Gửi yêu cầu trực tuyến</strong>
+      <div class="text-subtle">Nhận mã hồ sơ &amp; token tra cứu bảo mật 1 lần</div>
+    </div>
+  </div>
+  <div class="step-item">
+    <span class="step-num">2</span>
+    <div>
+      <strong>Báo giá PDF &amp; Chốt đơn</strong>
+      <div class="text-subtle">Đơn giá VND nguyên, xác nhận sinh đơn tự động</div>
+    </div>
+  </div>
+  <div class="step-item">
+    <span class="step-num">3</span>
+    <div>
+      <strong>Thực thi &amp; Theo dõi tiến độ</strong>
+      <div class="text-subtle">Tra cứu công khai an toàn theo chuẩn BR-18</div>
+    </div>
+  </div>
 </section>
 
-{% if pages %}
-<section class="card">
-  <h2>Thông tin dịch vụ</h2>
-  <ul>
-    {% for p in pages %}
-    <li><a href="/pages/{{ p.slug }}">{{ p.title }}</a></li>
+<section style="margin-bottom:24px;">
+  <div class="card-header" style="border-bottom:none;padding-bottom:0;margin-bottom:14px;">
+    <div>
+      <h2>Dịch vụ cốt lõi</h2>
+      <p class="text-subtle" style="margin:0;">3 phân hệ vận hành đồng bộ trên cùng một cơ sở dữ liệu toàn vẹn</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/request">Đặt dịch vụ ngay →</a>
+  </div>
+  <div class="grid-cards">
+    {% set display_services = services if services else fallback_services %}
+    {% for svc in display_services %}
+    <article class="card service-card">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div class="service-icon" style="margin-bottom:0;">
+            {% if svc.code == 'TRANSPORT' %}🚛{% elif svc.code == 'RENTAL' %}🚚{% else %}📦{% endif %}
+          </div>
+          <span class="badge badge-blue">{{ svc.code }}</span>
+        </div>
+        <h3>{{ svc.name }}</h3>
+        <p class="text-muted">{{ svc.description or "Dịch vụ tiêu chuẩn theo quy trình vận hành và cam kết tiến độ." }}</p>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <a class="btn btn-sm" href="/request?service_type={{ svc.code }}">Đặt {{ svc.name }} →</a>
+      </div>
+    </article>
     {% endfor %}
-  </ul>
+  </div>
 </section>
-{% endif %}
 
-{% if contacts %}
-<section class="card">
-  <h2>Liên hệ</h2>
-  <ul>
-    {% for c in contacts %}
-    <li><strong>{{ c.label }}:</strong> {{ c.value }}</li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+<div class="grid-2">
+  {% if pages %}
+  <section class="card">
+    <div class="card-header">
+      <h2>Thông tin dịch vụ &amp; Câu hỏi thường gặp</h2>
+      <span class="badge badge-blue">CMS Công khai</span>
+    </div>
+    <ul class="list-clean">
+      {% for p in pages %}
+      <li>
+        <a href="/pages/{{ p.slug }}"><strong>{{ p.title }}</strong></a>
+        <a class="btn btn-secondary btn-sm" href="/pages/{{ p.slug }}">Xem chi tiết →</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Liên hệ &amp; Hỗ trợ khách hàng</h2>
+      <span class="badge badge-green">Đang hoạt động</span>
+    </div>
+    {% if contacts %}
+    <ul class="list-clean">
+      {% for c in contacts %}
+      <li>
+        <span class="text-muted">{{ c.label }}</span>
+        <strong>{{ c.value }}</strong>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <ul class="list-clean">
+      <li><span class="text-muted">Tổng đài điều phối</span><strong>1900 6868 (07:30 – 20:00)</strong></li>
+      <li><span class="text-muted">Email tiếp nhận báo giá</span><strong>sales@logistics-ops.local</strong></li>
+      <li><span class="text-muted">Kho trung chuyển chính</span><strong>KCN Tân Bình, TP. Hồ Chí Minh</strong></li>
+    </ul>
+    {% endif %}
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="btn btn-sm" href="/request">Tạo yêu cầu mới</a>
+      <a class="btn btn-secondary btn-sm" href="/track">Tra cứu mã hồ sơ</a>
+    </div>
+  </section>
+</div>
 {% endblock %}

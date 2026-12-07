@@ -203,3 +203,61 @@ def web_admin_feature_flags_update(
         reason=reason,
     )
     return RedirectResponse(url="/internal/admin/feature-flags", status_code=303)
+
+
+_STAGE2_DEMO_FLAG_KEYS: tuple[str, ...] = (
+    "ai.enabled",
+    "ai.sri-01.enabled",
+    "ai.sri-02.enabled",
+    "ai.sri-03.enabled",
+    "ai.sri-04.enabled",
+    "ai.sri-05.enabled",
+    "ai.oka-01.enabled",
+    "ai.oka-02.enabled",
+    "ai.oka-04.enabled",
+    "ai.idp-02.enabled",
+    "ai.idp-04.enabled",
+    "ai.pad-04.enabled",
+    "ai.pad-05.enabled",
+    "ai.waa-01.enabled",
+    "ai.waa-02.enabled",
+    "ai.waa-05.enabled",
+    "ai.maa-01.enabled",
+    "ai.maa-02.enabled",
+    "ai.maa-05.enabled",
+)
+_STAGE2_ALL_ROLES: list[str] = ["SAL", "DSP", "WHS", "FIN", "MGR"]
+
+
+@router.post("/admin/feature-flags/stage2-toggle", response_class=HTMLResponse)
+def web_admin_stage2_toggle(
+    request: Request,
+    mode: str = Form(...),
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        actor = get_current_actor(request, db)
+    except AuthError:
+        return RedirectResponse(url="/internal/login", status_code=303)
+    admin_policy.require_admin(actor)
+    enable_all = mode.strip().lower() == "enable"
+    if enable_all:
+        for flag_key in _STAGE2_DEMO_FLAG_KEYS:
+            admin_service.update_feature_flag(
+                db,
+                actor=actor,
+                key=flag_key,
+                enabled=True,
+                allowed_roles=_STAGE2_ALL_ROLES,
+                reason="Bật toàn bộ chế độ AI Giai đoạn 2 từ giao diện ADM",
+            )
+    else:
+        admin_service.update_feature_flag(
+            db,
+            actor=actor,
+            key="ai.enabled",
+            enabled=False,
+            allowed_roles=_STAGE2_ALL_ROLES,
+            reason="Kích hoạt Kill Switch tắt toàn bộ AI từ giao diện ADM",
+        )
+    return RedirectResponse(url="/internal/admin/feature-flags", status_code=303)

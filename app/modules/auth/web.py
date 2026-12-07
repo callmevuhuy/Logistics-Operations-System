@@ -36,7 +36,7 @@ def web_login_submit(
 ) -> Response:
     try:
         ip = parse_client_ip(request.client.host if request.client else None)
-        user, raw_session, _ = login_user(
+        user, raw_session, raw_csrf = login_user(
             db,
             username=username,
             password=password,
@@ -63,6 +63,13 @@ def web_login_submit(
         samesite="lax",
         secure=settings.session_cookie_secure,
     )
+    redirect.set_cookie(
+        key="los_csrf",
+        value=raw_csrf,
+        httponly=False,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+    )
     return redirect
 
 
@@ -74,4 +81,5 @@ def web_logout(request: Request, db: Session = Depends(get_db)) -> RedirectRespo
         logout_session(db, raw_session)
     redirect = RedirectResponse(url="/internal/login", status_code=303)
     redirect.delete_cookie(settings.session_cookie_name)
+    redirect.delete_cookie("los_csrf")
     return redirect

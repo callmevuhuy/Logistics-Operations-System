@@ -62,6 +62,14 @@ ALLOWED_AI_SLOTS: dict[str, tuple[str, ...]] = {
         "ai.maa-02.enabled",
         "ai.waa-05.enabled",
     ),
+    "demo.workbench": (
+        "ai.sri-01.enabled",
+        "ai.oka-01.enabled",
+        "ai.idp-02.enabled",
+        "ai.pad-04.enabled",
+        "ai.maa-02.enabled",
+        "ai.maa-05.enabled",
+    ),
 }
 
 _SLOT_ALLOWED_TAGS: set[str] = {
@@ -75,6 +83,7 @@ _SLOT_ALLOWED_TAGS: set[str] = {
     "em",
     "small",
     "code",
+    "pre",
     "ul",
     "ol",
     "li",
@@ -149,6 +158,8 @@ def render_ai_slot(
     slot: str,
     entity_id: str | None = None,
     feature_key: str | None = None,
+    question: str | None = None,
+    scenario: str | None = None,
 ) -> str:
     """Fetch and sanitize an AI UI slot fragment, failing closed to unavailable (docs/12 §7)."""
     if actor.actor_type != ActorType.HUMAN or actor.user_id is None:
@@ -187,6 +198,12 @@ def render_ai_slot(
     params: dict[str, str] = {"feature_key": active_key}
     if entity_id:
         params["entity_id"] = entity_id[:64]
+    if question and question.strip():
+        params["question"] = question.strip()[:400]
+    if scenario and scenario.strip():
+        params["scenario"] = scenario.strip()[:64]
+    if actor.roles:
+        params["roles"] = ",".join(sorted(r.value for r in actor.roles))
 
     try:
         resp = httpx.get(
