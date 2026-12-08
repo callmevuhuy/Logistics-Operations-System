@@ -36,6 +36,7 @@ packages = [
     "ai_enhancement.agents",
     "ai_enhancement.analytics",
     "ai_enhancement.anomaly",
+    "ai_enhancement.demo",
     "ai_enhancement.documents",
     "ai_enhancement.eval",
     "ai_enhancement.gateway",
