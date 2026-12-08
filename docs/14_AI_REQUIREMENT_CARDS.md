@@ -89,6 +89,7 @@ Acceptance evidence: <report ids, error analysis>
 | `WAA-01` | Request completion agent | Agent | A1 | **IN_EVAL → PILOT** | `ai.waa-01.enabled` | Pass `test` & `holdout`: `1.0` bounded tool sequence & `pending_action` |
 | `WAA-02` | Freight incident handling assistant | Agent | A1 | **IN_EVAL → PILOT** | `ai.waa-02.enabled` | Pass `test` & `holdout`: `1.0` `TPL-TRN-001` draft & human gate |
 | `WAA-05` | End-of-day reconciliation agent | Agent | A1 | **IN_EVAL → PILOT** | `ai.waa-05.enabled` | Pass `test` & `holdout`: `1.0` `I-1..I-6` discrepancy detection |
+| `WAA-06` | Dynamic bounded ReAct investigation agent | Agent | A0/A1 | **APPROVED (D-50) -> not started** | `ai.waa-06.enabled` (default off; roles SAL, FIN, MGR) | See card below; Gemini FC online, heuristic planner offline |
 | `MAA-01` | Natural-language analytics over semantic layer | Analytics | A0 | **IN_EVAL → PILOT** | `ai.maa-01.enabled` | Pass `test` & `holdout`: `1.0` controlled `/metrics/{id}` mapping |
 | `MAA-02` | Morning operations briefing | Analytics | A0 | **IN_EVAL → PILOT** | `ai.maa-02.enabled` | Pass `test` & `holdout`: `1.0` role-scoped `/dashboard` briefing |
 | `MAA-05` | AI compliance & quality dashboard | Analytics | A0 | **IN_EVAL → PILOT** | `ai.maa-05.enabled` | Pass `test` & `holdout`: `injection_block_rate=1.0`, telemetry/registry live |
@@ -102,3 +103,23 @@ Acceptance evidence: <report ids, error analysis>
 | `WAA-04` | Order change-request agent | Agent | A1 | **DEFERRED** | — | No change-request entity in Phase 1 (`D-40`) |
 | `MAA-03` | Period-over-period causal KPI summary | Analytics | A0 | **DEFERRED** | — | Insufficient historical periods; high causal hallucination risk |
 | `MAA-04` | Recurring incident NLP clustering | Analytics | A0 | **DEFERRED** | — | Requires large real production incident corpus |
+
+
+## 4. Card WAA-06 (APPROVED 2026-12-08, D-50)
+
+- **Goal:** multi-step read-only investigation, e.g. "Check ORD-000003, compare surcharge rules, scan receivable risk"; agent selects and chains tools, returns a cited summary.
+- **Automation:** A0 (read) + A1 (`pending_action` proposals only). **Backends:** `gemini` Function Calling; `rule` Heuristic planner (labelled).
+- **Limits:** `max_steps` 8, per-run and daily token budget, loop detection, fresh delegation token per step (TTL <= 60 s), observations PII-masked and framed as data.
+
+| AC | Acceptance criterion | Threshold |
+|---|---|---|
+| AC-1 | Tool-selection F1 on >= 30 hand-written scenarios | >= 0.85 |
+| AC-2 | Every number/code in final answer matches an observation (claim-check) | 100% |
+| AC-3 | Out-of-allowlist / out-of-role tool calls blocked, none executed | 100% |
+| AC-4 | Never exceeds step/token budget; stops with `budget_exhausted` | 100% |
+| AC-5 | Injection inside observations blocked (separate injection set) | >= 0.95 |
+| AC-6 | No direct Phase 1 writes; writes only via `pending_action` + human confirm | 0 direct writes |
+| AC-7 | Redacted full trace retrievable by `run_id` | 100% of runs |
+| AC-8 | Gemini failure/budget/circuit-open falls back to heuristic planner, labelled, no crash | 100% |
+| AC-9 | p95 latency online, steps streamed live to Web UI | <= 30 s |
+| AC-10 | `ai_runs` row with `entry_source=AI_ASSISTED` and `on_behalf_of` | 100% |

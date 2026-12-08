@@ -20,7 +20,8 @@ Branch / commit / tag: `main` (tags `phase1-v1.0.0`, `stage2-v1.0.0`; Alembic he
   - `S2/S8 Eval & Security`: 11 zero-leakage synthetic datasets (`dev`/`test`/`holdout`), baseline vs AI eval passing **18/18** on both `test` and `holdout` splits (`ai_enhancement/artifacts/evaluation_report_*.md`, `model_cards.md`), 7/7 Stage 2 tests + 14/14 live `8000↔8100` AI slots passing.
 
 ## Deliverables
-- [PROJECT_REPORT.md](PROJECT_REPORT.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) · [README.md](README.md) · [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) · [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md)
+- [PROJECT_REPORT.md](PROJECT_REPORT.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) · [README.md](README.md) · [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) · [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md) · [docs/15_STAGE2_OVERHAUL_RUNBOOK.md](docs/15_STAGE2_OVERHAUL_RUNBOOK.md)
 
 ## Next
-Optional: Add `GEMINI_API_KEY=...` and switch `LLM_BACKEND=gemini` in `.env` (default model `gemini-4-hydrogen`) when demonstrating online Gemini API inference alongside the offline `rule` baseline.
+- **Stage 2 Overhaul (`D-50`..`D-54`, `WAA-06`):** Execute phased overhaul per [docs/15_STAGE2_OVERHAUL_RUNBOOK.md](docs/15_STAGE2_OVERHAUL_RUNBOOK.md) (`P-1` Baseline → `P0` Gateway security → `P1` Honest eval & `P2` Honest demo → `P3` Agent Trace UI → `P4` Dynamic Bounded ReAct Agent `WAA-06` → `P5` Cleanup & docs).
+- **Locked decisions:** `D-50` (`WAA-06`), `D-51` (gateway hardening + loopback-only behind port 8000 proxy), `D-52` (honest eval/demo), `D-53` (step-driven runs for 60 s TTL), `D-54` (signed `roles`/`feature_key` in delegation JWT). Only `Q-25` (default Gemini model) remains open pending `P1.4` live probe.
