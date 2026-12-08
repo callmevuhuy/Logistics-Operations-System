@@ -128,7 +128,7 @@ Sinh nhanh các khóa bí mật hợp lệ bằng Python:
 python -c "import secrets, base64; print('SECRET_KEY=' + secrets.token_urlsafe(32)); print('IDEMPOTENCY_SECRET_KEY=' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()); print('DELEGATION_JWT_SECRET=' + secrets.token_urlsafe(32))"
 ```
 
-Cập nhật các chuỗi kết nối DB trong `.env` khớp với Bước 2:
+Cập nhật **toàn bộ 6 chuỗi kết nối DB** trong `.env` khớp với Bước 2 *(không để sót `CHANGE_ME` — nếu quên thay hoặc lỡ ghi đè `.env` từ `.env.example`, mở cổng `8000` sẽ báo `HTTP 500 internal_error` với log `FATAL: password authentication failed for user "app_rw"`)*:
 ```env
 DATABASE_URL=postgresql+psycopg://app_rw:123@localhost:5432/logistics_ops
 MIGRATION_DATABASE_URL=postgresql+psycopg://logistics_app:123@localhost:5432/logistics_ops
@@ -138,6 +138,8 @@ TEST_DATABASE_URL=postgresql+psycopg://app_rw:123@localhost:5432/logistics_ops_t
 TEST_MIGRATION_DATABASE_URL=postgresql+psycopg://logistics_app:123@localhost:5432/logistics_ops_test
 TEST_ANALYTICS_DATABASE_URL=postgresql+psycopg://app_ro_analytics:123@localhost:5432/logistics_ops_test
 ```
+
+> **Mẹo kiểm tra nhanh sau khi sửa `.env`:** Truy cập `http://127.0.0.1:8000/readyz` — phải trả `200 OK {"status":"ready"}`. Nếu vẫn báo lỗi sau khi sửa `.env`, hãy nhấn `Ctrl+C` dừng `uvicorn` / `scripts/run_demo.py` rồi chạy lại để tiến trình nạp cấu hình mới.
 
 ### Bước 4: Chạy Alembic migration & nạp dữ liệu mẫu UAT
 
@@ -217,11 +219,11 @@ Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc 
   - *Cảnh báo bất thường (`PAD-04, PAD-05`):* Bắt lệch tồn kho `I-1`, nhập trễ, điều chỉnh cao, lịch xe sát giờ (`BR-09`), đơn hoàn tất còn nợ quá hạn.
   - *Agent quy trình & Agent suy luận động (`WAA-01, WAA-02, WAA-05` + `WAA-06` Dynamic Bounded ReAct Agent):*
     - `WAA-01/02/05`: Orchestrator giới hạn bước/retry, JSON Schema & RBAC Dispatcher, lưu bền `Agent Execution Trace` (`ai_agent_runs`/`ai_agent_steps` đã che PII) xem trực tiếp tại `/ui/ai/agent/{run_id}`, luồng nháp A1 `pending_action` duyệt nguyên tử bằng SQL (`UPDATE ... WHERE status='PENDING'`) qua nút Web có CSRF.
-    - **`WAA-06` (`D-50`, `D-53`):** Dynamic Bounded ReAct Agent đa bước cho `SAL`/`FIN`/`MGR` (`max_steps=6`, `max_tool_calls=6`, `timeout=25s`), hỗ trợ 3 planner (`GeminiFunctionCallingPlanner`, `HeuristicPlanner`, `ReplayPlanner`), cấp **JWT tươi `≤60s` theo từng bước** + CAS chống race, tường lửa Indirect Prompt Injection (**20/20** payload bị chặn) và kiểm chứng mã đối tượng **100%**. Đạt **10/10 ACs PASS** (`baseline_rag F1=0.2500` → `heuristic F1=0.9382` / live `gemini FC F1=0.9337`).
+    - **`WAA-06` (`D-50`, `D-53`):** Dynamic Bounded ReAct Agent đa bước cho `SAL`/`FIN`/`MGR` (`max_steps=6`, `max_tool_calls=6`, `timeout=25s`), hỗ trợ 3 planner (`Gemini` Function Calling, `Heuristic`, `Replay`), cấp **JWT tươi `≤60s` theo từng bước** + CAS chống race, tường lửa Indirect Prompt Injection (**20/20** payload bị chặn) và kiểm chứng mã đối tượng **100%**. Đạt **10/10 ACs PASS** (`baseline_rag F1=0.2500` → `heuristic F1=0.9382` / live `gemini F1=0.9337`).
   - *Báo cáo điều hành & giám sát AI (`MAA-01, MAA-02, MAA-05`):* Hỏi đáp phân tích bám 100% số liệu từ `/api/v1/metrics/{id}`, báo cáo đầu ngày theo vai trò, watermark consumer cho `outbox_events`, và bảng điều khiển `MAA-05` theo dõi chất lượng/độ trễ/token/cảnh báo.
-- **Gia cố bảo mật & đánh giá trung thực (`P0`, `P1`, `P2`, `P5`):**
-  - *Auth & Loopback (`D-51`, `D-54`):* `14/14` route non-healthz của cổng `8100` đều yêu cầu JWT ủy quyền đã ký `roles` + `feature_key`, chặn JTI replay (`ai_jti_seen`), chỉ bind `127.0.0.1:8100`, `/api/llm/*` chỉ dành cho `ADM` kèm rate-limit 5 req/phút.
-  - *Dual-Backend & Live Model Probe (`D-46`, `D-49`, `D-55`):* Tách mô-đun `ai_enhancement/llm/{budget,schema,failover,client}.py`. Qua thăm dò trực tiếp Gemini API (`D-55`), model mặc định là **`gemini-3.5-flash-lite`** (887 ms, hỗ trợ Text + Function Calling; dự phòng `gemini-3.5-flash`, `gemini-3.6-flash`) song song chế độ `rule` offline 0 ms.
+- **Gia cố bảo mật, độ ổn định & đánh giá trung thực (`P0`, `P1`, `P2`, `P5`):**
+  - *Auth & Loopback (`D-51`, `D-54`):* `15/15` route non-healthz của cổng `8100` đều yêu cầu JWT ủy quyền đã ký `roles` + `feature_key`, chặn JTI replay (`ai_jti_seen`, commit tức thì `< 1 ms` không khóa đa luồng), chỉ bind `127.0.0.1:8100`, `/api/llm/*` chỉ dành cho `ADM` kèm rate-limit 5 req/phút.
+  - *Dual-Backend, chọn model nóng & Cảnh báo độ tin cậy `< 70%` (`D-46`, `D-49`, `D-55`):* Tách mô-đun `ai_enhancement/llm/{budget,schema,failover,client}.py`. Model mặc định là **`gemini-3.5-flash-lite`** (887 ms; failover `gemini-3.5-flash`, `gemini-3.6-flash`) song song chế độ `rule` offline `0 ms`; **Admin có thể chọn nóng giữa 14 phiên bản Gemini khả dụng hoặc về `rule` ngay trên `/internal/admin/feature-flags`** (có Audit Log). Mọi câu trả lời có độ tin cậy `< 70%` đều tự hiện hộp cảnh báo rủi ro sai lệch thông tin.
   - *Holdout viết tay khóa SHA-256 (`D-52`):* Tập holdout tiếng Việt viết tay **192 dòng** (`HOLDOUT_LOCK.json`, 8 tệp khóa bao gồm 2 bộ `WAA-06`) kèm khoảng tin cậy 95% Wilson CI — công bố minh bạch kể cả ca khó `SRI-03` (`rule 0.5672` → live `gemini 0.8040`, dưới ngưỡng 0.85, có phân tích top-5 ca lỗi).
 - **Giao diện trình diễn Web trực quan (100% trên trình duyệt):** Cổng nội bộ `/internal/` hiển thị vai trò tự nhiên (`Admin`, `Manager`, `Sales`, `Dispatcher`, `Warehouse`, `Finance`), công tắc **1-Click Bật AI / Kill Switch** (bật trọn bộ 19 cờ kể cả `ai.waa-06.enabled` với RBAC `SAL/FIN/MGR`), **Bảng trình diễn 10 kịch bản Stage 2 (`2.1 → 2.10`)** gắn rõ nhãn `Live data` / `Simulated data`, kèm khung **Điều tra đa bước Agent `WAA-06`**.
 
@@ -238,7 +240,7 @@ python -m venv ai_enhancement\.venv
 # (Hoặc chạy lẻ AI Gateway bằng entrypoint loopback-only)
 .\ai_enhancement\.venv\Scripts\python.exe -m ai_enhancement.gateway.server
 
-# 3. Kiểm tra lint, type strict, và toàn bộ 32 bộ test Stage 2 (unit/contract/security/P0..P5)
+# 3. Kiểm tra lint, type strict, và toàn bộ 35 bộ test Stage 2 (unit/contract/security/P0..P5)
 .\ai_enhancement\.venv\Scripts\ruff check --config ai_enhancement\pyproject.toml ai_enhancement
 .\ai_enhancement\.venv\Scripts\ruff format --check --config ai_enhancement\pyproject.toml ai_enhancement
 .\ai_enhancement\.venv\Scripts\mypy --config-file ai_enhancement\pyproject.toml ai_enhancement

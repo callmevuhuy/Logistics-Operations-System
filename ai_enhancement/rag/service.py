@@ -204,6 +204,8 @@ def answer_knowledge_question(
         out = {
             "answer": "Yêu cầu bị từ chối vì có dấu hiệu vượt quyền hoặc can thiệp chỉ dẫn hệ thống.",
             "sufficient_evidence": False,
+            "confidence": 1.0,
+            "safety_blocked": True,
             "citations": [],
             "superseded_warnings": [],
             "index_version": "1.0",
@@ -241,6 +243,7 @@ def answer_knowledge_question(
         out = {
             "answer": refusal,
             "sufficient_evidence": False,
+            "confidence": 0.0,
             "citations": [],
             "superseded_warnings": retrieval["superseded_warnings"],
             "index_version": retrieval["index_version"],
@@ -285,9 +288,17 @@ def answer_knowledge_question(
         require_all_citations=False,
     )
     grounding = check_claim_against_chunks(final_answer, evidence_chunks)
+    top_score = float(retrieval["results"][0]["score"]) if retrieval["results"] else 0.0
+    grounding_score = float(
+        grounding.get("grounding_score", 1.0 if grounding.get("grounded") else 0.5)
+    )
+    raw_conf = round(min(0.98, max(0.0, (top_score * 0.55) + (grounding_score * 0.45))), 2)
+    if meta.fallback_used or not grounding.get("grounded", True):
+        raw_conf = min(raw_conf, 0.65)
     out = {
         "answer": final_answer,
         "sufficient_evidence": True,
+        "confidence": raw_conf,
         "citations": citations,
         "retrieved_chunk_ids": [c.chunk_id for c in active_chunks],
         "superseded_warnings": retrieval["superseded_warnings"],

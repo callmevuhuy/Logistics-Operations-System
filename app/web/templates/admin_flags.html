@@ -20,7 +20,7 @@
   <div class="mode-banner mode-banner-stage2" style="margin-bottom:20px;">
     <div>
       <strong>Chuyển chế độ Demo nhanh (Before vs After):</strong>
-      <div class="text-subtle">Bật toàn bộ 18 chức năng AI Giai đoạn 2 trong 1 cú click hoặc kích hoạt Kill Switch quay về Giai đoạn 1 ngay lập tức.</div>
+      <div class="text-subtle">Bật toàn bộ 19 năng lực AI Giai đoạn 2 (18 chức năng lõi + <code>WAA-06</code>) trong 1 cú click hoặc kích hoạt Kill Switch quay về Giai đoạn 1 ngay lập tức.</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <form method="post" action="/internal/admin/feature-flags/stage2-toggle" style="margin:0;">
@@ -32,6 +32,46 @@
         <button type="submit" class="btn-danger btn-sm">🛑 Kill Switch (Tắt AI)</button>
       </form>
     </div>
+  </div>
+
+  <div class="card-muted" style="margin-bottom:20px;border-color:var(--ai-border);background:var(--ai-soft);">
+    <h2 style="margin-top:0;color:#312e81;">🤖 Cấu hình Mô hình AI (Dual-Backend &amp; Chọn phiên bản Gemini)</h2>
+    <p class="text-subtle" style="margin-top:4px;margin-bottom:12px;">
+      Đổi nhanh giữa <code>gemini</code> (Online) và <code>rule</code> (Offline 0 ms, ổn định 100% khi mạng yếu), hoặc chuyển sang phiên bản Gemini khả dụng khác ngay lập tức mà không cần khởi động lại server.
+      <br><small><em>Lưu ý P0:</em> Cổng <code>127.0.0.1:8100</code> khóa trực tiếp (<code>401 missing_delegation</code>); Admin điều khiển an toàn qua Phase 1 Proxy tại đây (mọi thay đổi đều ghi Audit Log).</small>
+    </p>
+    {% if llm_saved %}
+    <p class="badge badge-green" style="margin-bottom:10px;">✓ Đã cập nhật &amp; áp dụng cấu hình mô hình AI ngay lập tức.</p>
+    {% elif llm_error %}
+    <p class="badge badge-neutral" style="margin-bottom:10px;color:#b91c1c;">⚠ Không thể cập nhật cấu hình AI Gateway ({{ llm_error }}). Kiểm tra tiến trình cổng 8100.</p>
+    {% endif %}
+    {% if llm_config %}
+    {% set active_backend = llm_config.get('active_backend') or llm_config.get('default_backend') or 'rule' %}
+    {% set active_model = llm_config.get('active_model') or llm_config.get('default_model') or 'gemini-3.5-flash-lite' %}
+    {% set model_choices = llm_config.get('discovered_models') or llm_config.get('supported_models') or ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'] %}
+    <form method="post" action="/internal/admin/llm-config" class="inline-form" style="gap:10px;align-items:center;">
+      <label style="font-weight:600;font-size:0.88rem;">Backend:
+        <select name="backend" style="min-width:190px;margin-left:4px;">
+          <option value="gemini" {% if active_backend == 'gemini' %}selected{% endif %}>gemini (Online — Gemini API)</option>
+          <option value="rule" {% if active_backend == 'rule' %}selected{% endif %}>rule (Offline — 0 ms ổn định 100%)</option>
+        </select>
+      </label>
+      <label style="font-weight:600;font-size:0.88rem;">Phiên bản Gemini:
+        <select name="model" style="min-width:220px;margin-left:4px;">
+          {% if active_model not in model_choices %}
+          <option value="{{ active_model }}" selected>{{ active_model }} (đang chọn)</option>
+          {% endif %}
+          {% for m in model_choices %}
+          <option value="{{ m }}" {% if m == active_model %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <input type="text" name="reason" placeholder="Lý do đổi model (tùy chọn)" style="min-width:190px;">
+      <button type="submit" class="btn-ai btn-sm">💾 Lưu &amp; Áp dụng ngay</button>
+    </form>
+    {% else %}
+    <p class="text-subtle" style="margin:0;"><em>AI Gateway (<code>127.0.0.1:8100</code>) hiện không phản hồi hoặc chưa bật <code>AI_GATEWAY_URL</code>. Hãy chạy <code>python scripts/run_demo.py</code> rồi tải lại trang.</em></p>
+    {% endif %}
   </div>
 
   <div class="table-wrap" style="margin-bottom:22px;">
@@ -55,9 +95,13 @@
             </span>
           </td>
           <td>
-            {% for r in (f.allowed_roles or []) %}
+            {% if f.allowed_roles %}
+            {% for r in f.allowed_roles %}
             <span class="badge badge-blue">{{ role_labels.get(r, r) }}</span>
             {% endfor %}
+            {% else %}
+            <span class="badge badge-neutral">Tất cả vai trò nội bộ</span>
+            {% endif %}
           </td>
           <td class="text-muted">{{ f.description or "" }}</td>
           <td>

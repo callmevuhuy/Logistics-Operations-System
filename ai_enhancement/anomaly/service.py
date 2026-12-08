@@ -80,7 +80,7 @@ def detect_warehouse_anomalies(
     for lot in lots:
         lot_id = int(lot.get("id") or 0)
         lot_code = str(lot.get("code") or f"LOT-{lot_id}")
-        lines = lot.get("lines") or []
+        lines = lot.get("lines") or lot.get("stock_lines") or []
         total_in = 0
         for ln in lines:
             on_hand = int(ln.get("on_hand") or 0)

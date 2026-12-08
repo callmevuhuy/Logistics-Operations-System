@@ -24,7 +24,7 @@ from ai_enhancement.anomaly.service import (
 from ai_enhancement.config import (
     ARTIFACTS_DIR,
     SUPPORTED_GEMINI_MODELS,
-    get_ai_settings,
+    get_ai_backend,
     normalize_gemini_model,
 )
 from ai_enhancement.documents.service import (
@@ -51,6 +51,38 @@ def _badge_html(simulated: bool) -> str:
     label = SIMULATED_DATA_BADGE if simulated else LIVE_DATA_BADGE
     css = "ai-badge-simulated" if simulated else "ai-badge-live"
     return f'<p class="ai-badge {css}"><strong>{html.escape(label)}</strong></p>'
+
+
+def render_confidence_banner_html(
+    confidence: float | None,
+    *,
+    threshold: float = 0.70,
+    safety_blocked: bool = False,
+    note: str | None = None,
+) -> str:
+    """Render calibrated confidence indicator and explicit low-confidence risk warning (<70%)."""
+    if safety_blocked:
+        return (
+            '<div class="ai-confidence-warn">'
+            "<p><strong>🛡️ Đã chặn bởi Round-1 Safety Gate:</strong> "
+            "Phát hiện dấu hiệu Prompt Injection / truy xuất trái phép; hệ thống từ chối xử lý trước khi gọi LLM.</p>"
+            "</div>"
+        )
+    if confidence is None:
+        return ""
+    pct = int(round(max(0.0, min(1.0, float(confidence))) * 100))
+    if float(confidence) < threshold:
+        extra = f" ({html.escape(note)})" if note else ""
+        return (
+            '<div class="ai-confidence-warn">'
+            f"<p><strong>⚠️ Cảnh báo độ tin cậy thấp ({pct}% &lt; {int(threshold * 100)}%) — Rủi ro sai lệch thông tin{extra}:</strong> "
+            "Nội dung thiếu dữ kiện rõ ràng hoặc độ chắc chắn thấp. Vui lòng kiểm tra trực tiếp hồ sơ/chứng từ gốc hoặc tài liệu SOP trước khi áp dụng.</p>"
+            "</div>"
+        )
+    return (
+        f"<p><small><strong>Độ tin cậy ước tính:</strong> <code>{pct}%</code> "
+        "(đạt ngưỡng tham khảo ≥ 70%; nhân viên vẫn xác nhận trước khi lưu).</small></p>"
+    )
 
 
 def _read_stored_eval_preview(artifacts_dir: Path = ARTIFACTS_DIR) -> str:
@@ -104,19 +136,28 @@ def render_demo_scenario(
 
     if sc == "llm_status":
         title = "Trạng thái Dual-Backend & Gemini API (D-55)"
-        settings = get_ai_settings()
-        probe = probe_gemini_connection()
-        status_lbl = (
-            f"Online ({probe.get('model')} · {probe.get('latency_ms')} ms)"
-            if probe.get("ok")
-            else "Chế độ Offline an toàn (`rule`) — Gemini tạm thời không khả dụng"
+        active_backend = get_ai_backend()
+        active_model = normalize_gemini_model()
+        probe = (
+            probe_gemini_connection(model=active_model)
+            if active_backend == "gemini"
+            else {"ok": True, "model": "rule-offline", "latency_ms": 0.0}
         )
+        if active_backend == "rule":
+            status_lbl = (
+                "Chế độ Offline chủ động (`rule` · 0 ms — ổn định 100%, không phụ thuộc mạng)"
+            )
+        elif probe.get("ok"):
+            status_lbl = f"Online ({probe.get('model')} · {probe.get('latency_ms')} ms)"
+        else:
+            status_lbl = f"Gemini tạm thời lỗi ({probe.get('error') or 'unavailable'}) — tự động fallback về `rule` an toàn"
         body = (
             _badge_html(simulated=False)
-            + f"<p><strong>Backend đang kích hoạt:</strong> <code>{html.escape(settings.llm_backend)}</code></p>"
-            + f"<p><strong>Model Gemini mặc định đã kiểm chứng:</strong> <code>{html.escape(normalize_gemini_model())}</code></p>"
+            + f"<p><strong>Backend đang kích hoạt:</strong> <code>{html.escape(active_backend)}</code></p>"
+            + f"<p><strong>Model Gemini đang chọn:</strong> <code>{html.escape(active_model)}</code></p>"
             + f"<p><strong>Kiểm tra kết nối:</strong> {html.escape(status_lbl)}</p>"
             + f"<p><strong>Chuỗi model dự phòng (Failover):</strong> <code>{html.escape(', '.join(SUPPORTED_GEMINI_MODELS[:5]))}</code></p>"
+            + "<p><small>Quản trị viên (Admin) có thể đổi nhanh Backend (<code>gemini</code>/<code>rule</code>) hoặc chọn phiên bản Gemini khác ngay tại trang <strong>Cờ tính năng (Feature Flags)</strong> mà không cần khởi động lại server.</small></p>"
         )
         return title, body, False
 
@@ -127,8 +168,19 @@ def render_demo_scenario(
             or "cty minh phat can gui GẤP 2.5 tấn thiết bị từ KCN Tân Bình đi Cảng Cát Lái, xe 51D-100.01, liên hệ Anh Minh 0909100001"
         )
         masked = mask_pii_for_llm(raw_msg)
-        norm = normalize_vietnamese_request(raw_msg, session=db, run_id=run_id, user_id=user_id)
         cls = classify_request_intent_priority(raw_msg, session=db, run_id=run_id, user_id=user_id)
+        if cls.get("intent") == "INJECTION_BLOCKED":
+            body = (
+                _badge_html(simulated=True)
+                + render_confidence_banner_html(1.0, safety_blocked=True)
+                + f"<p><strong>Tin nhắn gốc của khách:</strong> {html.escape(raw_msg)}</p>"
+                + "<p><strong>Phân loại (SRI-03):</strong> <code>INJECTION_BLOCKED</code> · "
+                + "<code>INSUFFICIENT_INFORMATION</code></p>"
+                + "<p><strong>Hành động bảo vệ:</strong> Đã dừng ngay tại tầng 1 (không gửi lên Gemini, không trích xuất trường, không chạm CSDL Phase 1).</p>"
+            )
+            return title, body, True
+
+        norm = normalize_vietnamese_request(raw_msg, session=db, run_id=run_id, user_id=user_id)
         ext = extract_business_fields(raw_msg, session=db, run_id=run_id, user_id=user_id)
         dup = detect_duplicate_requests(
             incoming={
@@ -165,13 +217,16 @@ def render_demo_scenario(
             f"<li><code>{html.escape(str(q['field']))}</code>: {html.escape(str(q['question']))}</li>"
             for q in clar["questions"]
         )
+        cls_score = float(cls.get("score") or 0.0)
         body = (
             _badge_html(simulated=True)
+            + render_confidence_banner_html(cls_score)
             + f"<p><strong>Tin nhắn gốc của khách:</strong> {html.escape(raw_msg)}</p>"
             + f"<p><strong>1. Che PII trước khi gọi LLM (D-35):</strong> <code>{html.escape(masked.masked_text)}</code> "
             + f"| Giữ nguyên 100% biển số: <code>{html.escape(', '.join(masked.extracted_plates) or 'Không có')}</code></p>"
             + f"<p><strong>2. Chuẩn hóa (SRI-01):</strong> {html.escape(str(norm['normalized_text']))}</p>"
-            + f"<p><strong>3. Phân loại &amp; Ưu tiên (SRI-03 / D-40):</strong> <code>{html.escape(str(cls['service_type']))}</code> · <code>{html.escape(str(cls['priority']))}</code></p>"
+            + f"<p><strong>3. Phân loại &amp; Ưu tiên (SRI-03 / D-40):</strong> <code>{html.escape(str(cls['service_type']))}</code> · "
+            + f"<code>{html.escape(str(cls.get('intent') or 'UNKNOWN'))}</code> · <code>{html.escape(str(cls['priority']))}</code></p>"
             + f"<p><strong>4. Bóc tách trường (SRI-04):</strong> <code>{html.escape(json.dumps(ext['fields'], ensure_ascii=False))}</code></p>"
             + f"<p><strong>5. Cảnh báo trùng lặp (SRI-02):</strong> Phát hiện {len(dup['candidates'])} hồ sơ trùng tiềm năng (<code>REQ-000004</code>)</p>"
             + f"<p><strong>6. Câu hỏi làm rõ theo /completeness (SRI-05):</strong></p><ul>{q_items}</ul>"

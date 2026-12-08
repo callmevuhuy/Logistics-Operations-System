@@ -12,13 +12,13 @@ _API_KEY_RE = re.compile(r"AIza[0-9A-Za-z_-]{10,}")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
 
 _LABELED_NAME_RE = re.compile(
-    r"(?i)(?:tên\s*(?:khách|liên\s*hệ|người\s*(?:nhận|gửi))?|người\s*liên\s*hệ|công\s*ty|cty|anh|chị|ông|bà|khách\s*hàng)\s*[:\-]?\s*"
+    r"(?i)\b(?:tên\s*(?:khách|liên\s*hệ|người\s*(?:nhận|gửi))?|người\s*liên\s*hệ|công\s*ty|cty|anh|chị|ông|bà|khách\s*hàng)\b\s*[:\-]?\s*"
     r"([A-ZÀ-Ỹ][^\n,;|]{1,60}?)"
     r"(?=\s+(?:gửi|đặt|cần|muốn|hỏi|báo|đơn|chuyến|tại|ở|gọi|sđt|đt|xe\b|nặng\b|ngày\b|"
     r"REQ|QTE|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)|[,;|\n]|$)"
 )
 _LABELED_ADDR_RE = re.compile(
-    r"(?i)(?:địa\s*chỉ(?:\s*(?:giao|nhận|lấy)\s*hàng)?|giao\s*(?:tới|đến|về)|lấy\s*(?:tại|ở)|kho)\s*[:\-]?\s*"
+    r"(?i)\b(?:địa\s*chỉ(?:\s*(?:giao|nhận|lấy)\s*hàng)?|giao\s*(?:tới|đến|về)|lấy\s*(?:tại|ở)|kho)\b\s*[:\-]?\s*"
     r"([^\n;|]{4,100}?)(?=\s*(?:[,;|\n]\s*(?:REQ|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV|xe\b|nặng\b|ngày\b|\d+\s*(?:kg|tấn|kiện|thùng|pallet))|[;|\n]|$))"
 )
 _BARE_STREET_RE = re.compile(

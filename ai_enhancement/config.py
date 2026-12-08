@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -59,7 +61,7 @@ class AiSettings(BaseSettings):
     llm_backend: str = Field(default="rule")
     gemini_api_key: str = Field(default="")
     gemini_model: str = Field(default=DEFAULT_GEMINI_MODEL)
-    gemini_timeout_seconds: float = Field(default=20.0, ge=5.0, le=90.0)
+    gemini_timeout_seconds: float = Field(default=8.0, ge=2.0, le=90.0)
 
     daily_token_budget: int = Field(default=500_000, ge=1000)
     default_agent_max_steps: int = Field(default=8, ge=1, le=20)
@@ -68,9 +70,71 @@ class AiSettings(BaseSettings):
     circuit_breaker_cooldown_seconds: int = Field(default=60, ge=5, le=600)
 
 
+RUNTIME_LLM_CONFIG_PATH = ARTIFACTS_DIR / "runtime_llm_config.json"
+_SAFE_MODEL_NAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,64}$")
+
+
+def get_runtime_llm_override(
+    config_path: Path | None = None,
+) -> dict[str, str]:
+    """Read Admin runtime LLM override when running outside pytest test isolation."""
+    effective_path = config_path or RUNTIME_LLM_CONFIG_PATH
+    if os.environ.get("PYTEST_CURRENT_TEST") and config_path is None:
+        return {}
+    if not effective_path.is_file():
+        return {}
+    try:
+        raw = json.loads(effective_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, str] = {}
+    backend = str(raw.get("backend") or "").strip().lower()
+    if backend in SUPPORTED_LLM_BACKENDS:
+        out["backend"] = backend
+    model = str(raw.get("model") or "").strip()
+    if model and _SAFE_MODEL_NAME_RE.match(model):
+        out["model"] = model
+    return out
+
+
+def save_runtime_llm_override(
+    *,
+    backend: str,
+    model: str,
+    config_path: Path | None = None,
+) -> dict[str, str]:
+    """Persist validated Admin runtime backend/model override atomically."""
+    effective_path = config_path or RUNTIME_LLM_CONFIG_PATH
+    clean_backend = backend.strip().lower()
+    if clean_backend not in SUPPORTED_LLM_BACKENDS:
+        raise ValueError("Unsupported LLM backend.")
+    clean_model = _GEMINI_MODEL_ALIASES.get(model.strip().lower(), model.strip())
+    if not clean_model or not _SAFE_MODEL_NAME_RE.match(clean_model):
+        raise ValueError("Invalid Gemini model identifier.")
+    payload = {
+        "backend": clean_backend,
+        "model": clean_model,
+        "updated_at": ai_now().isoformat(),
+    }
+    effective_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = effective_path.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_path.replace(effective_path)
+    return {"backend": clean_backend, "model": clean_model}
+
+
 def normalize_gemini_model(model: str | None = None) -> str:
     """Resolve user shorthand aliases into concrete Gemini model names."""
-    raw = (model or os.environ.get("GEMINI_MODEL", "") or DEFAULT_GEMINI_MODEL).strip()
+    runtime_model = "" if model else get_runtime_llm_override().get("model", "")
+    raw = (
+        model
+        or runtime_model
+        or os.environ.get("GEMINI_MODEL", "")
+        or get_ai_settings().gemini_model
+        or DEFAULT_GEMINI_MODEL
+    ).strip()
     if not raw:
         return DEFAULT_GEMINI_MODEL
     return _GEMINI_MODEL_ALIASES.get(raw.lower(), raw)
@@ -78,11 +142,12 @@ def normalize_gemini_model(model: str | None = None) -> str:
 
 def get_ai_backend(override: str | None = None) -> str:
     """Resolve active LLM backend ('rule' or 'gemini'), defaulting safely to 'rule'."""
-    raw = (
-        override
-        if override is not None
-        else os.environ.get("AI_LLM_BACKEND", get_ai_settings().llm_backend)
-    )
+    if override is not None:
+        raw = override
+    elif os.environ.get("AI_LLM_BACKEND"):
+        raw = os.environ["AI_LLM_BACKEND"]
+    else:
+        raw = get_runtime_llm_override().get("backend") or get_ai_settings().llm_backend
     cleaned = raw.strip().lower()
     return cleaned if cleaned in SUPPORTED_LLM_BACKENDS else "rule"
 

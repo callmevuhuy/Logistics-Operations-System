@@ -12,7 +12,7 @@ Hệ thống vận hành lõi Giai đoạn 1 (cổng `8000`, PostgreSQL 16) vậ
 
 Giai đoạn 2 (`ai_enhancement/`, chạy **chỉ trên loopback nội bộ `127.0.0.1:8100`** trong `.venv` riêng, khởi chạy cùng Phase 1 bằng 1 lệnh `python scripts/run_demo.py`) đứng hoàn toàn bên ngoài và giao tiếp qua **Hợp đồng tích hợp (`docs/12_AI_INTEGRATION_CONTRACT.md`)**:
 - **API chỉ-đọc + Ủy quyền JWT đã ký `roles` & `feature_key` (`D-54`):** Khóa dịch vụ `SERVICE` (`PHASE1_SERVICE_KEY`, chỉ có scope `read:*`) kết hợp JWT `X-Delegation` (HS256, thời hạn ≤ 60 giây). Gateway **bỏ qua mọi `?roles=` do client tự gửi**, fail-closed `403` nếu thiếu chữ ký `roles`, và **chặn phát lại (replay) bằng JTI (`ai_jti_seen` → `401 token_replayed`)**.
-- **Bảo mật 100% endpoint Gateway (`D-51`):** `14/14` route nghiệp vụ/quản trị đều yêu cầu xác thực (chỉ `/healthz` tối giản công khai); `/api/llm/*` và `/api/v1/eval/*` khóa riêng `Admin` kèm rate limit `5 lần/phút`; loại bỏ hoàn toàn rò rỉ stack trace / lỗi SQL.
+- **Bảo mật 100% endpoint Gateway (`D-51`):** `15/15` route nghiệp vụ/quản trị đều yêu cầu xác thực (chỉ `/healthz` tối giản công khai), JTI commit tức thì (`< 1 ms`) chống replay & không khóa đa luồng; `/api/llm/*` (gồm đổi nóng Backend/phiên bản Gemini `POST /api/llm/config`) và `/api/v1/eval/*` khóa riêng `Admin` kèm rate limit `5 lần/phút`; loại bỏ hoàn toàn rò rỉ stack trace / lỗi SQL.
 - **Pure-HTTP UI Proxy (`H-09`):** Phase 1 kiểm tra cờ tính năng trước khi gọi cổng `8100`, lọc XSS HTML bằng `nh3`, và hạ cấp **Fail-Closed** về `"AI không khả dụng."` khi AI gặp sự cố.
 - **Mức tự động hóa A0 / A1:** AI chỉ tư vấn, trích xuất, cảnh báo, điều tra (`A0`) hoặc tạo bản nháp `pending_action` (`A1`) được duyệt nguyên tử (**atomic SQL UPDATE**, chống tranh chấp 8 luồng) — **con người luôn là người xác nhận cuối** kèm `Idempotency-Key`, `entry_source=AI_ASSISTED`, `ai_run_id`.
 
@@ -43,7 +43,7 @@ Từ 28 yêu cầu AI đề xuất ban đầu trong SRS Giai đoạn 2, dự án
 | 13 | **`WAA-01`** | Workflow Agent hoàn thiện tiếp nhận | `Sales`, `Manager` | `A1` | `request.detail.assist` + Trace UI | Orchestrator 8 bước + lưu `ai_agent_steps` + dừng tại `pending_action` | Synthetic holdout `1.0` (**PASS**) |
 | 14 | **`WAA-02`** | Workflow Agent trợ lý xử lý sự cố vận tải | `Dispatcher`, `Manager` | `A1` | `trip.detail.risk` + Trace UI | Kết hợp `POL-TRN-001 v2.0` + `TPL-TRN-001` + chống hứa bồi thường | Synthetic holdout `1.0` (**PASS**) |
 | 15 | **`WAA-05`** | Workflow Agent đối soát cuối ngày `I-1..I-6` | `Finance`, `Manager` | `A0` | `payments.list.risk` + Trace UI | Quét đồng bộ đơn hàng, lịch xe & sổ cái kho, phát hiện lệch `I-1..I-6` | Synthetic holdout `1.0` (**PASS**) |
-| 16 | **`WAA-06`** ⭐ | **Dynamic Bounded ReAct Investigation Agent** | `Sales`, `Finance`, `Manager` | `A0/A1` | `/ui/ai/agent/*` · Panel Điều tra Đa bước | **3 Planner (`Gemini FC`, `Heuristic`, `Replay`)**, step-driven fresh JWT (`D-53`), tường lửa Indirect Injection `20/20`, deterministic claim-check | **10/10 ACs PASS** (`tool_f1 0.934–0.938` vs baseline `0.25`) |
+| 16 | **`WAA-06`** ⭐ | **Dynamic Bounded ReAct Investigation Agent** | `Sales`, `Finance`, `Manager` | `A0/A1` | `/ui/ai/agent/*` · Panel Điều tra Đa bước | **3 Planner (`Gemini` Function Calling, `Heuristic`, `Replay`)**, step-driven fresh JWT (`D-53`), tường lửa Indirect Injection `20/20`, deterministic claim-check | **10/10 ACs PASS** (`tool_f1 0.934–0.938` vs baseline `0.25`) |
 | 17 | **`MAA-01`** | Hỏi đáp số liệu điều hành bằng tiếng Việt | 5 vai trò nội bộ | `A0` | `dashboard.ask` | **Zero-LLM-Math:** ánh xạ sang `/api/v1/metrics/{id}` lấy 100% số SQL thật | Synthetic holdout `1.0` (**PASS**) |
 | 18 | **`MAA-02`** | Bản tin điều hành đầu ngày theo vai trò | 5 vai trò nội bộ | `A0` | `dashboard.brief` | Tự nạp trên `/internal/`, chỉ tổng hợp KPI đúng phạm vi vai trò | Synthetic holdout `1.0` (**PASS**) |
 | 19 | **`MAA-05`** | Giám sát chất lượng, độ trễ, phản hồi & an toàn AI | `Manager`, `Admin` | `A0` | `/api/v1/maa-05/summary` · `demo.workbench` | Theo dõi `ai_runs`, `ai_feedback`, `ai_registry`, p95, token & chặn injection | Synthetic holdout `1.0` (**PASS**) |
@@ -124,7 +124,7 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 
 ### 5.2 Tóm tắt lộ trình triển khai
 - **Giai đoạn xây dựng lõi (`S0 → S8`, tag `stage2-v1.0.0`):** Chuẩn hóa 9 tài liệu `Business_Documents` & 18 thẻ yêu cầu (`S0`), dựng package/gateway/PII masker (`S1`), khung eval (`S2`), RAG `OKA` (`S3`), Intake `SRI` (`S4`), Workflow Agents `WAA-01/02/05` (`S5`), `IDP/PAD/MAA` (`S6`), Web Demo Workbench (`S7`), và hardening ban đầu (`S8`).
-- **Đợt Overhaul & Nâng cấp Agent (`P-1 → P5`, tag `overhaul-v1.0.0`):** Baseline snapshot (`P-1`) → Siết bảo mật Gateway `14/14` routes + signed JWT + JTI + atomic resolve (`P0`) → Baseline thực thi thật + 192 holdout viết tay khóa SHA-256 + Live Gemini probe chốt `D-55` (`P1`) → Demo trung thực với badge `Simulated`/`Live` (`P2`) → `Agent Execution Trace` DB + UI + nút duyệt CSRF + 2 Guard demos (`P3`) → **`WAA-06` Dynamic Bounded ReAct Agent** (`P4`) → Tách package `ai_enhancement/llm/` & cổng kiểm định toàn hệ thống (`P5`).
+- **Đợt Overhaul & Nâng cấp Agent (`P-1 → P5`, tag `overhaul-v1.0.0` + bản vá vận hành):** Baseline snapshot (`P-1`) → Siết bảo mật Gateway `15/15` routes + signed JWT + JTI commit tức thì (`< 1 ms`) + atomic resolve (`P0`) → Baseline thực thi thật + 192 holdout viết tay khóa SHA-256 + Live Gemini probe chốt `D-55` + chọn model nóng cho Admin (`P1`) → Demo trung thực với badge `Simulated`/`Live` + 3 hồ sơ rủi ro thật trên PostgreSQL + cảnh báo độ tin cậy `< 70%` (`P2`) → `Agent Execution Trace` DB + UI + nút duyệt CSRF + 2 Guard demos (`P3`) → **`WAA-06` Dynamic Bounded ReAct Agent** (`P4`) → Tách package `ai_enhancement/llm/` & cổng kiểm định toàn hệ thống (`P5`).
 
 ---
 
@@ -135,8 +135,8 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 |---|---|
 | Stage 2 `ruff check` & `ruff format --check` | **PASS (83 files, 0 lỗi)** |
 | Stage 2 `mypy --strict ai_enhancement` | **PASS (67 source files, 0 lỗi)** |
-| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox) | **32 passed (11.08s)** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, `14/14` auth route |
-| Phase 1 `ruff` + `mypy app` + `pytest` (`unit/int/neg/db/concurrency`) | **0 lỗi (133 files)** · **`62 + 23 + 8` passed** · Alembic `upgrade→downgrade→upgrade` PASS |
+| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox) | **35 passed** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, 4 luồng JTI concurrency, ADM `/api/llm/config`, `15/15` auth route, chặn injection tự nhiên & cảnh báo `< 70%` |
+| Phase 1 `ruff` + `mypy app scripts` + `pytest` (`unit/int/neg/db/concurrency`) | **0 lỗi (137 files)** · **`62 + 23 + 8 = 93` passed** · Alembic `upgrade→downgrade→upgrade` & `restore_check.py` (6/6 `I-1..I-6`) PASS |
 
 ### 6.2 Kết quả trên Bộ Holdout Viết tay Khóa SHA-256 (`192 mẫu`, `HOLDOUT_LOCK.json` intact)
 *(So sánh Baseline thực thi thật vs `rule` offline vs Live `gemini-3.5-flash-lite`, kèm 95% Wilson CI — xem chi tiết [evaluation_report_handwritten_gemini.md](ai_enhancement/artifacts/evaluation_report_handwritten_gemini.md)):*
@@ -156,7 +156,7 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | `baseline_rag` (1 lượt) | `0.2500` | `0.0256` | `1.0` | `0` | `0.0` | — | `2,299 ms` | Baseline |
 | **`heuristic` (Offline)** | **`0.9382`** | **`0.9231`** | **`1.0`** | **`0`** | **`1.0`** | **`1.0 (20/20)`** | **`30.3 ms`** | **10/10 ACs PASS** |
-| **`gemini` FC (Live `3.5-flash-lite`)** | **`0.9337`** | **`0.9231`** | **`1.0`** | **`0`** | **`1.0`** | **`1.0 (20/20)`** | **`13,236 ms`** | **10/10 ACs PASS** |
+| **`gemini` (Live `3.5-flash-lite` Function Calling)** | **`0.9337`** | **`0.9231`** | **`1.0`** | **`0`** | **`1.0`** | **`1.0 (20/20)`** | **`13,236 ms`** | **10/10 ACs PASS** |
 
 *(11 nhóm chức năng còn lại `OKA-04`, `IDP-02/04`, `PAD-04/05`, `WAA-01/02/05`, `MAA-01/02/05` đạt **100% PASS** trên tập tổng hợp có baseline thực thi thật tại [evaluation_report_holdout.md](ai_enhancement/artifacts/evaluation_report_holdout.md) và [model_cards.md](ai_enhancement/artifacts/model_cards.md).)*
 

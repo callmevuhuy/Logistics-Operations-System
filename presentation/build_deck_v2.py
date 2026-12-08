@@ -194,8 +194,8 @@ card(
     4.95,
     3.6,
     1.45,
-    "125 test xanh",
-    "93 Phase 1 + 32 Stage 2 (P0–P5)",
+    "128 test xanh",
+    "93 Phase 1 + 35 Stage 2 (P0–P5)",
     NAVY2,
     34,
     14,
@@ -301,7 +301,7 @@ text(
 s = base(
     4,
     "Kiến trúc Stage 2 & Gia cố bảo mật (P0)",
-    "AI là dịch vụ vệ tinh loopback-only — 14/14 route xác thực JWT ký cứng",
+    "AI là dịch vụ vệ tinh loopback-only — 15/15 route xác thực JWT ký cứng",
 )
 a = box(s, 0.6, 2.25, 2.6, 1.55, NAVY, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
 text(
@@ -366,7 +366,7 @@ text(
 )
 for i, (t, d) in enumerate(
     [
-        ("14/14 route có Auth", "bỏ qua ?roles= · chặn JTI replay"),
+        ("15/15 route có Auth", "bỏ qua ?roles= · JTI commit <1ms"),
         ("Quyền = vai trò ∩ scope", "0 quyền ghi · /api/llm ADM-only"),
         ("AI sập ≠ hệ thống sập", "loopback-only · fail-closed 3s"),
     ]
@@ -503,8 +503,8 @@ layers = [
     ),
     (
         "4",
-        "Post-Guard & Claim Verification",
-        "Chặn bịa duyệt phụ phí / nhận bồi thường · kiểm chứng 100% mã đối tượng trả lời",
+        "Post-Guard, Claim-Check & Cảnh báo < 70%",
+        "Chặn bịa duyệt/bồi thường · kiểm 100% mã đơn · cảnh báo rủi ro khi độ tin cậy < 70%",
     ),
 ]
 for i, (n, t, d) in enumerate(layers):
@@ -543,7 +543,7 @@ card(
     5.9,
     2.35,
     "gemini-3.5-flash-lite",
-    "887 ms · vượt Text + Function Calling (D-55)\nfailover: 3.5-flash → 3.6-flash",
+    "887 ms · Admin chọn nóng 14 model Gemini (D-55)\nfailover: 3.5-flash → 3.6-flash",
     TEAL,
     32,
     15,
@@ -613,8 +613,8 @@ card(
     1.75,
     3.9,
     1.8,
-    "125 test xanh",
-    "93 Phase 1 + 32 Stage 2\nruff + mypy --strict PASS",
+    "128 test xanh",
+    "93 Phase 1 + 35 Stage 2\nruff + mypy --strict PASS",
     NAVY2,
     36,
     14,
@@ -665,7 +665,7 @@ card(
     3.5,
     1.75,
     "WAA-06 ReAct",
-    "Heuristic 0.938 (30 ms)\nGemini FC 0.934 (13.2 s)",
+    "Heuristic 0.938 (30 ms)\nGemini 0.934 (13.2 s)",
     TEAL,
     28,
     14,
@@ -680,11 +680,11 @@ s = base(
     "Khởi động 1 lệnh: python scripts/run_demo.py · kịch bản >35 phút: DEMO_SCRIPT.md",
 )
 demo = [
-    ("1", "P0 Auth & Flags", "1-click 19 cờ\n401 cổng 8100"),
-    ("2", "SRI & OKA RAG", "chuẩn hóa · PII\ntrích dẫn SOP"),
-    ("3", "IDP/PAD & Trace", "bảng Trace UI\nduyệt CSRF · Guard"),
-    ("4", "WAA-06 ReAct", "Gemini FC · Replay\nHeuristic · 20/20 Inj"),
-    ("5", "MAA & Kill Switch", "Holdout 192 mẫu\nFail-Closed 3s"),
+    ("1", "P0 Auth & Model", "1-click 19 cờ\nchọn model · 401"),
+    ("2", "SRI & OKA RAG", "nhập vai DSP\ntrích dẫn SOP"),
+    ("3", "Rủi ro thật & Trace", "3 ca rủi ro DB\nTrace · duyệt CSRF"),
+    ("4", "WAA-06 ReAct", "Gemini · Replay\nHeuristic · 20/20 Inj"),
+    ("5", "Guard & Kill Switch", "Injection · <70%\nHoldout · Fail-Closed"),
 ]
 for i, (n, t, d) in enumerate(demo):
     x = 0.6 + i * 2.45
@@ -755,7 +755,7 @@ text(
     [
         "Giới hạn trung thực (Academic Prototype)",
         "Holdout viết tay 192 dòng (quy mô học thuật)",
-        "SRI-03 đạt 0.804 (<0.85) · Live Gemini FC p95 ~13.2s",
+        "SRI-03 đạt 0.804 (<0.85) · Live Gemini đa bước p95 ~13.2s",
     ],
     16,
     True,

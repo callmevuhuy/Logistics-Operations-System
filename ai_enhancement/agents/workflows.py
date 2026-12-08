@@ -25,6 +25,7 @@ from ai_enhancement.intake.service import (
     generate_clarification_plan,
     normalize_vietnamese_request,
 )
+from ai_enhancement.llm.client import LLMClient
 from ai_enhancement.rag.service import answer_knowledge_question, find_sop_and_templates
 from ai_enhancement.telemetry import record_ai_run
 
@@ -79,8 +80,13 @@ def run_waa01_request_completion(
         return tool_success(extract_business_fields(str(args["raw_text"])), source="sri_04")
 
     def _rag(args: dict[str, Any]) -> dict[str, Any]:
+        # Internal citation lookup inside WAA-01 uses fast offline rule retrieval to avoid stacked LLM latency.
         return tool_success(
-            answer_knowledge_question(question=str(args["question"]), roles=roles),
+            answer_knowledge_question(
+                question=str(args["question"]),
+                roles=roles,
+                llm_client=LLMClient(backend="rule"),
+            ),
             source="oka_01",
         )
 

@@ -431,3 +431,98 @@ def test_p0_8_and_p0_9_every_gateway_route_requires_auth_and_minimal_healthz(
                 )
     finally:
         get_ai_settings.cache_clear()
+
+
+def test_adm_llm_config_endpoint_enforces_adm_only_and_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ai_enhancement import config as ai_cfg
+
+    override_file = tmp_path / "runtime_llm_config.json"
+    monkeypatch.setattr(ai_cfg, "RUNTIME_LLM_CONFIG_PATH", override_file)
+    _, client, _ = _make_gateway(tmp_path, monkeypatch, "llm_cfg.db")
+    try:
+        # Unauthenticated -> 401
+        r0 = client.post("/api/llm/config", json={"backend": "gemini", "model": "gemini-3.5-flash"})
+        assert r0.status_code == 401
+
+        # Non-ADM (SAL/MGR) -> 403
+        for role in ("SAL", "MGR"):
+            tok = _mint(user_id=9, slot="admin.llm_config", roles=(role,), feature_key="ai.enabled")
+            r_deny = client.post(
+                "/api/llm/config",
+                json={"backend": "gemini", "model": "gemini-3.5-flash"},
+                headers={"X-Delegation": tok},
+            )
+            assert r_deny.status_code == 403
+
+        # ADM with invalid model name -> 400
+        tok_bad = _mint(
+            user_id=1, slot="admin.llm_config", roles=("ADM",), feature_key="ai.enabled"
+        )
+        r_bad = client.post(
+            "/api/llm/config",
+            json={"backend": "gemini", "model": "../etc/passwd"},
+            headers={"X-Delegation": tok_bad},
+        )
+        assert r_bad.status_code == 400
+
+        # ADM with valid model -> 200 & persisted
+        tok_ok = _mint(user_id=1, slot="admin.llm_config", roles=("ADM",), feature_key="ai.enabled")
+        r_ok = client.post(
+            "/api/llm/config",
+            json={"backend": "gemini", "model": "gemini-3.5-flash"},
+            headers={"X-Delegation": tok_ok},
+        )
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert body["ok"] is True
+        assert body["active_backend"] == "gemini"
+        assert body["active_model"] == "gemini-3.5-flash"
+        assert override_file.is_file()
+        assert ai_cfg.get_runtime_llm_override(override_file) == {
+            "backend": "gemini",
+            "model": "gemini-3.5-flash",
+        }
+    finally:
+        get_ai_settings.cache_clear()
+
+
+def test_jti_commit_does_not_block_concurrent_requests_during_slow_handler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: JTI recording commits immediately (<1ms) so concurrent requests run in parallel."""
+    import time
+
+    _, client, _ = _make_gateway(tmp_path, monkeypatch, "jti_conc.db")
+    try:
+        tokens = [
+            _mint(user_id=i, slot="demo.workbench", roles=("SAL",), feature_key="ai.sri-01.enabled")
+            for i in range(1, 5)
+        ]
+
+        def _hit(tok: str) -> int:
+            r = client.get(
+                "/slots/demo.workbench",
+                params={"scenario": "sri_intake", "feature_key": "ai.sri-01.enabled"},
+                headers={"X-Delegation": tok},
+            )
+            return r.status_code
+
+        started = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            statuses = list(pool.map(_hit, tokens))
+        elapsed = time.perf_counter() - started
+        assert statuses == [200, 200, 200, 200]
+        assert elapsed < 5.0
+
+        # Replaying any already-used token is STILL rejected with 401 token_replayed
+        r_replay = client.get(
+            "/slots/demo.workbench",
+            params={"scenario": "sri_intake", "feature_key": "ai.sri-01.enabled"},
+            headers={"X-Delegation": tokens[0]},
+        )
+        assert r_replay.status_code == 401
+        assert r_replay.json()["code"] == "token_replayed"
+    finally:
+        get_ai_settings.cache_clear()

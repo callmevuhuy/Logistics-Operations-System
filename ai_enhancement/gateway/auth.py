@@ -126,16 +126,20 @@ class SlidingWindowRateLimiter:
 
 
 def _record_jti_or_reject(session: Session, ctx: DelegationContext) -> None:
-    """Reject replayed X-Delegation JWTs at gateway ingress via ai_jti_seen (D-51, P0.6)."""
+    """Reject replayed X-Delegation JWTs at gateway ingress via ai_jti_seen (D-51, P0.6).
+
+    Commits immediately so the SQLite write lock is held for <1ms rather than for the
+    duration of downstream Gemini HTTP calls, and so replayed JTIs stay recorded even if
+    a downstream handler fails.
+    """
     now_dt = ai_now()
     now_ts = int(now_dt.timestamp())
-    # Best-effort prune of expired JTIs
-    session.execute(delete(AiJtiSeen).where(AiJtiSeen.exp < now_ts - 60))
     try:
-        with session.begin_nested():
-            session.add(AiJtiSeen(jti=ctx.jti, exp=ctx.exp, seen_at=now_dt))
-            session.flush()
+        session.execute(delete(AiJtiSeen).where(AiJtiSeen.exp < now_ts - 60))
+        session.add(AiJtiSeen(jti=ctx.jti, exp=ctx.exp, seen_at=now_dt))
+        session.commit()
     except IntegrityError as exc:
+        session.rollback()
         raise GatewayError(
             401,
             "token_replayed",

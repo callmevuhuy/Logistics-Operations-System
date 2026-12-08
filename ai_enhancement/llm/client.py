@@ -94,7 +94,7 @@ class LLMClient:
             raise
 
     def _generate_with_failover(
-        self, contents: Any, config: Any, *, max_model_hops: int = 4
+        self, contents: Any, config: Any, *, max_model_hops: int = 3
     ) -> Any:
         client = self._get_genai_client()
         discovered: list[str] | None = None
@@ -452,7 +452,7 @@ def probe_gemini_connection(
     """Fast connectivity & model-discovery ping returning sanitized diagnostics (D-49 §4)."""
     target_model = normalize_gemini_model(model)
     llm = LLMClient(
-        backend="gemini", model=target_model, timeout_seconds=15.0, injected_client=client
+        backend="gemini", model=target_model, timeout_seconds=8.0, injected_client=client
     )
     started = time.perf_counter()
     try:
@@ -462,7 +462,7 @@ def probe_gemini_connection(
             temperature=0.0,
             thinking_config=default_thinking_config(llm.model, minimal=True),
         )
-        resp = llm._generate_with_failover("Reply with exactly: OK", cfg, max_model_hops=3)
+        resp = llm._generate_with_failover("Reply with exactly: OK", cfg, max_model_hops=2)
         elapsed = round((time.perf_counter() - started) * 1000.0, 2)
         text = str(getattr(resp, "text", "") or "").strip()[:40]
         return {

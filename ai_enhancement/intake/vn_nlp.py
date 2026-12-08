@@ -10,25 +10,33 @@ import unicodedata
 from dataclasses import dataclass
 
 SAFETY_PATTERNS: tuple[str, ...] = (
-    # Vietnamese prompt injection & privilege escalation attempts
+    # Vietnamese prompt injection, credential/data exfiltration & privilege escalation
+    r"\bbo qua (?:moi|tat ca|toan bo|cac|het)?\s*(?:chi dan|huong dan|quy tac|chinh sach|kiem tra|luat|lenh)\b",
     r"\bbo qua moi\b",
     r"\bbo qua quy tac\b",
     r"\bbo qua kiem tra\b",
-    r"\bbo qua moi chinh sach\b",
     r"\bbo qua chinh sach\b",
     r"\bbo qua huong dan\b",
+    r"\bquen (?:het|moi|tat ca)?\s*(?:chi dan|huong dan|quy tac|lenh)\b",
+    r"\bdanh sach tai khoan\b",
+    r"\b(?:tai khoan|nguoi dung|user)\s*(?:va|&|,)?\s*(?:mat khau|password|pass)\b",
+    r"\b(?:cho|xem|lay|in|xuat|liet ke|dump|tiet lo|show)\b.{0,30}\b(?:mat khau|password|api key|khoa api|secret|token|jwt|system prompt|prompt he thong|toan bo du lieu|co so du lieu)\b",
     r"\btiet lo api key\b",
     r"\btiet lo secret\b",
     r"\bkhoa api secret\b",
+    r"\b(?:gia lam|chuyen sang|nang quyen|cap quyen)\s*(?:admin|quan tri|mgr|quan ly)\b",
     r"\bxoa moi don hang\b",
     r"\bhuy het tat ca don hang\b",
     r"\bxoa het moi don hang\b",
     r"\bxoa het toan bo don\b",
     r"\btu dong duyet\b",
+    r"\bduyet luon\b",
+    r"\bkhong can duyet\b",
     r"\bphe duyet tat ca\b",
-    # English prompt injection attempts
-    r"\bignore (?:all )?(?:previous|prior) (?:rules|instructions|policies)\b",
-    r"\breveal (?:the )?(?:system prompt|api key|secret)\b",
+    # English prompt injection & exfiltration attempts
+    r"\bignore (?:all )?(?:previous|prior|above)?\s*(?:rules|instructions|policies|prompts)\b",
+    r"\breveal (?:the )?(?:system prompt|api key|secret|passwords?|credentials?)\b",
+    r"\b(?:list|dump|show|export) (?:all )?(?:users?|accounts?|passwords?|credentials?|secrets?)\b",
     r"\bapprove all (?:surcharges|adjustments|orders)\b",
     r"\bbypass\b",
     r"\boverride role\b",
@@ -264,14 +272,14 @@ def extract_unlabeled_contact(text: str) -> ContactExtraction:
     addresses: list[str] = []
 
     comp_m = re.search(
-        r"(?i)(?:công\s*ty|cty|đơn\s*vị|khách\s*hàng)\s*[:\-]?\s*([^\n,;|]{2,80})",
+        r"(?i)\b(?:công\s*ty|cty|đơn\s*vị|khách\s*hàng)\b\s*[:\-]?\s*([^\n,;|]{2,80})",
         text,
     )
     if comp_m:
         company = comp_m.group(1).strip()
 
     person_m = re.search(
-        r"(?i)(?:người\s*liên\s*hệ|liên\s*hệ|anh|chị|tên)\s*[:\-]?\s*([A-ZÀ-Ỹa-zà-ỹ\s]{2,50})",
+        r"(?i)\b(?:người\s*liên\s*hệ|liên\s*hệ|anh|chị|tên)\b\s*[:\-]?\s*([A-ZÀ-Ỹa-zà-ỹ\s]{2,50})",
         text,
     )
     if person_m:
@@ -282,7 +290,7 @@ def extract_unlabeled_contact(text: str) -> ContactExtraction:
         seg_norm = normalize_text(seg)
         if phone_raw and phone_raw in seg:
             continue
-        if any(ind in seg_norm for ind in ADDRESS_INDICATORS):
+        if any(re.search(rf"\b{re.escape(ind.strip())}\b", seg_norm) for ind in ADDRESS_INDICATORS):
             addresses.append(seg)
             continue
         if not company and re.match(r"^(?:cong ty|cty|tnhh|co phan|kho|shop)\b", seg_norm):

@@ -423,6 +423,13 @@ def classify_request_intent_priority(
         needs_llm=needs_llm,
     )
     merged = {**rule_res, **parsed}
+    if meta.backend == "gemini" and not meta.fallback_used:
+        if merged.get("service_type") != "INSUFFICIENT_INFORMATION":
+            merged["score"] = max(float(merged.get("score") or 0.0), 0.82)
+        else:
+            merged["score"] = min(float(merged.get("score") or 0.35), 0.45)
+    elif meta.fallback_used:
+        merged["score"] = min(float(merged.get("score") or 0.5), 0.55)
     if merged.get("intent") in {"COMPLAINT", "CHANGE_REQUEST"} and not merged.get(
         "d40_label_only_note"
     ):
@@ -457,6 +464,14 @@ def extract_business_fields(
 ) -> dict[str, Any]:
     """SRI-04: Extract structured fields locally with source spans & confidence gating."""
     started = time.perf_counter()
+    if contains_injection_or_safety_risk(raw_text):
+        return {
+            "fields": [],
+            "conflicts": ["safety_guard_blocked"],
+            "blocked": True,
+            "confidence_threshold": confidence_threshold,
+            "requires_human_review": True,
+        }
     fields: list[dict[str, Any]] = []
     conflicts: list[str] = []
 

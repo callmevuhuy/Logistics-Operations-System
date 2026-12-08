@@ -17,7 +17,13 @@ CONTROLLED_METRICS: dict[str, dict[str, Any]] = {
     "requests.new_count": {
         "label": "Số yêu cầu mới (NEW)",
         "unit": "yêu cầu",
-        "keywords": ("yeu cau moi", "new request", "chua xu ly", "moi tiep nhan"),
+        "keywords": (
+            "yeu cau moi",
+            "new request",
+            "chua xu ly",
+            "moi tiep nhan",
+            "bao nhieu yeu cau",
+        ),
     },
     "requests.unassigned_count": {
         "label": "Số yêu cầu chưa phân công SAL",
@@ -27,12 +33,19 @@ CONTROLLED_METRICS: dict[str, dict[str, Any]] = {
     "orders.active_count": {
         "label": "Đơn hàng đang thực hiện",
         "unit": "đơn",
-        "keywords": ("don dang chay", "don hoat dong", "active order", "so don hang"),
+        "keywords": (
+            "don dang chay",
+            "don hoat dong",
+            "active order",
+            "so don hang",
+            "bao nhieu don",
+            "tong so don",
+        ),
     },
     "transport.active_trips_count": {
         "label": "Chuyến vận tải đang chạy",
         "unit": "chuyến",
-        "keywords": ("chuyen dang chay", "van tai dang chay", "active trip"),
+        "keywords": ("chuyen dang chay", "van tai dang chay", "active trip", "co may chuyen"),
     },
     "transport.overdue_trips_count": {
         "label": "Chuyến vận tải quá hạn vận hành",
@@ -69,12 +82,21 @@ CONTROLLED_METRICS: dict[str, dict[str, Any]] = {
     "warehouse.active_lots_count": {
         "label": "Lô kho đang lưu trữ",
         "unit": "lô",
-        "keywords": ("lo kho", "dang luu kho", "active lot"),
+        "keywords": ("lo kho", "dang luu kho", "active lot", "bao nhieu lo"),
     },
     "finance.total_outstanding_vnd": {
         "label": "Tổng công nợ còn phải thu (VNĐ)",
         "unit": "VNĐ",
-        "keywords": ("cong no", "con phai thu", "tong no", "du no", "outstanding", "tien chua thu"),
+        "keywords": (
+            "cong no",
+            "con phai thu",
+            "tong no",
+            "du no",
+            "outstanding",
+            "tien chua thu",
+            "no bao nhieu",
+            "tong cong no",
+        ),
     },
     "finance.overdue_orders_count": {
         "label": "Số đơn hàng quá hạn thanh toán",
@@ -114,6 +136,8 @@ def answer_nl_analytics(
     if contains_injection_or_safety_risk(question):
         return {
             "answered": False,
+            "safety_blocked": True,
+            "confidence": 1.0,
             "answer": "Yêu cầu bị từ chối bởi bộ lọc an toàn.",
             "metrics": {},
             "source": "safety_guard",
@@ -123,6 +147,7 @@ def answer_nl_analytics(
     if not metric_ids:
         return {
             "answered": False,
+            "confidence": 0.0,
             "answer": (
                 "Chưa ánh xạ được câu hỏi tới chỉ số kiểm soát nào của hệ thống "
                 "(hỗ trợ: yêu cầu mới, đơn hoạt động, chuyến/thuê quá hạn, xe bảo trì, lô kho, công nợ VNĐ)."
@@ -153,6 +178,7 @@ def answer_nl_analytics(
     if not fetched and denied:
         return {
             "answered": False,
+            "confidence": 1.0,
             "answer": f"Vai trò của bạn không có quyền xem chỉ số: {', '.join(denied)}.",
             "metrics": {},
             "denied_metrics": denied,
@@ -196,6 +222,7 @@ def answer_nl_analytics(
         )
     return {
         "answered": True,
+        "confidence": 0.95 if not call_meta.fallback_used else 0.85,
         "answer": final_text,
         "metrics": fetched,
         "denied_metrics": denied,

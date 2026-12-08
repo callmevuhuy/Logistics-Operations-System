@@ -17,6 +17,7 @@ from app.modules.admin.service import create_bootstrap_admin, create_user, updat
 from app.modules.auth.models import User
 from app.modules.catalogs.schemas import UnitCreate, VehicleTypeCreate
 from app.modules.catalogs.service import create_unit, create_vehicle_type
+from app.modules.customers.models import Customer
 from app.modules.customers.schemas import CustomerCreate
 from app.modules.customers.service import create_customer
 from app.modules.orders.models import ServiceOrder
@@ -40,6 +41,7 @@ from app.modules.requests.schemas import (
     WarehouseLineInput,
 )
 from app.modules.requests.service import create_internal_request, transition_request_status
+from app.modules.resources.models import Driver, ResourceBooking, Vehicle
 from app.modules.resources.schemas import (
     DriverCreate,
     DriverUpdate,
@@ -56,7 +58,7 @@ from app.modules.surcharges.service import decide_surcharge, propose_surcharge
 from app.modules.transport.models import TransportTrip
 from app.modules.transport.schemas import TripAssignPayload, TripMilestonePayload
 from app.modules.transport.service import assign_trip, record_milestone
-from app.modules.warehouse.models import LotLine, WarehouseLot
+from app.modules.warehouse.models import LotLine, WarehouseDocument, WarehouseLot
 from app.modules.warehouse.schemas import (
     AdjustmentCreatePayload,
     AdjustmentDecidePayload,
@@ -694,6 +696,8 @@ def seed_uat_data(session: Session, *, default_password: str = "UatPass@2026!") 
         payload=WarehouseDocPostPayload(version=d2_out.version),
     )
 
+    seed_stage2_risk_demo_cases(session)
+
     return {
         "users": int(session.scalar(select(func.count(User.id))) or 0),
         "requests": int(session.scalar(select(func.count(ServiceRequest.id))) or 0),
@@ -702,14 +706,294 @@ def seed_uat_data(session: Session, *, default_password: str = "UatPass@2026!") 
     }
 
 
+def seed_stage2_risk_demo_cases(session: Session) -> dict[str, bool]:
+    """Idempotently seed 3 real SRS-valid risky records for Stage 2 PAD-04/PAD-05 live demos.
+
+    Preserves 100% of PostgreSQL constraints and I-1..I-6 invariants:
+      1. PAD-05 COMPLETED_UNPAID_OVERDUE: completed order with past due_date and unpaid balance.
+      2. PAD-05 TIGHT_VEHICLE_TURNAROUND: HELD booking 30 min after another HELD booking.
+      3. PAD-04 BACKDATED_WAREHOUSE_DOC: POSTED inbound receipt with occurred_at = entered_at - 72h.
+    """
+    created = {
+        "completed_overdue_order": False,
+        "tight_turnaround_booking": False,
+        "backdated_warehouse_doc": False,
+    }
+    sal_u = session.scalar(select(User).where(User.username == "uat_sal"))
+    dsp_u = session.scalar(select(User).where(User.username == "uat_dsp"))
+    whs_u = session.scalar(select(User).where(User.username == "uat_whs"))
+    fin_u = session.scalar(select(User).where(User.username == "uat_fin"))
+    if not all((sal_u, dsp_u, whs_u, fin_u)):
+        return created
+    assert sal_u and dsp_u and whs_u and fin_u
+
+    sal_actor = Actor(sal_u.id, sal_u.username, ActorType.HUMAN, frozenset({RoleCode.SAL}))
+    dsp_actor = Actor(dsp_u.id, dsp_u.username, ActorType.HUMAN, frozenset({RoleCode.DSP}))
+    whs_actor = Actor(whs_u.id, whs_u.username, ActorType.HUMAN, frozenset({RoleCode.WHS}))
+    fin_actor = Actor(fin_u.id, fin_u.username, ActorType.HUMAN, frozenset({RoleCode.FIN}))
+
+    cust = session.scalar(select(Customer).order_by(Customer.id.asc()))
+    veh1 = session.scalar(
+        select(Vehicle).where(Vehicle.status == "ACTIVE").order_by(Vehicle.id.asc())
+    )
+    drv_list = list(
+        session.scalars(
+            select(Driver).where(Driver.status == "ACTIVE").order_by(Driver.id.asc())
+        ).all()
+    )
+    if not cust or not veh1 or len(drv_list) < 2:
+        return created
+
+    base_now = now()
+
+    # 1. Completed order with overdue unpaid balance (PAD-05 COMPLETED_UNPAID_OVERDUE)
+    existing_overdue = session.scalar(
+        select(ServiceOrder).where(
+            ServiceOrder.status == "COMPLETED",
+            ServiceOrder.due_date < base_now.date(),
+            ServiceOrder.collected_total < ServiceOrder.quoted_amount,
+        )
+    )
+    if existing_overdue is None:
+        past_t = base_now - timedelta(days=14)
+        with frozen_clock(past_t):
+            req = create_internal_request(
+                session,
+                actor=sal_actor,
+                payload=InternalRequestCreate(
+                    service_type="TRANSPORT",
+                    customer_id=cust.id,
+                    customer_name=cust.name,
+                    contact_person="Dai dien",
+                    phone=cust.phone_raw,
+                    transport=TransportDetailInput(
+                        pickup_location="KCN Tan Binh",
+                        delivery_location="Cang Cat Lai",
+                        pickup_is_warehouse=False,
+                        cargo_description="Thiet bi cong nghiep (case rui ro qua han PAD-05)",
+                        estimated_weight_kg=Decimal("1500"),
+                        expected_pickup_at=past_t + timedelta(hours=2),
+                    ),
+                ),
+            )
+            q = create_quote_draft(
+                session,
+                actor=sal_actor,
+                payload=QuoteCreate(
+                    request_id=req.id,
+                    planned_start_at=past_t + timedelta(hours=2),
+                    planned_end_at=past_t + timedelta(hours=10),
+                    valid_until=(past_t + timedelta(days=3)).date(),
+                    payment_due_date=(base_now - timedelta(days=5)).date(),
+                    lines=[
+                        QuoteLineInput(
+                            description="Cuoc van tai PAD-05",
+                            unit_label="Chuyen",
+                            quantity=Decimal("1"),
+                            unit_price=3_500_000,
+                        )
+                    ],
+                ),
+            )
+            send_quote(session, actor=sal_actor, quote_id=q.id)
+            acc = respond_to_quote(
+                session,
+                actor=sal_actor,
+                quote_id=q.id,
+                payload=QuoteRespondPayload(
+                    outcome="ACCEPTED",
+                    channel="EMAIL",
+                    responded_at=past_t,
+                    summary="Dong y bao gia (case rui ro PAD-05)",
+                ),
+            )
+            order_id = int(acc["order_id"])
+            trip = session.scalar(select(TransportTrip).where(TransportTrip.order_id == order_id))
+            assert trip is not None
+            trip = assign_trip(
+                session,
+                actor=dsp_actor,
+                trip_id=trip.id,
+                payload=TripAssignPayload(
+                    vehicle_id=veh1.id,
+                    driver_id=drv_list[0].id,
+                    version=trip.version,
+                ),
+            )
+        with frozen_clock(past_t + timedelta(hours=9)):
+            for m_type, offset_h in (
+                ("PICKED_UP", 3),
+                ("IN_TRANSIT", 4),
+                ("DELIVERED", 7),
+                ("COMPLETED", 8),
+            ):
+                ts = past_t + timedelta(hours=offset_h)
+                trip = record_milestone(
+                    session,
+                    actor=dsp_actor,
+                    trip_id=trip.id,
+                    payload=TripMilestonePayload(
+                        milestone_type=m_type,
+                        occurred_at=ts,
+                        actual_released_at=ts if m_type == "COMPLETED" else None,
+                        party_name="Cang Cat Lai" if m_type == "DELIVERED" else None,
+                        delivery_result="SUCCESS" if m_type == "DELIVERED" else None,
+                        version=trip.version,
+                    ),
+                    evidence_bytes=b"%PDF-1.4\n%" if m_type == "DELIVERED" else None,
+                    evidence_filename="pod_risk.pdf" if m_type == "DELIVERED" else None,
+                )
+            record_payment(
+                session,
+                actor=fin_actor,
+                order_id=order_id,
+                payload=PaymentRecordCreate(
+                    amount=1_000_000,
+                    payment_method="BANK_TRANSFER",
+                    reference_no="VCB-PAD05-DEMO",
+                    occurred_at=past_t + timedelta(hours=8, minutes=30),
+                    note="Thu 1 phan (con no qua han 2.500.000 d cho PAD-05)",
+                ),
+            )
+        created["completed_overdue_order"] = True
+
+    # 2. Tight vehicle turnaround < 60 min on veh1 (PAD-05 TIGHT_VEHICLE_TURNAROUND / BR-09)
+    veh1_held = list(
+        session.scalars(
+            select(ResourceBooking)
+            .where(ResourceBooking.vehicle_id == veh1.id, ResourceBooking.status == "HELD")
+            .order_by(ResourceBooking.start_at.asc())
+        ).all()
+    )
+    has_tight = any(
+        0.0 <= (veh1_held[i + 1].start_at - veh1_held[i].end_at).total_seconds() / 60.0 < 60.0
+        for i in range(len(veh1_held) - 1)
+    )
+    if not has_tight and veh1_held:
+        anchor_end = veh1_held[-1].end_at
+        tight_start = anchor_end + timedelta(minutes=30)
+        tight_end = tight_start + timedelta(hours=6)
+        req_t = create_internal_request(
+            session,
+            actor=sal_actor,
+            payload=InternalRequestCreate(
+                service_type="TRANSPORT",
+                customer_id=cust.id,
+                customer_name=cust.name,
+                contact_person="Dai dien",
+                phone=cust.phone_raw,
+                transport=TransportDetailInput(
+                    pickup_location="Kho Song Than",
+                    delivery_location="Cang Hiep Phuoc",
+                    pickup_is_warehouse=False,
+                    cargo_description="Hang quay dau xe sat gio 30 phut (PAD-05 BR-09)",
+                    estimated_weight_kg=Decimal("1200"),
+                    expected_pickup_at=tight_start,
+                ),
+            ),
+        )
+        q_t = create_quote_draft(
+            session,
+            actor=sal_actor,
+            payload=QuoteCreate(
+                request_id=req_t.id,
+                planned_start_at=tight_start,
+                planned_end_at=tight_end,
+                valid_until=(base_now + timedelta(days=7)).date(),
+                payment_due_date=(base_now + timedelta(days=14)).date(),
+                lines=[
+                    QuoteLineInput(
+                        description="Cuoc van tai sat gio",
+                        unit_label="Chuyen",
+                        quantity=Decimal("1"),
+                        unit_price=2_200_000,
+                    )
+                ],
+            ),
+        )
+        send_quote(session, actor=sal_actor, quote_id=q_t.id)
+        acc_t = respond_to_quote(
+            session,
+            actor=sal_actor,
+            quote_id=q_t.id,
+            payload=QuoteRespondPayload(
+                outcome="ACCEPTED",
+                channel="EMAIL",
+                responded_at=base_now,
+                summary="Dong y bao gia chuyen sat gio",
+            ),
+        )
+        ord_t_id = int(acc_t["order_id"])
+        trp_t = session.scalar(select(TransportTrip).where(TransportTrip.order_id == ord_t_id))
+        assert trp_t is not None
+        assign_trip(
+            session,
+            actor=dsp_actor,
+            trip_id=trp_t.id,
+            payload=TripAssignPayload(
+                vehicle_id=veh1.id,
+                driver_id=drv_list[1].id,
+                version=trp_t.version,
+            ),
+        )
+        created["tight_turnaround_booking"] = True
+
+    # 3. Backdated warehouse receipt > 48h lag (PAD-04 BACKDATED_WAREHOUSE_DOC)
+    all_docs = list(session.scalars(select(WarehouseDocument)).all())
+    has_backdated = any(
+        d.occurred_at is not None
+        and d.entered_at is not None
+        and (d.entered_at - d.occurred_at).total_seconds() / 3600.0 > 48.0
+        for d in all_docs
+    )
+    if not has_backdated:
+        target_lot = session.scalar(
+            select(WarehouseLot)
+            .where(WarehouseLot.closed_no_more_receipts.is_(False))
+            .order_by(WarehouseLot.id.desc())
+        )
+        if target_lot is not None:
+            t_line = session.scalar(
+                select(LotLine).where(LotLine.lot_id == target_lot.id).order_by(LotLine.id.asc())
+            )
+            if t_line is not None:
+                doc_draft, _ = create_warehouse_doc_draft(
+                    session,
+                    actor=whs_actor,
+                    lot_id=target_lot.id,
+                    payload=WarehouseDocCreatePayload(
+                        doc_type="INBOUND",
+                        occurred_at=base_now - timedelta(hours=72),
+                        counterparty_name="Phieu nhap ghi lui 72 gio (PAD-04 demo)",
+                        condition_note="Nhap bo sung chung tu tre 72h de kiem chung PAD-04",
+                        lines=[WarehouseDocLineInput(lot_line_id=t_line.id, quantity=20)],
+                    ),
+                )
+                post_warehouse_doc(
+                    session,
+                    actor=whs_actor,
+                    doc_id=doc_draft.id,
+                    payload=WarehouseDocPostPayload(version=doc_draft.version),
+                )
+                created["backdated_warehouse_doc"] = True
+
+    return created
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed UAT dataset (08_Acceptance §2)")
-    parser.parse_args()
+    parser.add_argument(
+        "--with-risk-cases",
+        action="store_true",
+        help="Ensure live Stage 2 PAD-04/PAD-05 risky demo cases exist on an already-seeded DB",
+    )
+    args = parser.parse_args()
     engine = get_engine()
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with factory() as session:
         summary = seed_uat_data(session)
-        print(f"UAT seed complete: {summary}")
+        risks = seed_stage2_risk_demo_cases(session) if args.with_risk_cases else {}
+        print(f"UAT seed complete: {summary} | risk_cases={risks}")
 
 
 if __name__ == "__main__":

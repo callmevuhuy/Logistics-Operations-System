@@ -40,19 +40,22 @@
     </form>
   </div>
 
-  <div class="mode-banner {% if ai_enabled %}mode-banner-stage2{% else %}mode-banner-phase1{% endif %}">
+  <div class="mode-banner {% if ai_enabled or ai_global_enabled %}mode-banner-stage2{% else %}mode-banner-phase1{% endif %}">
     <div>
       {% if ai_enabled %}
       <span class="badge badge-ai">✨ GIAI ĐOẠN 2: AI ĐANG HOẠT ĐỘNG</span>
       <strong style="margin-left:8px;">Trợ lý AI Stage 2 đã kết nối qua Phase 1 Proxy (chỉ-đọc, có người duyệt)</strong>
+      {% elif ai_global_enabled %}
+      <span class="badge badge-ai">✨ GIAI ĐOẠN 2: AI ĐANG BẬT (GIỚI HẠN VAI TRÒ)</span>
+      <strong style="margin-left:8px;">Cờ <code>ai.enabled</code> đang BẬT toàn hệ thống nhưng chưa mở cho vai trò hiện tại</strong>
       {% else %}
       <span class="badge badge-neutral">GIAI ĐOẠN 1: PHẦN MỀM LÕI ĐỘC LẬP</span>
       <strong style="margin-left:8px;">Cờ <code>ai.enabled</code> đang TẮT — vận hành thuần quy tắc PostgreSQL</strong>
       {% endif %}
     </div>
     {% if "ADM" in roles %}
-    <a class="btn {% if ai_enabled %}btn-secondary{% else %}btn-ai{% endif %} btn-sm" href="/internal/admin/feature-flags">
-      {% if ai_enabled %}Quản lý / Tắt Kill Switch AI{% else %}Bật công tắc AI (Feature Flags){% endif %}
+    <a class="btn {% if ai_enabled or ai_global_enabled %}btn-secondary{% else %}btn-ai{% endif %} btn-sm" href="/internal/admin/feature-flags">
+      {% if ai_enabled or ai_global_enabled %}Quản lý / Tắt Kill Switch AI{% else %}Bật công tắc AI (Feature Flags){% endif %}
     </a>
     {% endif %}
   </div>
@@ -327,7 +330,7 @@
       <h3 style="color:#1e3a8a;margin-bottom:6px;">🤖 Trợ lý Điều tra Đa bước (WAA-06 Dynamic Bounded ReAct Agent)</h3>
       <p class="text-subtle" style="margin-bottom:10px;">
         Chạy theo từng bước (<code>D-53</code>, cấp JWT mới ≤ 60 giây mỗi bước, chỉ đọc A0 + đề xuất A1).
-        Hỗ trợ <strong>Gemini FC</strong> (online Function Calling), <strong>Heuristic</strong> (offline fallback) và <strong>Replay</strong> (demo ổn định).
+        Hỗ trợ <strong>Gemini</strong> (tự động chọn công cụ qua API), <strong>Heuristic</strong> (offline fallback) và <strong>Replay</strong> (demo ổn định).
       </p>
       <div class="prompt-chips" style="margin-bottom:8px;">
         <button type="button" class="prompt-chip" data-waa06-preset="Kiểm tra đơn ORD-000003, đối chiếu quy định phụ phí liên quan và quét luôn cảnh báo rủi ro công nợ">🔎 Kiểm tra ORD-000003 + Phụ phí + Công nợ</button>
@@ -336,7 +339,7 @@
       </div>
       <div class="inline-form">
         <select id="waa06-mode" style="width:auto;min-width:190px;">
-          <option value="auto">Tự động (Gemini FC / Heuristic)</option>
+          <option value="auto">Tự động (Gemini / Heuristic)</option>
           <option value="heuristic">Heuristic (Offline)</option>
           <option value="replay">Replay (Demo ổn định)</option>
         </select>

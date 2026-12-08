@@ -13,6 +13,9 @@ venv/
 ENV/
 ai_enhancement/storage/
 ai_enhancement/artifacts/*.db
+ai_enhancement/artifacts/*.db-wal
+ai_enhancement/artifacts/*.db-shm
+ai_enhancement/artifacts/runtime_llm_config.json
 ai_enhancement/artifacts/rag_index/
 
 # Testing / tooling caches

@@ -1,15 +1,19 @@
 """Pure HTTP proxy logic for Stage 2 AI slots and feedback (docs/12 §7, H-09)."""
 
 import html
+import time
 import uuid
 
 import httpx
 import nh3
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.permissions import Actor, ActorType, RoleCode
+from app.core.security import mint_delegation_token
+from app.modules.admin import policy as admin_policy
 from app.modules.admin import service as admin_service
 from app.modules.ai_proxy.schemas import (
     AgentAdvancePayload,
@@ -521,4 +525,115 @@ def cancel_agent_run_proxy(
     data = dict(resp.json())
     if "trace_html" in data and isinstance(data["trace_html"], str):
         data["trace_html"] = sanitize_ai_fragment(data["trace_html"])
+    return data
+
+
+_LLM_CONFIG_CACHE_TTL_SECONDS = 60.0
+_LLM_CONFIG_CACHE: tuple[float, dict[str, object]] | None = None
+
+
+def _mint_admin_control_jwt(actor: Actor) -> tuple[str, str]:
+    """Mint a short-lived ADM-only control-plane JWT regardless of ai.enabled kill switch state."""
+    if actor.user_id is None or actor.actor_type != ActorType.HUMAN:
+        raise ForbiddenError("Admin control-plane requires an authenticated human admin.")
+    settings = get_settings()
+    run_id = str(uuid.uuid4())
+    token = mint_delegation_token(
+        secret=settings.delegation_jwt_secret,
+        user_id=actor.user_id,
+        ctx={"slot": "admin.llm_config"},
+        run_id=run_id,
+        ttl_seconds=60,
+        roles=[r.value for r in actor.roles],
+        feature_key="ai.enabled",
+    )
+    return token, run_id
+
+
+def fetch_llm_runtime_config(
+    session: Session,
+    *,
+    actor: Actor,
+    force_refresh: bool = False,
+) -> dict[str, object] | None:
+    """Fetch active Stage 2 backend & available Gemini models via ADM-signed delegation JWT."""
+    global _LLM_CONFIG_CACHE
+    _ = session
+    admin_policy.require_admin(actor)
+    if not force_refresh and _LLM_CONFIG_CACHE is not None:
+        cached_at, cached_val = _LLM_CONFIG_CACHE
+        if (time.monotonic() - cached_at) < _LLM_CONFIG_CACHE_TTL_SECONDS:
+            return dict(cached_val)
+    settings = get_settings()
+    gateway_url = settings.ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        return None
+    token, effective_run_id = _mint_admin_control_jwt(actor)
+    try:
+        resp = httpx.get(
+            f"{gateway_url}/api/llm/models",
+            headers={
+                "X-Delegation": token,
+                "X-AI-Run-ID": effective_run_id,
+                "Accept": "application/json",
+            },
+            timeout=12.0,
+        )
+    except httpx.HTTPError:
+        return dict(_LLM_CONFIG_CACHE[1]) if _LLM_CONFIG_CACHE is not None else None
+    if resp.status_code != 200:
+        return dict(_LLM_CONFIG_CACHE[1]) if _LLM_CONFIG_CACHE is not None else None
+    data = dict(resp.json())
+    _LLM_CONFIG_CACHE = (time.monotonic(), dict(data))
+    return data
+
+
+def update_llm_runtime_config(
+    session: Session,
+    *,
+    actor: Actor,
+    backend: str,
+    model: str,
+    reason: str | None = None,
+) -> dict[str, object]:
+    """Update Stage 2 runtime LLM backend/model via ADM-signed JWT and write audit row."""
+    global _LLM_CONFIG_CACHE
+    admin_policy.require_admin(actor)
+    clean_backend = backend.strip().lower()
+    clean_model = model.strip()
+    if clean_backend not in {"rule", "gemini"}:
+        raise ForbiddenError("Unsupported LLM backend.")
+    settings = get_settings()
+    gateway_url = settings.ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        return {"ok": False, "error": "ai_gateway_not_configured"}
+    token, effective_run_id = _mint_admin_control_jwt(actor)
+    try:
+        resp = httpx.post(
+            f"{gateway_url}/api/llm/config",
+            json={"backend": clean_backend, "model": clean_model},
+            headers={
+                "X-Delegation": token,
+                "X-AI-Run-ID": effective_run_id,
+                "Accept": "application/json",
+            },
+            timeout=10.0,
+        )
+    except httpx.HTTPError:
+        return {"ok": False, "error": "ai_gateway_unavailable"}
+    if resp.status_code != 200:
+        return {"ok": False, "error": f"gateway_http_{resp.status_code}"}
+    data = dict(resp.json())
+    _LLM_CONFIG_CACHE = (time.monotonic(), dict(data))
+    record_audit(
+        session,
+        actor=actor,
+        object_type="feature_flag",
+        object_id=None,
+        object_code="ai.llm.config",
+        action="UPDATE",
+        after_data={"backend": clean_backend, "model": clean_model},
+        reason=reason or "Admin cập nhật backend/model Gemini từ giao diện Feature Flags",
+    )
+    session.commit()
     return data

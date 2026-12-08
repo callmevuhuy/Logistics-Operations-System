@@ -570,6 +570,12 @@ def require_any_read_or_adm(actor: Actor) -> None:
         raise ForbiddenError("Authentication required.")
 
 
+def is_feature_globally_enabled(session: Session, *, key: str) -> bool:
+    """Return raw enabled state of a feature flag regardless of actor role restrictions."""
+    flag = session.get(FeatureFlag, key)
+    return bool(flag is not None and flag.enabled)
+
+
 def is_feature_enabled_for_actor(session: Session, *, key: str, actor: Actor) -> bool:
     """Evaluate global and per-role pilot feature flag checks (H-05, D-39)."""
     flag = session.get(FeatureFlag, key)

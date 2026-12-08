@@ -14,6 +14,7 @@ from app.core.pagination import PageParams
 from app.core.permissions import RoleCode
 from app.modules.admin import policy as admin_policy
 from app.modules.admin import service as admin_service
+from app.modules.ai_proxy import service as ai_proxy_service
 from app.modules.auth.deps import get_current_actor
 from app.modules.auth.service import change_own_password
 from app.modules.dashboard.service import get_dashboard_summary
@@ -35,6 +36,7 @@ def web_internal_home(request: Request, db: Session = Depends(get_db)) -> Respon
         raise
     summary = get_dashboard_summary(db, actor=actor)
     ai_enabled = admin_service.is_feature_enabled_for_actor(db, key="ai.enabled", actor=actor)
+    ai_global_enabled = admin_service.is_feature_globally_enabled(db, key="ai.enabled")
     return templates.TemplateResponse(
         request=request,
         name="internal_home.html",
@@ -43,6 +45,7 @@ def web_internal_home(request: Request, db: Session = Depends(get_db)) -> Respon
             "roles": sorted(r.value for r in actor.roles),
             "summary": summary,
             "ai_enabled": ai_enabled,
+            "ai_global_enabled": ai_global_enabled,
         },
     )
 
@@ -160,18 +163,57 @@ def web_admin_audit(
 
 
 @router.get("/admin/feature-flags", response_class=HTMLResponse)
-def web_admin_feature_flags(request: Request, db: Session = Depends(get_db)) -> Response:
+def web_admin_feature_flags(
+    request: Request,
+    llm_saved: str | None = Query(default=None),
+    llm_error: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> Response:
     try:
         actor = get_current_actor(request, db)
     except AuthError:
         return RedirectResponse(url="/internal/login", status_code=303)
     admin_policy.require_admin(actor)
     flags = admin_service.list_feature_flags(db, actor=actor)
+    llm_config = ai_proxy_service.fetch_llm_runtime_config(db, actor=actor)
     return templates.TemplateResponse(
         request=request,
         name="admin_flags.html",
-        context={"actor": actor, "flags": flags, "error": None},
+        context={
+            "actor": actor,
+            "flags": flags,
+            "llm_config": llm_config,
+            "llm_saved": llm_saved == "1",
+            "llm_error": llm_error,
+            "error": None,
+        },
     )
+
+
+@router.post("/admin/llm-config", response_class=HTMLResponse)
+def web_admin_llm_config_update(
+    request: Request,
+    backend: str = Form(...),
+    model: str = Form(...),
+    reason: str | None = Form(default=None),
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        actor = get_current_actor(request, db)
+    except AuthError:
+        return RedirectResponse(url="/internal/login", status_code=303)
+    admin_policy.require_admin(actor)
+    result = ai_proxy_service.update_llm_runtime_config(
+        db,
+        actor=actor,
+        backend=backend,
+        model=model,
+        reason=reason,
+    )
+    if result.get("ok"):
+        return RedirectResponse(url="/internal/admin/feature-flags?llm_saved=1", status_code=303)
+    err = str(result.get("error") or "update_failed")
+    return RedirectResponse(url=f"/internal/admin/feature-flags?llm_error={err}", status_code=303)
 
 
 @router.post("/admin/feature-flags", response_class=HTMLResponse)
@@ -228,7 +270,10 @@ _STAGE2_DEMO_FLAG_KEYS: tuple[str, ...] = (
     "ai.maa-05.enabled",
 )
 _STAGE2_ALL_ROLES: list[str] = ["SAL", "DSP", "WHS", "FIN", "MGR"]
-_STAGE2_FLAG_ROLE_OVERRIDES: dict[str, list[str]] = {
+_STAGE2_FLAG_ROLE_OVERRIDES: dict[str, list[str] | None] = {
+    "ai.enabled": None,
+    "ai.oka-01.enabled": ["ADM", "DSP", "FIN", "MGR", "SAL", "WHS"],
+    "ai.maa-05.enabled": ["ADM", "DSP", "FIN", "MGR", "SAL", "WHS"],
     "ai.waa-06.enabled": ["SAL", "FIN", "MGR"],
 }
 
@@ -261,7 +306,7 @@ def web_admin_stage2_toggle(
             actor=actor,
             key="ai.enabled",
             enabled=False,
-            allowed_roles=_STAGE2_ALL_ROLES,
+            allowed_roles=None,
             reason="Kích hoạt Kill Switch tắt toàn bộ AI từ giao diện ADM",
         )
     return RedirectResponse(url="/internal/admin/feature-flags", status_code=303)

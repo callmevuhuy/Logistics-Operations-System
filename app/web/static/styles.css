@@ -873,6 +873,8 @@ input:focus, select:focus, textarea:focus {
 .trace-warn { background: #fef3c7; color: #92400e; }
 .trace-deny { background: #fee2e2; color: #991b1b; }
 .ai-pending-box { margin-top: 10px; padding: 8px 10px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 8px; }
+.ai-confidence-warn { margin: 8px 0 10px 0; padding: 10px 12px; background: #fffbeb; border: 1px solid #f59e0b; border-left: 4px solid #d97706; border-radius: 8px; color: #92400e; }
+.ai-confidence-warn p { margin: 0; font-size: 0.9rem; }
 
 @media (max-width: 640px) {
   .container { padding: 0 14px; }

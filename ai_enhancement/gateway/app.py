@@ -27,9 +27,19 @@ from ai_enhancement.anomaly.service import (
     detect_cross_module_anomalies,
     detect_warehouse_anomalies,
 )
-from ai_enhancement.config import SUPPORTED_GEMINI_MODELS, get_ai_settings, normalize_gemini_model
+from ai_enhancement.config import (
+    SUPPORTED_GEMINI_MODELS,
+    get_ai_backend,
+    get_ai_settings,
+    normalize_gemini_model,
+    save_runtime_llm_override,
+)
 from ai_enhancement.db import AiBase, build_ai_engine, init_ai_db
-from ai_enhancement.demo.scenarios import LIVE_DATA_BADGE, render_demo_scenario
+from ai_enhancement.demo.scenarios import (
+    LIVE_DATA_BADGE,
+    render_confidence_banner_html,
+    render_demo_scenario,
+)
 from ai_enhancement.documents.service import (
     check_document_consistency,
     extract_text_from_attachment_bytes,
@@ -73,6 +83,11 @@ class FeedbackIn(BaseModel):
 
 class PendingActionResolveIn(BaseModel):
     decision: str = Field(pattern="^(CONFIRMED|REJECTED)$")
+
+
+class LlmConfigUpdateIn(BaseModel):
+    backend: str = Field(pattern="^(rule|gemini)$")
+    model: str = Field(min_length=3, max_length=64)
 
 
 def create_ai_gateway_app(
@@ -136,7 +151,27 @@ def create_ai_gateway_app(
         llm_rate_limiter.check_or_raise(f"llm_models:{delegation.user_id}")
         return {
             "default_backend": get_ai_settings().llm_backend,
+            "active_backend": get_ai_backend(),
             "default_model": normalize_gemini_model(),
+            "active_model": normalize_gemini_model(),
+            "supported_models": list(SUPPORTED_GEMINI_MODELS),
+            "discovered_models": list_available_gemini_models(),
+        }
+
+    @app.post("/api/llm/config")
+    def api_llm_config_update(
+        payload: LlmConfigUpdateIn,
+        delegation: DelegationContext = Depends(require_adm),
+    ) -> dict[str, Any]:
+        llm_rate_limiter.check_or_raise(f"llm_config:{delegation.user_id}")
+        try:
+            saved = save_runtime_llm_override(backend=payload.backend, model=payload.model)
+        except ValueError as exc:
+            raise GatewayError(400, "invalid_llm_config", str(exc)) from exc
+        return {
+            "ok": True,
+            "active_backend": saved["backend"],
+            "active_model": saved["model"],
             "supported_models": list(SUPPORTED_GEMINI_MODELS),
             "discovered_models": list_available_gemini_models(),
         }
@@ -205,8 +240,11 @@ def create_ai_gateway_app(
                     requester_user_id=delegation.user_id,
                     requester_roles=caller_roles,
                 )
+                cls_score = float(waa["data"]["classification"].get("score") or 0.0)
                 body_html = (
-                    f"<p><strong>Phân loại (SRI-03):</strong> {html.escape(str(waa['data']['classification']['service_type']))} "
+                    f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
+                    + render_confidence_banner_html(cls_score)
+                    + f"<p><strong>Phân loại (SRI-03):</strong> {html.escape(str(waa['data']['classification']['service_type']))} "
                     f"({html.escape(str(waa['data']['classification']['priority']))})</p>"
                     f"<p><strong>Trùng lặp tiềm năng (SRI-02):</strong> {len(waa['data']['duplicates']['candidates'])}</p>"
                     f"<ul>{q_html}</ul>"
@@ -248,7 +286,22 @@ def create_ai_gateway_app(
                         user_id=delegation.user_id,
                         slot=slot,
                     )
-                    body_html = f"<p>{html.escape(qa['answer'])}</p>"
+                    sup_html = (
+                        f"<p><small>Đã loại bản hết hiệu lực: <code>{html.escape(', '.join(qa['superseded_warnings']))}</code></small></p>"
+                        if qa.get("superseded_warnings")
+                        else ""
+                    )
+                    body_html = (
+                        render_confidence_banner_html(
+                            qa.get("confidence"),
+                            safety_blocked=bool(qa.get("safety_blocked")),
+                            note="chưa đủ căn cứ tài liệu"
+                            if not qa.get("sufficient_evidence")
+                            else None,
+                        )
+                        + f"<p>{html.escape(qa['answer'])}</p>"
+                        + sup_html
+                    )
                 elif entity_id and entity_id.isdigit():
                     eid = int(entity_id)
                     etype = "request" if slot == "request.detail.knowledge" else "order"
@@ -302,7 +355,14 @@ def create_ai_gateway_app(
                     run_id=run_id,
                     user_id=delegation.user_id,
                 )
-                body_html = f"<p>{html.escape(ans['answer'])}</p>"
+                body_html = (
+                    render_confidence_banner_html(
+                        ans.get("confidence"),
+                        safety_blocked=bool(ans.get("safety_blocked")),
+                        note="không khớp chỉ số SQL chuẩn" if not ans.get("answered") else None,
+                    )
+                    + f"<p>{html.escape(ans['answer'])}</p>"
+                )
             elif slot == "doc.upload.extract" and entity_id and entity_id.isdigit():
                 att_bytes, mime = app.state.phase1_client.download_attachment(
                     int(entity_id), delegation_token=delegation.raw_token
@@ -367,9 +427,21 @@ def create_ai_gateway_app(
                     requester_user_id=delegation.user_id,
                     requester_roles=caller_roles,
                 )
+                pad5_items = "".join(
+                    f"<li><strong>[{html.escape(str(a.get('severity')))}] {html.escape(str(a.get('code')))}</strong>: "
+                    f"{html.escape(str(a.get('detail')))}</li>"
+                    for a in pad5.get("alerts", [])
+                )
+                pad5_list_html = (
+                    f"<ul>{pad5_items}</ul>"
+                    if pad5_items
+                    else "<p><small>Không phát hiện cảnh báo bất thường liên module.</small></p>"
+                )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
-                    f"<p>Cảnh báo liên module (PAD-05): {pad5['anomaly_count']} | Đối soát I-1..I-6 (WAA-05): {'Đạt' if waa5['data']['invariants_passed'] else 'Lệch'}</p>"
+                    f"<p><strong>Cảnh báo liên module (PAD-05):</strong> {pad5['anomaly_count']} | "
+                    f"<strong>Đối soát I-1..I-6 (WAA-05):</strong> {'Đạt' if waa5['data']['invariants_passed'] else 'Lệch'}</p>"
+                    + pad5_list_html
                     + render_agent_trace_html(trace_detail)
                 )
             elif slot == "lot.detail.alerts" and entity_id and entity_id.isdigit():
@@ -377,11 +449,27 @@ def create_ai_gateway_app(
                     int(entity_id), delegation_token=delegation.raw_token
                 )
                 pad4 = detect_warehouse_anomalies(
-                    lots=[lot], session=db, run_id=run_id, user_id=delegation.user_id
+                    lots=[lot],
+                    documents=list(lot.get("documents") or []),
+                    adjustments=list(lot.get("adjustment_requests") or []),
+                    session=db,
+                    run_id=run_id,
+                    user_id=delegation.user_id,
+                )
+                pad4_items = "".join(
+                    f"<li><strong>[{html.escape(str(a.get('severity')))}] {html.escape(str(a.get('code')))}</strong>: "
+                    f"{html.escape(str(a.get('detail')))}</li>"
+                    for a in pad4.get("alerts", [])
+                )
+                pad4_list_html = (
+                    f"<ul>{pad4_items}</ul>"
+                    if pad4_items
+                    else "<p><small>Lô kho sạch, chưa phát hiện bất thường sổ cái hay chứng từ nhập trễ.</small></p>"
                 )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
-                    f"<p>Cảnh báo kho (PAD-04): {pad4['anomaly_count']} điểm bất thường.</p>"
+                    f"<p><strong>Cảnh báo kho (PAD-04):</strong> {pad4['anomaly_count']} điểm bất thường.</p>"
+                    + pad4_list_html
                 )
             elif slot == "demo.workbench":
                 title, body_html, _ = render_demo_scenario(

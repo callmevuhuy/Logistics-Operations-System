@@ -26,6 +26,25 @@ def _venv_python(venv_dir: Path) -> Path:
     return venv_dir / "bin" / "python"
 
 
+def _load_dotenv(env_path: Path) -> dict[str, str]:
+    """Read key=value pairs from .env so stale VSCode terminal env vars never desync services."""
+    loaded: dict[str, str] = {}
+    if not env_path.is_file():
+        return loaded
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        clean_key = key.strip()
+        clean_val = value.strip()
+        if len(clean_val) >= 2 and clean_val[0] == clean_val[-1] and clean_val[0] in {"'", '"'}:
+            clean_val = clean_val[1:-1]
+        if clean_key:
+            loaded[clean_key] = clean_val
+    return loaded
+
+
 def main() -> int:
     p1_py = _venv_python(ROOT / ".venv")
     ai_py = _venv_python(ROOT / "ai_enhancement" / ".venv")
@@ -33,9 +52,13 @@ def main() -> int:
         print("Missing .venv or ai_enhancement/.venv", file=sys.stderr)
         return 1
 
-    ai_env = os.environ.copy()
+    dotenv_vars = _load_dotenv(ROOT / ".env")
+    base_env = os.environ.copy()
+    base_env.update(dotenv_vars)
+
+    ai_env = base_env.copy()
     ai_env.setdefault("PHASE1_BASE_URL", "http://127.0.0.1:8000")
-    p1_env = os.environ.copy()
+    p1_env = base_env.copy()
     p1_env["AI_GATEWAY_URL"] = "http://127.0.0.1:8100"
 
     gw_proc = subprocess.Popen(

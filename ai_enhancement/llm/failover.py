@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 from ai_enhancement.config import SUPPORTED_GEMINI_MODELS, get_ai_settings
+
+_MODELS_CACHE_TTL_SECONDS = 300.0
+_MODELS_CACHE: tuple[float, list[str]] | None = None
 
 
 def strip_model_prefix(name: str) -> str:
@@ -80,8 +84,16 @@ def get_api_key() -> str | None:
     return cfg_key or None
 
 
-def list_available_gemini_models(*, client: Any | None = None) -> list[str]:
-    """Discover Gemini generateContent models dynamically with curated fast-model ordering."""
+def list_available_gemini_models(
+    *, client: Any | None = None, force_refresh: bool = False
+) -> list[str]:
+    """Discover Gemini generateContent models dynamically with 5-minute cache & fast-model ordering."""
+    global _MODELS_CACHE
+    use_cache = client is None and not force_refresh and not os.environ.get("PYTEST_CURRENT_TEST")
+    if use_cache and _MODELS_CACHE is not None:
+        cached_at, cached_models = _MODELS_CACHE
+        if (time.monotonic() - cached_at) < _MODELS_CACHE_TTL_SECONDS:
+            return list(cached_models)
     try:
         if client is None:
             api_key = get_api_key()
@@ -93,7 +105,7 @@ def list_available_gemini_models(*, client: Any | None = None) -> list[str]:
             client = genai.Client(
                 api_key=api_key,
                 http_options=types.HttpOptions(
-                    client_args={"timeout": 10.0},
+                    client_args={"timeout": 6.0},
                     retry_options=types.HttpRetryOptions(attempts=1),
                 ),
             )
@@ -116,6 +128,9 @@ def list_available_gemini_models(*, client: Any | None = None) -> list[str]:
             return list(SUPPORTED_GEMINI_MODELS)
         preferred = [m for m in SUPPORTED_GEMINI_MODELS if m in discovered]
         others = [m for m in discovered if m not in preferred]
-        return preferred + others
+        ordered = preferred + others
+        if use_cache:
+            _MODELS_CACHE = (time.monotonic(), list(ordered))
+        return ordered
     except Exception:
         return list(SUPPORTED_GEMINI_MODELS)
