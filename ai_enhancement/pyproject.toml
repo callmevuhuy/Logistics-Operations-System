@@ -51,6 +51,9 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP", "N"]
 ignore = ["B008", "E501"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["ai_enhancement"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
@@ -66,3 +69,8 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-ra"
+markers = [
+    "slow: tests taking multiple seconds or running full evaluation suites",
+    "live: tests requiring live external network or Gemini API calls",
+    "postgres: tests connecting to a live PostgreSQL instance",
+]

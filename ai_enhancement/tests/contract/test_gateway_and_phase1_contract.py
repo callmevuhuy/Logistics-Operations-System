@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 
@@ -173,6 +174,7 @@ def test_gateway_slots_delegation_pending_action_and_maa05_e2e(
         get_ai_settings.cache_clear()
 
 
+@pytest.mark.postgres
 def test_outbox_watermark_consumer_on_real_postgres_ro_role(tmp_path: Path) -> None:
     """Verify poll_outbox_events queries Phase 1 outbox_events cleanly under read-only analytics URL."""
     env_path = Path("D:/VSCode/Project/Big Project/.env")
