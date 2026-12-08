@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
@@ -33,6 +34,13 @@ from ai_enhancement.documents.service import (
     summarize_document_or_incident,
 )
 from ai_enhancement.eval.runner import run_full_evaluation
+from ai_enhancement.gateway.auth import (
+    GatewayError,
+    SlidingWindowRateLimiter,
+    build_auth_dependencies,
+    gateway_error_handler,
+    verify_slot_feature_key,
+)
 from ai_enhancement.intake.service import (
     classify_request_intent_priority,
     detect_duplicate_requests,
@@ -41,14 +49,16 @@ from ai_enhancement.intake.service import (
     normalize_vietnamese_request,
 )
 from ai_enhancement.llm_client import list_available_gemini_models, probe_gemini_connection
-from ai_enhancement.phase1_client import DelegationContext, Phase1ApiClient, decode_delegation_token
-from ai_enhancement.pii_masker import mask_pii_for_llm
+from ai_enhancement.phase1_client import DelegationContext, Phase1ApiClient
+from ai_enhancement.pii_masker import mask_pii_for_llm, redact_secrets
 from ai_enhancement.rag.service import (
     answer_knowledge_question,
     explain_record_context,
     find_sop_and_templates,
 )
 from ai_enhancement.telemetry import get_maa05_summary, record_ai_feedback, register_artifact
+
+logger = logging.getLogger(__name__)
 
 
 class FeedbackIn(BaseModel):
@@ -60,7 +70,6 @@ class FeedbackIn(BaseModel):
 
 class PendingActionResolveIn(BaseModel):
     decision: str = Field(pattern="^(CONFIRMED|REJECTED)$")
-    acting_user_id: int = Field(ge=1)
 
 
 def create_ai_gateway_app(
@@ -81,8 +90,10 @@ def create_ai_gateway_app(
     app = FastAPI(
         title="Logistics AI Enhancement Gateway (Stage 2)", version="0.2.0", lifespan=_lifespan
     )
+    app.add_exception_handler(GatewayError, gateway_error_handler)
     app.state.ai_engine = engine
     app.state.phase1_client = p1
+    llm_rate_limiter = SlidingWindowRateLimiter(max_calls=5, window_seconds=60.0)
 
     def _get_session():  # type: ignore[no-untyped-def]
         from sqlalchemy.orm import sessionmaker
@@ -98,22 +109,19 @@ def create_ai_gateway_app(
         finally:
             session.close()
 
-    def _require_delegation(
-        x_delegation: str | None = Header(default=None, alias="X-Delegation"),
-    ) -> DelegationContext:
-        if not x_delegation:
-            raise HTTPException(status_code=401, detail="Missing X-Delegation JWT.")
-        try:
-            return decode_delegation_token(x_delegation)
-        except Exception as exc:
-            raise HTTPException(status_code=401, detail=str(exc)) from exc
+    require_delegation, require_roles = build_auth_dependencies(_get_session)
+    require_adm = require_roles("ADM")
+    require_adm_or_mgr = require_roles("ADM", "MGR")
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
-        return {"status": "ok", "service": "ai_enhancement"}
+        return {"status": "ok"}
 
     @app.get("/api/llm/models")
-    def api_llm_models() -> dict[str, Any]:
+    def api_llm_models(
+        delegation: DelegationContext = Depends(require_adm),
+    ) -> dict[str, Any]:
+        llm_rate_limiter.check_or_raise(f"llm_models:{delegation.user_id}")
         return {
             "default_backend": get_ai_settings().llm_backend,
             "default_model": normalize_gemini_model(),
@@ -122,10 +130,20 @@ def create_ai_gateway_app(
         }
 
     @app.get("/api/llm/check")
-    def api_llm_check(model: str | None = Query(default=None, max_length=64)) -> dict[str, Any]:
+    def api_llm_check(
+        model: str | None = Query(default=None, max_length=64),
+        delegation: DelegationContext = Depends(require_adm),
+    ) -> dict[str, Any]:
+        llm_rate_limiter.check_or_raise(f"llm_check:{delegation.user_id}")
         if model and (".." in model or "/" in model):
-            raise HTTPException(status_code=400, detail="Invalid model identifier.")
-        return probe_gemini_connection(model=model)
+            raise GatewayError(400, "invalid_model", "Invalid model identifier.")
+        res = probe_gemini_connection(model=model)
+        return {
+            "ok": bool(res.get("ok")),
+            "backend": str(res.get("backend") or get_ai_settings().llm_backend),
+            "model": str(res.get("model") or normalize_gemini_model(model)),
+            "status": "reachable" if res.get("ok") else "unavailable",
+        }
 
     @app.get("/slots/{slot}", response_class=HTMLResponse)
     def render_slot(
@@ -134,12 +152,12 @@ def create_ai_gateway_app(
         feature_key: str | None = Query(default=None, max_length=64),
         question: str | None = Query(default=None, max_length=400),
         scenario: str | None = Query(default=None, max_length=64),
-        roles: str | None = Query(default="SAL,DSP,WHS,FIN,MGR"),
-        delegation: DelegationContext = Depends(_require_delegation),
+        delegation: DelegationContext = Depends(require_delegation),
         db: Session = Depends(_get_session),
     ) -> HTMLResponse:
+        verify_slot_feature_key(slot, delegation)
         run_id = delegation.run_id or str(uuid.uuid4())
-        caller_roles = tuple(r.strip().upper() for r in (roles or "SAL").split(",") if r.strip())
+        caller_roles = delegation.roles
         safe_slot = html.escape(slot, quote=True)
         safe_run = html.escape(run_id, quote=True)
         title = f"AI Trợ lý ({slot})"
@@ -605,7 +623,15 @@ def create_ai_gateway_app(
             else:
                 body_html = f"<p>Slot <code>{safe_slot}</code> đã sẵn sàng (chưa truyền ngữ cảnh bản ghi cụ thể).</p>"
         except Exception as exc:
-            body_html = f"<p>Không thể lấy dữ liệu ngữ cảnh: {html.escape(str(exc)[:140])}</p>"
+            cid = str(uuid.uuid4())
+            logger.warning(
+                "Slot '%s' execution failed correlation_id=%s (%s): %s",
+                slot,
+                cid,
+                type(exc).__name__,
+                redact_secrets(str(exc))[:200],
+            )
+            body_html = f"<p>Không thể lấy dữ liệu ngữ cảnh (mã tra cứu: <code>{html.escape(cid)}</code>).</p>"
 
         fragment = (
             f'<div class="ai-card" data-ai-slot="{safe_slot}" data-ai-run-id="{safe_run}">'
@@ -622,7 +648,7 @@ def create_ai_gateway_app(
     @app.post("/feedback")
     def receive_feedback(
         payload: FeedbackIn,
-        delegation: DelegationContext = Depends(_require_delegation),
+        delegation: DelegationContext = Depends(require_delegation),
         db: Session = Depends(_get_session),
     ) -> dict[str, Any]:
         fb = record_ai_feedback(
@@ -639,6 +665,7 @@ def create_ai_gateway_app(
     def api_resolve_pending_action(
         action_id: str,
         payload: PendingActionResolveIn,
+        delegation: DelegationContext = Depends(require_delegation),
         db: Session = Depends(_get_session),
     ) -> dict[str, Any]:
         try:
@@ -646,21 +673,33 @@ def create_ai_gateway_app(
                 db,
                 action_id=action_id,
                 decision=payload.decision,
-                acting_user_id=payload.acting_user_id,
+                acting_user_id=delegation.user_id,
             )
         except KeyError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise GatewayError(
+                404, "pending_action_not_found", "Pending action not found."
+            ) from exc
         except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
+            raise GatewayError(
+                403, "pending_action_forbidden", "Not permitted to resolve this pending action."
+            ) from exc
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise GatewayError(400, "invalid_decision", "Invalid resolution decision.") from exc
 
     @app.get("/api/v1/maa-05/summary")
-    def api_maa05_summary(db: Session = Depends(_get_session)) -> dict[str, Any]:
+    def api_maa05_summary(
+        delegation: DelegationContext = Depends(require_adm_or_mgr),
+        db: Session = Depends(_get_session),
+    ) -> dict[str, Any]:
+        _ = delegation
         return get_maa05_summary(db)
 
     @app.post("/api/v1/registry/bootstrap")
-    def api_bootstrap_registry(db: Session = Depends(_get_session)) -> dict[str, Any]:
+    def api_bootstrap_registry(
+        delegation: DelegationContext = Depends(require_adm),
+        db: Session = Depends(_get_session),
+    ) -> dict[str, Any]:
+        _ = delegation
         approved_ids = (
             "SRI-01",
             "SRI-02",

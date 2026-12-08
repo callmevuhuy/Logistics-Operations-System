@@ -6,6 +6,7 @@ import ipaddress
 import os
 import secrets
 import uuid
+from collections.abc import Sequence
 from typing import Any, Final
 
 import jwt
@@ -91,14 +92,16 @@ def mint_delegation_token(
     ctx: dict[str, Any],
     run_id: str | None = None,
     ttl_seconds: int = 60,
+    roles: Sequence[str] | None = None,
+    feature_key: str | None = None,
 ) -> str:
-    """Mint a short-lived (<=60s) HS256 delegation JWT (docs/12 §3.2, H-02)."""
+    """Mint a short-lived (<=60s) HS256 delegation JWT (docs/12 §3.2, H-02, D-54)."""
     if not secret:
         raise RuntimeError("DELEGATION_JWT_SECRET is not configured.")
     if ttl_seconds < 1 or ttl_seconds > 60:
         raise ValueError("Delegation JWT TTL must be between 1 and 60 seconds.")
     issued = int(now().timestamp())
-    payload = {
+    payload: dict[str, Any] = {
         "iss": "phase1",
         "aud": "ai-gateway",
         "sub": str(user_id),
@@ -108,6 +111,10 @@ def mint_delegation_token(
         "ctx": ctx,
         "run_id": run_id or str(uuid.uuid4()),
     }
+    if roles is not None:
+        payload["roles"] = sorted({str(r).strip().upper() for r in roles if str(r).strip()})
+    if feature_key is not None and feature_key.strip():
+        payload["feature_key"] = feature_key.strip()
     return str(jwt.encode(payload, secret, algorithm="HS256"))
 
 

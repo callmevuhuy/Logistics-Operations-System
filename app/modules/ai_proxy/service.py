@@ -202,8 +202,6 @@ def render_ai_slot(
         params["question"] = question.strip()[:400]
     if scenario and scenario.strip():
         params["scenario"] = scenario.strip()[:64]
-    if actor.roles:
-        params["roles"] = ",".join(sorted(r.value for r in actor.roles))
 
     try:
         resp = httpx.get(

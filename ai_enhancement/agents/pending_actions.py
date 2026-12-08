@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 
+from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from ai_enhancement.config import ai_now, get_ai_settings
@@ -52,62 +54,84 @@ def resolve_pending_action(
     decision: str,
     acting_user_id: int,
 ) -> dict[str, Any]:
-    """Resolve pending_action -> CONFIRMED (returns Phase 1 commit metadata) or REJECTED/EXPIRED."""
+    """Atomically resolve pending_action -> CONFIRMED / REJECTED / EXPIRED (D-51, P0.1b)."""
     action = session.get(AiPendingAction, action_id)
     if action is None:
         raise KeyError("pending_action not found")
     if action.user_id != acting_user_id:
         raise PermissionError("Only the proposing user session may resolve this pending_action.")
 
+    norm_dec = decision.strip().upper()
+    if norm_dec not in {"CONFIRMED", "REJECTED"}:
+        raise ValueError("Decision must be CONFIRMED or REJECTED.")
+
     current = ai_now()
-    if action.status != "PENDING":
+    res = cast(
+        CursorResult[Any],
+        session.execute(
+            update(AiPendingAction)
+            .where(
+                AiPendingAction.id == action_id,
+                AiPendingAction.user_id == acting_user_id,
+                AiPendingAction.status == "PENDING",
+                AiPendingAction.expires_at >= current,
+            )
+            .values(status=norm_dec, resolved_at=current)
+            .execution_options(synchronize_session=False)
+        ),
+    )
+    if res.rowcount == 1:
+        session.flush()
+        session.refresh(action)
+        if norm_dec == "REJECTED":
+            return {
+                "id": action.id,
+                "status": "REJECTED",
+                "phase1_untouched": True,
+                "commit_instruction": None,
+            }
         return {
             "id": action.id,
-            "status": action.status,
-            "idempotent_replay": True,
-            "commit_instruction": None,
+            "status": "CONFIRMED",
+            "commit_instruction": {
+                "method": action.target_method,
+                "path": action.target_path,
+                "headers": {"Idempotency-Key": action.id},
+                "body": {
+                    **action.payload_json,
+                    "entry_source": "AI_ASSISTED",
+                    "ai_run_id": action.run_id,
+                },
+            },
         }
 
-    exp = action.expires_at
-    exp_aware = exp if exp.tzinfo is not None else exp.replace(tzinfo=current.tzinfo)
-    if current > exp_aware:
-        action.status = "EXPIRED"
-        action.resolved_at = current
-        session.flush()
+    # Not transitioned: check atomic expiry transition before returning terminal replay status
+    exp_res = cast(
+        CursorResult[Any],
+        session.execute(
+            update(AiPendingAction)
+            .where(
+                AiPendingAction.id == action_id,
+                AiPendingAction.user_id == acting_user_id,
+                AiPendingAction.status == "PENDING",
+                AiPendingAction.expires_at < current,
+            )
+            .values(status="EXPIRED", resolved_at=current)
+            .execution_options(synchronize_session=False)
+        ),
+    )
+    session.flush()
+    session.refresh(action)
+    if exp_res.rowcount == 1 or action.status == "EXPIRED":
         return {
             "id": action.id,
             "status": "EXPIRED",
             "commit_instruction": None,
         }
 
-    norm_dec = decision.strip().upper()
-    if norm_dec not in {"CONFIRMED", "REJECTED"}:
-        raise ValueError("Decision must be CONFIRMED or REJECTED.")
-
-    action.status = norm_dec
-    action.resolved_at = current
-    session.flush()
-
-    if norm_dec == "REJECTED":
-        return {
-            "id": action.id,
-            "status": "REJECTED",
-            "phase1_untouched": True,
-            "commit_instruction": None,
-        }
-
-    # Browser/UI commits via standard Phase 1 endpoint with Idempotency-Key & AI provenance headers/body
     return {
         "id": action.id,
-        "status": "CONFIRMED",
-        "commit_instruction": {
-            "method": action.target_method,
-            "path": action.target_path,
-            "headers": {"Idempotency-Key": action.id},
-            "body": {
-                **action.payload_json,
-                "entry_source": "AI_ASSISTED",
-                "ai_run_id": action.run_id,
-            },
-        },
+        "status": action.status,
+        "idempotent_replay": True,
+        "commit_instruction": None,
     }

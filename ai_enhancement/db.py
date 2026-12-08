@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    event,
 )
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -140,11 +141,33 @@ class AiEvalRun(AiBase):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class AiJtiSeen(AiBase):
+    """Ingress replay-protection table for short-lived delegation JWT JTIs (D-51)."""
+
+    __tablename__ = "ai_jti_seen"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    exp: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 def build_ai_engine(url: str | None = None) -> Engine:
     """Create SQLAlchemy engine for Stage 2 AI DB."""
     db_url = url or get_ai_settings().ai_database_url
-    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
-    return create_engine(db_url, connect_args=connect_args, future=True)
+    is_sqlite = db_url.startswith("sqlite")
+    connect_args: dict[str, Any] = {"check_same_thread": False, "timeout": 30} if is_sqlite else {}
+    engine = create_engine(db_url, connect_args=connect_args, future=True)
+    if is_sqlite:
+
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragma(dbapi_conn: Any, _: Any) -> None:
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA busy_timeout=30000")
+            if ":memory:" not in db_url:
+                cur.execute("PRAGMA journal_mode=WAL")
+            cur.close()
+
+    return engine
 
 
 def init_ai_db(engine: Engine) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -32,6 +33,9 @@ class DelegationContext:
     entity_type: str | None = None
     entity_id: str | None = None
     roles: tuple[str, ...] = ()
+    feature_key: str | None = None
+    jti: str = ""
+    exp: int = 0
     raw_token: str | None = None
 
 
@@ -40,7 +44,7 @@ def decode_delegation_token(
     *,
     secret: str | None = None,
 ) -> DelegationContext:
-    """Decode and validate an HS256 X-Delegation JWT (exp <= 60s, docs/12 §3)."""
+    """Decode and validate an HS256 X-Delegation JWT (exp <= 60s, docs/12 §3, D-54)."""
     eff_secret = secret if secret is not None else get_ai_settings().delegation_jwt_secret
     if not eff_secret:
         raise Phase1ClientError(401, "missing_delegation_secret")
@@ -58,12 +62,23 @@ def decode_delegation_token(
 
     raw_ctx = payload.get("ctx")
     ctx: dict[str, Any] = raw_ctx if isinstance(raw_ctx, dict) else {}
+    raw_roles = payload.get("roles")
+    roles: tuple[str, ...] = ()
+    if isinstance(raw_roles, list):
+        roles = tuple(sorted({str(r).strip().upper() for r in raw_roles if str(r).strip()}))
+    raw_fk = payload.get("feature_key")
+    feature_key = str(raw_fk).strip() if isinstance(raw_fk, str) and raw_fk.strip() else None
+
     return DelegationContext(
         user_id=int(payload["sub"]),
         run_id=str(payload["run_id"]),
         slot=str(ctx.get("slot") or "unknown"),
         entity_type=str(ctx["entity_type"]) if ctx.get("entity_type") else None,
         entity_id=str(ctx["entity_id"]) if ctx.get("entity_id") else None,
+        roles=roles,
+        feature_key=feature_key,
+        jti=str(payload["jti"]),
+        exp=int(payload["exp"]),
         raw_token=token,
     )
 
@@ -77,6 +92,8 @@ def mint_test_delegation_token(
     ttl_seconds: int = 60,
     entity_type: str | None = None,
     entity_id: str | None = None,
+    roles: Sequence[str] | None = None,
+    feature_key: str | None = None,
 ) -> str:
     """Helper used in tests/local harnesses to mint a compliant <=60s delegation JWT."""
     bounded_ttl = max(1, min(ttl_seconds, 60))
@@ -86,7 +103,7 @@ def mint_test_delegation_token(
         ctx["entity_type"] = entity_type
     if entity_id:
         ctx["entity_id"] = entity_id
-    payload = {
+    payload: dict[str, Any] = {
         "iss": "phase1",
         "aud": "ai-gateway",
         "sub": str(user_id),
@@ -96,6 +113,10 @@ def mint_test_delegation_token(
         "run_id": run_id or str(uuid.uuid4()),
         "ctx": ctx,
     }
+    if roles is not None:
+        payload["roles"] = sorted({str(r).strip().upper() for r in roles if str(r).strip()})
+    if feature_key is not None and feature_key.strip():
+        payload["feature_key"] = feature_key.strip()
     return jwt.encode(payload, secret, algorithm="HS256")
 
 

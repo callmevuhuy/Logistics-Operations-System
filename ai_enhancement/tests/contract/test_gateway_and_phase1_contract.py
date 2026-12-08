@@ -99,36 +99,60 @@ def test_gateway_slots_delegation_pending_action_and_maa05_e2e(
 
         run_uuid = "11111111-2222-4333-8444-555555555555"
         tok = mint_test_delegation_token(
-            secret=secret, user_id=7, slot="request.detail.assist", run_id=run_uuid
+            secret=secret,
+            user_id=7,
+            slot="request.detail.assist",
+            run_id=run_uuid,
+            roles=("SAL",),
+            feature_key="ai.waa-01.enabled",
         )
 
         # 1. Request assist slot creates trace + A1 pending_action cleanly
         slot_resp = client.get(
-            "/slots/request.detail.assist?entity_id=1&roles=SAL",
+            "/slots/request.detail.assist?entity_id=1",
             headers={"X-Delegation": tok},
         )
         assert slot_resp.status_code == 200
         assert f'data-ai-run-id="{run_uuid}"' in slot_resp.text
         assert "Chờ SAL xác nhận" in slot_resp.text
 
-        # 2. Dashboard brief + NL ask slots
-        dash_tok = mint_test_delegation_token(secret=secret, user_id=7, slot="dashboard.brief")
+        # 2. Dashboard brief + NL ask slots (each ingress call uses its own fresh JTI)
+        dash_tok = mint_test_delegation_token(
+            secret=secret,
+            user_id=7,
+            slot="dashboard.brief",
+            roles=("MGR",),
+            feature_key="ai.maa-02.enabled",
+        )
         assert (
             "4,500,000"
-            in client.get(
-                "/slots/dashboard.brief?roles=MGR", headers={"X-Delegation": dash_tok}
-            ).text
+            in client.get("/slots/dashboard.brief", headers={"X-Delegation": dash_tok}).text
+        )
+        ask_tok = mint_test_delegation_token(
+            secret=secret,
+            user_id=7,
+            slot="dashboard.ask",
+            roles=("MGR",),
+            feature_key="ai.maa-01.enabled",
         )
         ask_resp = client.get(
-            "/slots/dashboard.ask?roles=MGR&question=Tổng công nợ còn phải thu?",
-            headers={"X-Delegation": dash_tok},
+            "/slots/dashboard.ask?question=Tổng công nợ còn phải thu?",
+            headers={"X-Delegation": ask_tok},
         )
         assert ask_resp.status_code == 200 and "4,500,000" in ask_resp.text
 
         # 3. Record feedback bound to run_id
+        fb_tok = mint_test_delegation_token(
+            secret=secret,
+            user_id=7,
+            slot="request.detail.assist",
+            run_id=run_uuid,
+            roles=("SAL",),
+            feature_key="ai.enabled",
+        )
         fb = client.post(
             "/feedback",
-            headers={"X-Delegation": tok},
+            headers={"X-Delegation": fb_tok},
             json={
                 "ai_run_id": run_uuid,
                 "slot": "request.detail.assist",
@@ -156,17 +180,32 @@ def test_gateway_slots_delegation_pending_action_and_maa05_e2e(
             pa_id = run_res["pending_action_id"]
             assert pa_id is not None
 
+        res_tok = mint_test_delegation_token(
+            secret=secret,
+            user_id=7,
+            slot="request.detail.assist",
+            roles=("SAL",),
+            feature_key="ai.waa-01.enabled",
+        )
         res_confirm = client.post(
             f"/api/v1/pending-actions/{pa_id}/resolve",
-            json={"decision": "CONFIRMED", "acting_user_id": 7},
+            headers={"X-Delegation": res_tok},
+            json={"decision": "CONFIRMED"},
         )
         assert res_confirm.status_code == 200
         ci = res_confirm.json()["commit_instruction"]
         assert ci["headers"]["Idempotency-Key"] == pa_id
         assert ci["body"]["entry_source"] == "AI_ASSISTED"
 
-        # 5. MAA-05 telemetry summary reflects runs & feedback accurately
-        summary = client.get("/api/v1/maa-05/summary").json()
+        # 5. MAA-05 telemetry summary reflects runs & feedback accurately (requires MGR/ADM)
+        mgr_tok = mint_test_delegation_token(
+            secret=secret,
+            user_id=7,
+            slot="dashboard.brief",
+            roles=("MGR",),
+            feature_key="ai.maa-05.enabled",
+        )
+        summary = client.get("/api/v1/maa-05/summary", headers={"X-Delegation": mgr_tok}).json()
         assert summary["total_runs"] >= 4
         assert summary["total_feedback"] == 1
         assert summary["by_requirement"]["WAA-01"]["accepted"] == 1

@@ -697,6 +697,8 @@ def issue_delegation_token_for_human(
         ctx=ctx,
         run_id=effective_run_id,
         ttl_seconds=ttl_seconds,
+        roles=[r.value for r in actor.roles],
+        feature_key=ai_feature_key,
     )
     return token, ttl_seconds, effective_run_id
 

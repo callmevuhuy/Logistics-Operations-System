@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
 from jsonschema import Draft202012Validator
 
 from ai_enhancement.agents.registry import TOOL_REGISTRY, WORKFLOW_ALLOWLISTS
+from ai_enhancement.pii_masker import redact_secrets
+
+logger = logging.getLogger(__name__)
 
 ToolHandler = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -65,4 +69,10 @@ def dispatch_tool(
     try:
         return handler(arguments)
     except Exception as exc:  # pragma: no cover - defensive runtime shield
-        return tool_failure("tool_execution_error", str(exc)[:200], retryable=True)
+        logger.warning(
+            "Tool '%s' failed (%s): %s",
+            tool_name,
+            type(exc).__name__,
+            redact_secrets(str(exc))[:200],
+        )
+        return tool_failure("tool_execution_error", "Tool execution failed.", retryable=True)
