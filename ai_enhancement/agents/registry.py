@@ -44,6 +44,17 @@ WORKFLOW_ALLOWLISTS: dict[str, frozenset[str]] = {
             "run_invariant_checks",
         }
     ),
+    "WAA-06": frozenset(
+        {
+            "find_order_by_code",
+            "get_order_balance",
+            "list_order_surcharges",
+            "lookup_policy_rag",
+            "get_dashboard_snapshot",
+            "list_bookings",
+            "propose_pending_action",
+        }
+    ),
 }
 
 TOOL_REGISTRY: dict[str, ToolSpec] = {
@@ -203,7 +214,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
         name="propose_pending_action",
         description="Create A1 pending_action draft in AI DB awaiting human confirmation (never writes Phase 1 DB).",
         read_only=True,
-        allowed_roles=frozenset({"SAL", "DSP", "MGR"}),
+        allowed_roles=frozenset({"SAL", "DSP", "FIN", "MGR"}),
         schema={
             "type": "object",
             "properties": {
@@ -213,6 +224,61 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
                 "preview": {"type": "object"},
             },
             "required": ["target_method", "target_path", "payload_json", "preview"],
+            "additionalProperties": False,
+        },
+    ),
+    "find_order_by_code": ToolSpec(
+        name="find_order_by_code",
+        description="Look up a Phase 1 order ID and status by exact order code (e.g. ORD-000003).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "pattern": r"^ORD-(?:\d{6}|\d{4}-\d{3,6})$",
+                }
+            },
+            "required": ["code"],
+            "additionalProperties": False,
+        },
+    ),
+    "get_order_balance": ToolSpec(
+        name="get_order_balance",
+        description="Read order receivable, collected_total, outstanding (integer VND), due_date, and overdue flag.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"order_id": {"type": "integer", "minimum": 1}},
+            "required": ["order_id"],
+            "additionalProperties": False,
+        },
+    ),
+    "list_order_surcharges": ToolSpec(
+        name="list_order_surcharges",
+        description="Read surcharges attached to an order (amounts in integer VND, statuses, masked reasons).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"order_id": {"type": "integer", "minimum": 1}},
+            "required": ["order_id"],
+            "additionalProperties": False,
+        },
+    ),
+    "list_bookings": ToolSpec(
+        name="list_bookings",
+        description="Read vehicle/driver booking schedule records from Phase 1.",
+        read_only=True,
+        allowed_roles=frozenset({"DSP", "SAL", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {
+                "vehicle_id": {"type": "integer", "minimum": 1},
+                "page_size": {"type": "integer", "minimum": 1, "maximum": 50},
+            },
             "additionalProperties": False,
         },
     ),

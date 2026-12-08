@@ -34,6 +34,7 @@ package-dir = {"ai_enhancement" = "."}
 packages = [
     "ai_enhancement",
     "ai_enhancement.agents",
+    "ai_enhancement.agents.react",
     "ai_enhancement.analytics",
     "ai_enhancement.anomaly",
     "ai_enhancement.demo",

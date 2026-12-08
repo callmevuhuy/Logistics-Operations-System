@@ -321,6 +321,34 @@
       <button type="submit" class="btn-ai">✨ Hỏi AI</button>
     </form>
     <div id="ai-ask-result" class="ai-drawer" style="display:none;"></div>
+
+    {% if 'SAL' in roles or 'FIN' in roles or 'MGR' in roles %}
+    <div class="card-muted" style="margin-top:18px;border-color:var(--ai-border);background:#f8fafc;">
+      <h3 style="color:#1e3a8a;margin-bottom:6px;">🤖 Trợ lý Điều tra Đa bước (WAA-06 Dynamic Bounded ReAct Agent)</h3>
+      <p class="text-subtle" style="margin-bottom:10px;">
+        Chạy theo từng bước (<code>D-53</code>, cấp JWT mới ≤ 60 giây mỗi bước, chỉ đọc A0 + đề xuất A1).
+        Hỗ trợ <strong>Gemini FC</strong> (online Function Calling), <strong>Heuristic</strong> (offline fallback) và <strong>Replay</strong> (demo ổn định).
+      </p>
+      <div class="prompt-chips" style="margin-bottom:8px;">
+        <button type="button" class="prompt-chip" data-waa06-preset="Kiểm tra đơn ORD-000003, đối chiếu quy định phụ phí liên quan và quét luôn cảnh báo rủi ro công nợ">🔎 Kiểm tra ORD-000003 + Phụ phí + Công nợ</button>
+        <button type="button" class="prompt-chip" data-waa06-preset="Kiểm tra đơn ORD-000001, xem công nợ và đề xuất nháp nhắc thanh toán nếu còn nợ">📝 Kiểm tra ORD-000001 + Đề xuất A1</button>
+        <button type="button" class="prompt-chip" data-waa06-preset="Tổng quan công nợ toàn hệ thống và quy định xử lý phụ phí POL-FIN-001">📊 Tổng quan Dashboard + Quy định</button>
+      </div>
+      <div class="inline-form">
+        <select id="waa06-mode" style="width:auto;min-width:190px;">
+          <option value="auto">Tự động (Gemini FC / Heuristic)</option>
+          <option value="heuristic">Heuristic (Offline)</option>
+          <option value="replay">Replay (Demo ổn định)</option>
+        </select>
+        <input id="waa06-goal" type="text" value="Kiểm tra đơn ORD-000003, đối chiếu quy định phụ phí liên quan và quét luôn cảnh báo rủi ro công nợ" placeholder="Nhập yêu cầu điều tra nhiều vế...">
+        <button type="button" id="btn-waa06-start" class="btn-ai">▶ Bắt đầu Điều tra</button>
+        <button type="button" id="btn-waa06-stop" class="btn btn-sm" style="display:none;">⏹ Dừng</button>
+      </div>
+      <div id="waa06-status-bar" class="text-subtle" style="margin-top:8px;display:none;"></div>
+      <div id="waa06-trace-box" style="margin-top:8px;"></div>
+      <div id="waa06-answer-box" class="ai-drawer" style="display:none;margin-top:8px;"></div>
+    </div>
+    {% endif %}
   </div>
   {% endif %}
 </section>

@@ -843,6 +843,132 @@
       });
   });
 
+  /* P4.4: WAA-06 Step-driven Investigation Agent UI (live streaming steps, Stop button, CSRF-protected) */
+  (function initWaa06Panel() {
+    var startBtn = document.getElementById("btn-waa06-start");
+    var stopBtn = document.getElementById("btn-waa06-stop");
+    var goalInput = document.getElementById("waa06-goal");
+    var modeSel = document.getElementById("waa06-mode");
+    var statusBar = document.getElementById("waa06-status-bar");
+    var traceBox = document.getElementById("waa06-trace-box");
+    var answerBox = document.getElementById("waa06-answer-box");
+    if (!startBtn || !goalInput) return;
+
+    var activeRunId = null;
+    var cancelled = false;
+
+    function getCsrf() {
+      var m = document.cookie.match(/(?:^|;\s*)los_csrf=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : "";
+    }
+
+    document.querySelectorAll("[data-waa06-preset]").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        goalInput.value = chip.getAttribute("data-waa06-preset") || "";
+      });
+    });
+
+    if (stopBtn) {
+      stopBtn.addEventListener("click", function () {
+        cancelled = true;
+        if (activeRunId) {
+          fetch("/ui/ai/agent/" + encodeURIComponent(activeRunId) + "/cancel", {
+            method: "POST",
+            headers: { "X-CSRF-Token": getCsrf() }
+          }).catch(function () {});
+        }
+      });
+    }
+
+    startBtn.addEventListener("click", function () {
+      var goal = goalInput.value.trim();
+      if (goal.length < 3) return;
+      var mode = modeSel ? modeSel.value : "auto";
+      cancelled = false;
+      activeRunId = null;
+      startBtn.disabled = true;
+      if (stopBtn) stopBtn.style.display = "inline-block";
+      if (statusBar) {
+        statusBar.style.display = "block";
+        statusBar.textContent = "Đang khởi tạo phiên điều tra WAA-06...";
+      }
+      if (traceBox) traceBox.innerHTML = "";
+      if (answerBox) {
+        answerBox.style.display = "none";
+        answerBox.textContent = "";
+      }
+      var t0 = Date.now();
+
+      fetch("/ui/ai/agent/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrf() },
+        body: JSON.stringify({ goal: goal, planner_mode: mode })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.data || !res.data.run_id) {
+            throw new Error((res.data && (res.data.message || res.data.reason)) || "WAA-06 không khả dụng (kiểm tra cờ ai.waa-06.enabled).");
+          }
+          activeRunId = res.data.run_id;
+          if (res.data.status === "COMPLETED") {
+            if (answerBox) {
+              answerBox.style.display = "block";
+              answerBox.textContent = res.data.final_answer || "";
+            }
+            if (statusBar) statusBar.textContent = "Hoàn tất (" + (res.data.outcome || "done") + ").";
+            return null;
+          }
+
+          var stepNo = 1;
+          var maxSteps = res.data.max_steps || 8;
+          function nextStep() {
+            if (cancelled || stepNo > maxSteps + 2) {
+              if (statusBar) statusBar.textContent = "Đã dừng theo yêu cầu người dùng.";
+              return Promise.resolve();
+            }
+            var elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+            if (statusBar) {
+              statusBar.textContent = "Planner: " + (res.data.planner_label || mode) + " · Đang chạy bước " + stepNo + "/" + maxSteps + " (" + elapsed + "s)...";
+            }
+            return fetch("/ui/ai/agent/" + encodeURIComponent(activeRunId) + "/advance", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrf() },
+              body: JSON.stringify({ expected_step_no: stepNo })
+            })
+              .then(function (r2) { return r2.json().then(function (d2) { return { ok: r2.ok, data: d2 }; }); })
+              .then(function (stepRes) {
+                if (!stepRes.ok || !stepRes.data) {
+                  throw new Error("Lỗi khi chạy bước " + stepNo);
+                }
+                var d = stepRes.data;
+                if (traceBox && d.trace_html) traceBox.innerHTML = d.trace_html;
+                var sec = ((Date.now() - t0) / 1000).toFixed(1);
+                if (statusBar) {
+                  statusBar.textContent = "Planner: " + (d.planner_label || d.planner) + " · Bước: " + d.step_count + "/" + d.max_steps + " · Trạng thái: " + (d.outcome || d.status) + " · " + sec + "s";
+                }
+                if (d.status === "COMPLETED" || d.status === "CANCELLED" || d.status === "FAILED") {
+                  if (answerBox && d.final_answer) {
+                    answerBox.style.display = "block";
+                    answerBox.textContent = d.final_answer;
+                  }
+                  return;
+                }
+                stepNo += 1;
+                return nextStep();
+              });
+          }
+          return nextStep();
+        })
+        .catch(function (err) {
+          if (statusBar) statusBar.textContent = "Lỗi: " + (err && err.message ? err.message : "Không thể chạy WAA-06.");
+        })
+        .finally(function () {
+          startBtn.disabled = false;
+          if (stopBtn) stopBtn.style.display = "none";
+        });
+    });
+  })();
+
   /* Auto-select first available tab */
   var firstTab = workspace.querySelector(".tab-btn");
   if (firstTab) {

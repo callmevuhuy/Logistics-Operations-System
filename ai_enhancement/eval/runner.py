@@ -604,6 +604,9 @@ def run_full_evaluation(
         cards.append(
             f"| `{rid}` | {rid[:3]} | {lvl} | Deterministic offline rule engine | Masked (`D-35`) | {'PASS' if r['passed'] else 'FAIL'} (`{r['metrics']}`) |"
         )
+    cards.append(
+        "| `WAA-06` | WAA | A0/A1 | Heuristic planner (`rule`) + Replay (`D-50`) | Masked (`D-35`) + untrusted data framing | See `evaluation_report_waa06.md` (`IN_EVAL`) |"
+    )
     (output_dir / "model_cards.md").write_text("\n".join(cards) + "\n", encoding="utf-8")
 
     return {

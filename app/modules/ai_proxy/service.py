@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
-from app.core.permissions import Actor, ActorType
+from app.core.permissions import Actor, ActorType, RoleCode
 from app.modules.admin import service as admin_service
 from app.modules.ai_proxy.schemas import (
+    AgentAdvancePayload,
+    AgentStartPayload,
     AiFeedbackPayload,
     AiFeedbackResult,
     PendingActionResolvePayload,
@@ -75,6 +77,7 @@ ALLOWED_AI_SLOTS: dict[str, tuple[str, ...]] = {
         "ai.maa-02.enabled",
         "ai.maa-05.enabled",
     ),
+    "agent.investigate": ("ai.waa-06.enabled",),
 }
 
 _SLOT_ALLOWED_TAGS: set[str] = {
@@ -396,3 +399,126 @@ def resolve_pending_action_proxy(
         idempotent_replay=bool(body.get("idempotent_replay")),
         commit_instruction=body.get("commit_instruction"),
     )
+
+
+_WAA06_ALLOWED_ROLES = frozenset({RoleCode.SAL, RoleCode.FIN, RoleCode.MGR})
+
+
+def _require_waa06_proxy_access(session: Session, actor: Actor) -> str:
+    """Enforce SAL/FIN/MGR role + ai.enabled + ai.waa-06.enabled before calling gateway (D-50)."""
+    if actor.actor_type != ActorType.HUMAN or actor.user_id is None:
+        raise ForbiddenError("WAA-06 requires an authenticated human session.")
+    if not (actor.roles & _WAA06_ALLOWED_ROLES):
+        raise ForbiddenError("WAA-06 investigation agent is restricted to SAL, FIN, and MGR.")
+    if not admin_service.is_feature_enabled_for_actor(session, key="ai.enabled", actor=actor):
+        raise ForbiddenError("AI assistance is disabled globally.", code="feature_disabled")
+    if not admin_service.is_feature_enabled_for_actor(
+        session, key="ai.waa-06.enabled", actor=actor
+    ):
+        raise ForbiddenError("WAA-06 is disabled.", code="feature_disabled")
+    gateway_url = get_settings().ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        raise ForbiddenError("AI gateway is not configured.", code="ai_unavailable")
+    return gateway_url
+
+
+def start_agent_run_proxy(
+    session: Session,
+    *,
+    actor: Actor,
+    payload: AgentStartPayload,
+) -> dict[str, object]:
+    """Start a step-driven WAA-06 agent run with fresh <=60s delegation JWT (D-53)."""
+    gateway_url = _require_waa06_proxy_access(session, actor)
+    token, _, run_id = admin_service.issue_delegation_token_for_human(
+        session,
+        actor=actor,
+        ai_feature_key="ai.waa-06.enabled",
+        run_id=None,
+        ttl_seconds=60,
+        ctx={"slot": "agent.investigate"},
+    )
+    try:
+        resp = httpx.post(
+            f"{gateway_url}/api/v1/agent-runs",
+            json=payload.model_dump(exclude_none=True),
+            headers={"X-Delegation": token, "X-AI-Run-ID": run_id, "Accept": "application/json"},
+            timeout=15.0,
+        )
+    except httpx.HTTPError:
+        return {"status": "UNAVAILABLE", "reason": "ai_unavailable"}
+    if resp.status_code == 403:
+        raise ForbiddenError("Not authorized to start WAA-06 agent run.")
+    if resp.status_code != 200:
+        return {"status": "UNAVAILABLE", "reason": "ai_unavailable"}
+    return dict(resp.json())
+
+
+def advance_agent_run_proxy(
+    session: Session,
+    *,
+    actor: Actor,
+    run_id: str,
+    payload: AgentAdvancePayload,
+) -> dict[str, object]:
+    """Advance one step of WAA-06 with a brand-new <=60s delegation JWT (D-53)."""
+    gateway_url = _require_waa06_proxy_access(session, actor)
+    token, _, _ = admin_service.issue_delegation_token_for_human(
+        session,
+        actor=actor,
+        ai_feature_key="ai.waa-06.enabled",
+        run_id=run_id,
+        ttl_seconds=60,
+        ctx={"slot": "agent.investigate", "entity_id": run_id[:64]},
+    )
+    try:
+        resp = httpx.post(
+            f"{gateway_url}/api/v1/agent-runs/{run_id}/advance",
+            json={"expected_step_no": payload.expected_step_no},
+            headers={"X-Delegation": token, "X-AI-Run-ID": run_id, "Accept": "application/json"},
+            timeout=25.0,
+        )
+    except httpx.HTTPError:
+        return {"status": "UNAVAILABLE", "reason": "ai_unavailable"}
+    if resp.status_code == 403:
+        raise ForbiddenError("Not authorized to advance this agent run.")
+    if resp.status_code == 404:
+        raise NotFoundError("Agent run not found.")
+    if resp.status_code != 200:
+        return {"status": "UNAVAILABLE", "reason": "ai_unavailable"}
+    data = dict(resp.json())
+    if "trace_html" in data and isinstance(data["trace_html"], str):
+        data["trace_html"] = sanitize_ai_fragment(data["trace_html"])
+    return data
+
+
+def cancel_agent_run_proxy(
+    session: Session,
+    *,
+    actor: Actor,
+    run_id: str,
+) -> dict[str, object]:
+    """Cancel an in-progress WAA-06 run via gateway with fresh delegation JWT."""
+    gateway_url = _require_waa06_proxy_access(session, actor)
+    token, _, _ = admin_service.issue_delegation_token_for_human(
+        session,
+        actor=actor,
+        ai_feature_key="ai.waa-06.enabled",
+        run_id=run_id,
+        ttl_seconds=60,
+        ctx={"slot": "agent.investigate", "entity_id": run_id[:64]},
+    )
+    try:
+        resp = httpx.post(
+            f"{gateway_url}/api/v1/agent-runs/{run_id}/cancel",
+            headers={"X-Delegation": token, "X-AI-Run-ID": run_id, "Accept": "application/json"},
+            timeout=10.0,
+        )
+    except httpx.HTTPError:
+        return {"status": "UNAVAILABLE", "reason": "ai_unavailable"}
+    if resp.status_code != 200:
+        return {"status": "UNAVAILABLE", "reason": "ai_unavailable"}
+    data = dict(resp.json())
+    if "trace_html" in data and isinstance(data["trace_html"], str):
+        data["trace_html"] = sanitize_ai_fragment(data["trace_html"])
+    return data

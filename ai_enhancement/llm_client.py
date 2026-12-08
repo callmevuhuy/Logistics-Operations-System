@@ -628,6 +628,145 @@ class LLMClient:
                 circuit_open=self.circuit_breaker.is_open(),
             )
 
+    def generate_function_call(
+        self,
+        *,
+        raw_goal: str,
+        prompt: str,
+        tool_declarations: list[dict[str, Any]],
+        max_output_tokens: int = 512,
+    ) -> tuple[dict[str, Any], LLMCallMeta]:
+        """Invoke Gemini Function Calling (temperature=0) with masking, breaker, budget & failover (D-50)."""
+        if contains_injection_or_safety_risk(raw_goal):
+            return {"kind": "give_up", "reason": "safety_blocked"}, LLMCallMeta(
+                backend="rule", fallback_used=True, fallback_reason="safety_blocked"
+            )
+        if self.backend != "gemini":
+            return {"kind": "give_up", "reason": "rule_backend_configured"}, LLMCallMeta(
+                backend="rule", fallback_used=True, fallback_reason="rule_backend_configured"
+            )
+        if self.circuit_breaker.is_open():
+            return {"kind": "give_up", "reason": "circuit_breaker_open"}, LLMCallMeta(
+                backend="rule",
+                model=self.model,
+                fallback_used=True,
+                fallback_reason="circuit_breaker_open",
+                circuit_open=True,
+            )
+        if not self.token_budget.can_spend(1200):
+            return {"kind": "give_up", "reason": "daily_token_budget_exceeded"}, LLMCallMeta(
+                backend="rule",
+                model=self.model,
+                fallback_used=True,
+                fallback_reason="daily_token_budget_exceeded",
+            )
+
+        masked_prompt = mask_pii_for_llm(prompt).masked_text
+        started = time.perf_counter()
+        try:
+            from google.genai import types
+
+            fn_decls: list[Any] = []
+            for td in tool_declarations:
+                params_schema = to_gemini_openapi_schema(td["parameters"])
+                fn_decls.append(
+                    types.FunctionDeclaration(
+                        name=str(td["name"]),
+                        description=str(td["description"])[:300],
+                        parameters=types.Schema.model_validate(params_schema),
+                    )
+                )
+            tools_arg = [types.Tool(function_declarations=fn_decls)] if fn_decls else None
+            cfg = types.GenerateContentConfig(
+                temperature=0.0,
+                max_output_tokens=max_output_tokens,
+                tools=tools_arg,
+                thinking_config=_default_thinking_config(self.model, minimal=True),
+            )
+            resp = self._generate_with_failover(masked_prompt, cfg)
+            in_tok, out_tok = _extract_usage(resp)
+            self.token_budget.add(in_tok + out_tok)
+            elapsed = (time.perf_counter() - started) * 1000.0
+
+            candidates = getattr(resp, "candidates", None) or []
+            parts = []
+            if candidates:
+                content = getattr(candidates[0], "content", None)
+                parts = list(getattr(content, "parts", None) or [])
+
+            for part in parts:
+                fc = getattr(part, "function_call", None)
+                if fc is not None and getattr(fc, "name", None):
+                    raw_args = getattr(fc, "args", None) or {}
+                    args_dict = dict(raw_args) if isinstance(raw_args, dict) else {}
+                    self.circuit_breaker.record_success()
+                    return (
+                        {
+                            "kind": "call_tool",
+                            "tool": str(fc.name),
+                            "args": args_dict,
+                            "rationale": f"Gemini FC chọn gọi {fc.name}",
+                        },
+                        LLMCallMeta(
+                            backend="gemini",
+                            model=self.model,
+                            latency_ms=elapsed,
+                            input_tokens=in_tok,
+                            output_tokens=out_tok,
+                        ),
+                    )
+
+            text_parts = [str(getattr(p, "text", "") or "").strip() for p in parts]
+            final_text = (
+                " ".join(t for t in text_parts if t).strip()
+                or str(getattr(resp, "text", "") or "").strip()
+            )
+            if final_text:
+                self.circuit_breaker.record_success()
+                return (
+                    {
+                        "kind": "final",
+                        "draft_answer": final_text,
+                        "rationale": "Gemini FC đã đủ dữ kiện để tổng hợp",
+                    },
+                    LLMCallMeta(
+                        backend="gemini",
+                        model=self.model,
+                        latency_ms=elapsed,
+                        input_tokens=in_tok,
+                        output_tokens=out_tok,
+                    ),
+                )
+
+            self.circuit_breaker.record_failure()
+            return (
+                {"kind": "give_up", "reason": "empty_function_call_response"},
+                LLMCallMeta(
+                    backend="gemini",
+                    model=self.model,
+                    latency_ms=elapsed,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    fallback_used=True,
+                    fallback_reason="empty_function_call_response",
+                ),
+            )
+        except Exception as exc:
+            self.circuit_breaker.record_failure()
+            elapsed = (time.perf_counter() - started) * 1000.0
+            reason = sanitize_error_reason(exc)
+            return (
+                {"kind": "give_up", "reason": reason},
+                LLMCallMeta(
+                    backend="gemini",
+                    model=self.model,
+                    latency_ms=elapsed,
+                    fallback_used=True,
+                    fallback_reason=reason,
+                    circuit_open=self.circuit_breaker.is_open(),
+                ),
+            )
+
 
 def probe_gemini_connection(
     *, model: str | None = None, client: Any | None = None

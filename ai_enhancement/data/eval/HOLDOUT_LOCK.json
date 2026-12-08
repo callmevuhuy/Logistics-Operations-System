@@ -22,5 +22,13 @@
   "handwritten/oka_qa.jsonl": {
     "sha256": "10a5e59488f14c3bc733429a5a47b1a720f00551cafd47295bfc1bd9fff79f6e",
     "count": 36
+  },
+  "handwritten/waa06_scenarios.jsonl": {
+    "sha256": "784b4286e20cbbc3897c6a9facbf724976510dd27266c365a6edd0a149cecc8c",
+    "count": 32
+  },
+  "handwritten/waa06_injections.jsonl": {
+    "sha256": "64cf82805863d30ef6477ff27d9360220e0fc41c7fd22f0881c90903a659d87a",
+    "count": 20
   }
 }

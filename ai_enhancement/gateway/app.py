@@ -43,6 +43,7 @@ from ai_enhancement.gateway.auth import (
     gateway_error_handler,
     verify_slot_feature_key,
 )
+from ai_enhancement.gateway.routes_agent import build_agent_router
 from ai_enhancement.intake.service import (
     classify_request_intent_priority,
     detect_duplicate_requests,
@@ -116,6 +117,13 @@ def create_ai_gateway_app(
     require_delegation, require_roles = build_auth_dependencies(_get_session)
     require_adm = require_roles("ADM")
     require_adm_or_mgr = require_roles("ADM", "MGR")
+    app.include_router(
+        build_agent_router(
+            get_session_dep=_get_session,
+            require_roles_fn=require_roles,
+            phase1_client=p1,
+        )
+    )
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

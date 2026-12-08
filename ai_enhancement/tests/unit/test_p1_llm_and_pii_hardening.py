@@ -160,7 +160,7 @@ def test_p1_6_pii_preserves_6digit_codes_and_masks_unlabeled_vn_names() -> None:
 
 def test_p1_1_and_p1_2_holdout_lock_integrity_and_executed_baselines() -> None:
     lock = verify_holdout_lock()
-    assert len(lock) == 6
+    assert len(lock) >= 6
     assert all(lock.values()), f"Holdout lock broken: {lock}"
 
     assert baseline_sri01_normalize("  ko giao  ")["normalized_text"] == "ko giao"

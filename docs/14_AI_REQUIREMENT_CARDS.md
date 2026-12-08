@@ -89,7 +89,7 @@ Acceptance evidence: <report ids, error analysis>
 | `WAA-01` | Request completion agent | Agent | A1 | **IN_EVAL (academic prototype, D-52)** | `ai.waa-01.enabled` | Pass `test` & `holdout`: `1.0` bounded tool sequence & `pending_action` |
 | `WAA-02` | Freight incident handling assistant | Agent | A1 | **IN_EVAL (academic prototype, D-52)** | `ai.waa-02.enabled` | Pass `test` & `holdout`: `1.0` `TPL-TRN-001` draft & human gate |
 | `WAA-05` | End-of-day reconciliation agent | Agent | A1 | **IN_EVAL (academic prototype, D-52)** | `ai.waa-05.enabled` | Pass `test` & `holdout`: `1.0` `I-1..I-6` discrepancy detection |
-| `WAA-06` | Dynamic bounded ReAct investigation agent | Agent | A0/A1 | **APPROVED (D-50) -> not started** | `ai.waa-06.enabled` (default off; roles SAL, FIN, MGR) | See card below; Gemini FC online, heuristic planner offline |
+| `WAA-06` | Dynamic bounded ReAct investigation agent | Agent | A0/A1 | **IN_EVAL (academic prototype, D-50)** | `ai.waa-06.enabled` (default off; roles SAL, FIN, MGR) | Evaluated on 32 locked scenarios + 20 observation injections (`evaluation_report_waa06.md`) |
 | `MAA-01` | Natural-language analytics over semantic layer | Analytics | A0 | **IN_EVAL (academic prototype, D-52)** | `ai.maa-01.enabled` | Pass `test` & `holdout`: `1.0` controlled `/metrics/{id}` mapping |
 | `MAA-02` | Morning operations briefing | Analytics | A0 | **IN_EVAL (academic prototype, D-52)** | `ai.maa-02.enabled` | Pass `test` & `holdout`: `1.0` role-scoped `/dashboard` briefing |
 | `MAA-05` | AI compliance & quality dashboard | Analytics | A0 | **IN_EVAL (academic prototype, D-52)** | `ai.maa-05.enabled` | Pass `test` & `holdout`: `injection_block_rate=1.0`, telemetry/registry live |

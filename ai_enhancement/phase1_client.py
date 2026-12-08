@@ -219,6 +219,22 @@ class Phase1ApiClient:
     def get_order(self, order_id: int, *, delegation_token: str | None = None) -> dict[str, Any]:
         return dict(self.get_json(f"/api/v1/orders/{order_id}", delegation_token=delegation_token))
 
+    def list_order_surcharges(
+        self, order_id: int, *, delegation_token: str | None = None
+    ) -> list[dict[str, Any]]:
+        res = self.get_json(
+            f"/api/v1/orders/{order_id}/surcharges", delegation_token=delegation_token
+        )
+        return list(res) if isinstance(res, list) else list(res.get("items", []))
+
+    def list_order_payments(
+        self, order_id: int, *, delegation_token: str | None = None
+    ) -> list[dict[str, Any]]:
+        res = self.get_json(
+            f"/api/v1/orders/{order_id}/payments", delegation_token=delegation_token
+        )
+        return list(res) if isinstance(res, list) else list(res.get("items", []))
+
     def list_orders(
         self, *, params: dict[str, Any] | None = None, delegation_token: str | None = None
     ) -> dict[str, Any]:

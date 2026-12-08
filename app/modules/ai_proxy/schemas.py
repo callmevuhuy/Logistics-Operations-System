@@ -29,3 +29,13 @@ class PendingActionResolveResult(BaseModel):
     idempotent_replay: bool = False
     commit_instruction: dict[str, object] | None = None
     reason: str | None = None
+
+
+class AgentStartPayload(BaseModel):
+    goal: str = Field(min_length=3, max_length=600)
+    planner_mode: Literal["auto", "gemini", "heuristic", "replay"] = "auto"
+    replay_id: str | None = Field(default=None, max_length=64)
+
+
+class AgentAdvancePayload(BaseModel):
+    expected_step_no: int = Field(ge=1, le=30)

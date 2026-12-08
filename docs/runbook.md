@@ -39,5 +39,20 @@
 
 ## 5. Incident Playbooks
 - **Trigger/Constraint 409 Spikes (`OVER_COLLECTION`, `STOCK_INSUFFICIENT`, `BOOKING_CONFLICT`):** Expected concurrency guard protection. Inspect `correlation_id` in JSON logs and `audit_log` / `idempotency_records`. Never disable PostgreSQL triggers or alter protected totals manually.
-- **Stage 2 Emergency Kill Switch (`H-05`):** ADM toggles `ai.enabled = false` immediately via `/internal/admin/feature-flags` or `PUT /api/v1/admin/feature-flags/ai.enabled`. Phase 1 core continues running offline.
+- **Stage 2 Emergency Kill Switch (`H-05`):** ADM toggles `ai.enabled = false` (or `ai.waa-06.enabled = false`) immediately via `/internal/admin/feature-flags` or `PUT /api/v1/admin/feature-flags/ai.enabled`. Phase 1 core continues running offline.
 - **Account Compromise:** ADM locks user via `/internal/admin/users` (immediately revokes active server-side sessions and delegation tokens); revoke any compromised `service_credentials` via `POST /api/v1/admin/service-credentials/{id}/revoke`.
+
+## 6. Stage 2 AI Gateway Operations (`D-51`, `D-55`)
+- **Single-port loopback architecture (`D-51`):** The Stage 2 gateway runs in its own virtualenv (`ai_enhancement/.venv`) bound **strictly to loopback (`127.0.0.1:8100`)** and is reached only via Phase 1's pure-HTTP proxy on port `8000`. `ai_enhancement/gateway/server.py` refuses non-loopback hosts unless `AI_ALLOW_NON_LOOPBACK=1` is explicitly set.
+- **1-command local demo launcher (outside `app/`):**
+  ```bash
+  python scripts/run_demo.py
+  ```
+- **Verify live Gemini models (`D-55`):**
+  ```bash
+  ./ai_enhancement/.venv/Scripts/python.exe ai_enhancement/scripts/probe_gemini.py
+  ```
+- **Security route inventory check:**
+  ```bash
+  ./ai_enhancement/.venv/Scripts/python.exe ai_enhancement/scripts/route_inventory.py
+  ```

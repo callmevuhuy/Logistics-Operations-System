@@ -1,0 +1,73 @@
+{
+  "replay_id": "ord_000003_investigation",
+  "description": "Recorded deterministic demo run for ORD-000003 balance, surcharges & policy check (Replay badge).",
+  "goal": "Kiểm tra đơn ORD-000003, đối chiếu quy định phụ phí liên quan và quét luôn cảnh báo rủi ro công nợ",
+  "steps": [
+    {
+      "tool": "find_order_by_code",
+      "args": {"code": "ORD-000003"},
+      "rationale": "Tra cứu mã đơn ORD-000003 trong Phase 1",
+      "observation": {
+        "tool": "find_order_by_code",
+        "ok": true,
+        "data": {"found": true, "order_id": 3, "code": "ORD-000003", "status": "IN_PROGRESS"},
+        "source": "replay",
+        "summary": "order_id=3 status=IN_PROGRESS"
+      }
+    },
+    {
+      "tool": "get_order_balance",
+      "args": {"order_id": 3},
+      "rationale": "Đọc công nợ và trạng thái quá hạn của đơn #3",
+      "observation": {
+        "tool": "get_order_balance",
+        "ok": true,
+        "data": {
+          "order_id": 3,
+          "code": "ORD-000003",
+          "status": "IN_PROGRESS",
+          "receivable": 4800000,
+          "collected_total": 2000000,
+          "outstanding": 2800000,
+          "due_date": "2026-12-01",
+          "is_overdue": true
+        },
+        "source": "replay",
+        "summary": "code=ORD-000003 receivable=4800000 collected=2000000 outstanding=2800000 overdue=True"
+      }
+    },
+    {
+      "tool": "list_order_surcharges",
+      "args": {"order_id": 3},
+      "rationale": "Kiểm tra danh sách phụ phí phát sinh trên đơn #3",
+      "observation": {
+        "tool": "list_order_surcharges",
+        "ok": true,
+        "data": {
+          "order_id": 3,
+          "approved_total": 300000,
+          "surcharges": [
+            {"code": "SUR-000003", "status": "APPROVED", "amount": 300000, "kind": "WAITING_FEE"}
+          ]
+        },
+        "source": "replay",
+        "summary": "count=1 approved_total=300000"
+      }
+    },
+    {
+      "tool": "lookup_policy_rag",
+      "args": {"question": "Quy định phê duyệt phụ phí và công nợ đơn hàng POL-FIN-001"},
+      "rationale": "Đối chiếu chính sách phụ phí và phải thu ACTIVE (OKA-01)",
+      "observation": {
+        "tool": "lookup_policy_rag",
+        "ok": true,
+        "data": {
+          "sufficient_evidence": true,
+          "citations": ["[POL-FIN-001 · v1.0 · §Phụ phí & Công nợ]"]
+        },
+        "source": "replay",
+        "summary": "citations=1 ([POL-FIN-001 · v1.0 · §Phụ phí & Công nợ])"
+      }
+    }
+  ]
+}

@@ -57,6 +57,7 @@ def _read_stored_eval_preview(artifacts_dir: Path = ARTIFACTS_DIR) -> str:
     """Read pre-computed evaluation markdown reports without executing eval synchronously (<500ms)."""
     sections: list[str] = []
     targets = (
+        ("WAA-06 Dynamic ReAct Agent (Baseline vs Heuristic vs Gemini FC)", artifacts_dir / "evaluation_report_waa06.md"),
         ("Hand-written Holdout (rule)", artifacts_dir / "evaluation_report_handwritten_rule.md"),
         (
             "Hand-written Holdout (gemini)",

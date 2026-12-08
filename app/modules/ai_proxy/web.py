@@ -10,6 +10,8 @@ from app.core.errors import AuthError
 from app.core.permissions import Actor
 from app.modules.ai_proxy import service as ai_proxy_service
 from app.modules.ai_proxy.schemas import (
+    AgentAdvancePayload,
+    AgentStartPayload,
     AiFeedbackPayload,
     AiFeedbackResult,
     PendingActionResolvePayload,
@@ -93,3 +95,58 @@ def web_ai_resolve_pending_action(
     return ai_proxy_service.resolve_pending_action_proxy(
         db, actor=actor, action_id=action_id, payload=payload
     )
+
+
+@router.post("/agent/start")
+def web_ai_agent_start(
+    request: Request,
+    payload: AgentStartPayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    raw_session = request.cookies.get(get_settings().session_cookie_name)
+    if not raw_session:
+        raise AuthError("Authentication required.")
+    actor, _ = resolve_session_actor(
+        db,
+        raw_session_token=raw_session,
+        csrf_header=request.headers.get("X-CSRF-Token"),
+        require_csrf=True,
+    )
+    return ai_proxy_service.start_agent_run_proxy(db, actor=actor, payload=payload)
+
+
+@router.post("/agent/{run_id}/advance")
+def web_ai_agent_advance(
+    run_id: str,
+    request: Request,
+    payload: AgentAdvancePayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    raw_session = request.cookies.get(get_settings().session_cookie_name)
+    if not raw_session:
+        raise AuthError("Authentication required.")
+    actor, _ = resolve_session_actor(
+        db,
+        raw_session_token=raw_session,
+        csrf_header=request.headers.get("X-CSRF-Token"),
+        require_csrf=True,
+    )
+    return ai_proxy_service.advance_agent_run_proxy(db, actor=actor, run_id=run_id, payload=payload)
+
+
+@router.post("/agent/{run_id}/cancel")
+def web_ai_agent_cancel(
+    run_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    raw_session = request.cookies.get(get_settings().session_cookie_name)
+    if not raw_session:
+        raise AuthError("Authentication required.")
+    actor, _ = resolve_session_actor(
+        db,
+        raw_session_token=raw_session,
+        csrf_header=request.headers.get("X-CSRF-Token"),
+        require_csrf=True,
+    )
+    return ai_proxy_service.cancel_agent_run_proxy(db, actor=actor, run_id=run_id)
