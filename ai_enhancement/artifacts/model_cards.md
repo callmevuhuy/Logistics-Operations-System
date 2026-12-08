@@ -1,9 +1,9 @@
-# Stage 2 Model & Prompt Cards (Academic Deliverable — 18 Approved Capabilities)
+# Stage 2 Model & Prompt Cards (Academic Prototype — 18+1 Capabilities)
 
-- **Dataset caveat (`Q-18`/`D-47`):** Trained/evaluated on deterministic synthetic & UAT datasets (`v1.0-synthetic`); real production deployment requires periodic drift review (`MAA-05`).
-- **Runtime Architecture (`D-46`/`D-49`):** Dual-Backend (`rule` offline deterministic + `gemini` Developer API with PII masking, OpenAPI schema validation, multi-hop failover, circuit breaker, & A0/A1 human confirmation).
+- **Known limitations (`Q-18`/`D-47`/`D-52`):** Academic prototype evaluated on synthetic datasets (`v1.0-synthetic`) plus locked hand-written Vietnamese holdouts (`HOLDOUT_LOCK.json`). No real historical operations data exists yet; not in production PILOT.
+- **Runtime Architecture (`D-46`/`D-49`/`D-55`):** Dual-Backend (`rule` offline deterministic + `gemini` Developer API default `gemini-3.5-flash-lite` with PII masking, OpenAPI schema validation, multi-hop failover, circuit breaker, & A0/A1 human confirmation).
 
-| ID | Group | Automation | Fallback (`rule`) | PII Policy | Eval Status |
+| ID | Group | Automation | Fallback (`rule`) | PII Policy | Synthetic Eval Status |
 |---|---|---|---|---|---|
 | `SRI-01` | SRI | A1 | Deterministic offline rule engine | Masked (`D-35`) | PASS (`{'id_integrity_rate': 1.0, 'normalization_rate': 1.0}`) |
 | `SRI-02` | SRI | A1 | Deterministic offline rule engine | Masked (`D-35`) | PASS (`{'accuracy': 1.0}`) |

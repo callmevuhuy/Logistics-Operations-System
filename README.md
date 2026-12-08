@@ -210,7 +210,7 @@ alembic upgrade head
 
 Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc lập `ai_enhancement/` (có môi trường ảo riêng `ai_enhancement/.venv` để Phase 1 không chứa bất kỳ thư viện AI/LLM nào) và kết nối với Phase 1 qua hợp đồng chuẩn tại [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md):
 
-- **Phạm vi đã triển khai & nghiệm thu (`D-45` — 18/28 chức năng AI ở trạng thái `IN_EVAL → PILOT`):**
+- **Phạm vi đã triển khai (`D-45`, `D-52` — 18/28 chức năng AI ở trạng thái `IN_EVAL` — academic prototype, giới hạn `Q-18` dữ liệu tổng hợp & holdout viết tay):**
   - *Tiếp nhận thông minh (`SRI-01..05`):* Chuẩn hóa bảo toàn định danh, phát hiện trùng lặp, phân loại dịch vụ/ý định/ưu tiên (`D-40`), trích xuất thực thể tiếng Việt cục bộ (`D-35`), sinh câu hỏi làm rõ theo `/completeness`.
   - *Trợ lý tri thức & SOP (`OKA-01, OKA-02, OKA-04`):* RAG cục bộ phân mảnh H2 + bundle SHA-256 + rollback nóng (`active_index.json`), lọc quyền `public/staff/mgr_admin`, giải xung đột `ACTIVE`/`SUPERSEDED`, trích dẫn `[DOC_ID §SECTION vX.Y]`, từ chối trung thực khi thiếu căn cứ.
   - *Kiểm tra chứng từ & bảng kê (`IDP-02, IDP-04`):* Đối chiếu cân nặng/tải trọng/odometer/chứng từ PDF và tóm tắt sự cố chống tự nhận trách nhiệm pháp lý.

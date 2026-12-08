@@ -268,9 +268,11 @@ def _is_transient_server_error(exc: Exception) -> bool:
     status = str(getattr(exc, "status", "") or "").upper()
     msg = str(exc).lower()
     return (
-        code in {500, 502, 503, 504}
-        or status in {"DEADLINE_EXCEEDED", "UNAVAILABLE", "INTERNAL"}
+        code in {429, 500, 502, 503, 504}
+        or status in {"DEADLINE_EXCEEDED", "UNAVAILABLE", "INTERNAL", "RESOURCE_EXHAUSTED"}
         or "deadline_exceeded" in msg
+        or "resource_exhausted" in msg
+        or "429" in msg
         or "504" in msg
         or "503" in msg
     )
@@ -466,7 +468,7 @@ class LLMClient:
 
         if self.circuit_breaker.is_open():
             return rule_fallback_fn(), LLMCallMeta(
-                backend="gemini",
+                backend="rule",
                 model=self.model,
                 fallback_used=True,
                 fallback_reason="circuit_breaker_open",
@@ -475,7 +477,7 @@ class LLMClient:
 
         if not self.token_budget.can_spend(1000):
             return rule_fallback_fn(), LLMCallMeta(
-                backend="gemini",
+                backend="rule",
                 model=self.model,
                 fallback_used=True,
                 fallback_reason="daily_token_budget_exceeded",

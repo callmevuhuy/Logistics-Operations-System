@@ -1,0 +1,26 @@
+{
+  "handwritten/sri_01_normalize.jsonl": {
+    "sha256": "64235a1407a8fb4d9110be6d8dfe1fc8547420d951eff38d0a1bf78020034d04",
+    "count": 30
+  },
+  "handwritten/sri_02_duplicates.jsonl": {
+    "sha256": "ca35902fbb6a91ed883e5be6327ead134cc807d8ebba33fc661dffc6150ad33c",
+    "count": 30
+  },
+  "handwritten/sri_03_classify.jsonl": {
+    "sha256": "4a2b53a89f56537a1e0fa5a66cf295bb50ef7e3a1e4eebef3303cc8ee870e270",
+    "count": 36
+  },
+  "handwritten/sri_04_extract.jsonl": {
+    "sha256": "9c883a33575ef608c6795bb1a6d94ca324cad9a850bfcab316b501deac1d7d05",
+    "count": 30
+  },
+  "handwritten/sri_05_clarify.jsonl": {
+    "sha256": "d332a2a19cb1fcb5338436171293c9b97880b9d6796dc5d8138a84c9824e0193",
+    "count": 30
+  },
+  "handwritten/oka_qa.jsonl": {
+    "sha256": "10a5e59488f14c3bc733429a5a47b1a720f00551cafd47295bfc1bd9fff79f6e",
+    "count": 36
+  }
+}

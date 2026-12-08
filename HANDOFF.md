@@ -1,13 +1,13 @@
 # HANDOFF — living state (overwrite each session; keep ≤1 page)
 
 Updated: 2026-12-08 by Antigravity
-Active milestone: **Phase 1 + Phase 1.1 + Stage 2 (`S0 → S8`) + Enterprise Web UI & Demo Workbench COMPLETE (`18/18 APPROVED capabilities in PILOT`)**
+Active milestone: **Phase 1 + Phase 1.1 + Stage 2 (`S0 → S8`, 18/18 academic prototype) + Stage 2 Overhaul IN PROGRESS**
 Last completed milestone: **Enterprise Web UI Overhaul, 100% Browser Stage 2 Demo Workbench (`demo.workbench`), `gemini-4-hydrogen` Default Model, Before-vs-After Demo Script & Deferred AI Report**
 Branch / commit / tag: `main` (tags `phase1-v1.0.0`, `stage2-v1.0.0`; Alembic head = `0012_ai_export_views`)
 
 ## Environment
 - **Phase 1 (`app/`):** Python 3.12 (`.venv`, zero AI/LLM packages) · PostgreSQL 16.16 (`logistics_ops`, `logistics_ops_test`, least-privilege `logistics_app`/`app_rw`/`app_ro_analytics`).
-- **Stage 2 (`ai_enhancement/`):** Isolated virtualenv (`ai_enhancement/.venv`) with `google-genai`, `jsonschema`, `fastapi`, `pypdf`, `nh3`, `sqlalchemy`; default offline `rule` backend + hardened `gemini` API backend (`D-49`, default model `gemini-4-hydrogen` with failover to `gemini-2.5-flash`).
+- **Stage 2 (`ai_enhancement/`):** Isolated virtualenv (`ai_enhancement/.venv`) with `google-genai`, `jsonschema`, `fastapi`, `pypdf`, `nh3`, `sqlalchemy`; default offline `rule` backend + hardened `gemini` API backend (`D-49`, `D-55`, default verified model `gemini-3.5-flash-lite` with failover to `gemini-3.5-flash`/`gemini-3.6-flash`). Known limitation (`Q-18`/`D-52`): academic prototype evaluated on synthetic + locked hand-written holdout data (no real production history yet).
 
 ## Delivered Summary
 - **Phase 1 + Phase 1.1:** 40/40 SRS stories, 50 tables, 32 triggers, 10 views (incl. `H-07` anonymized `ai_export_*`), `H-09` pure-HTTP AI UI proxy (`/ui/ai/slot/{slot}`, `/ui/ai/feedback`, incl. `demo.workbench`), attachment download RBAC, `/bookings`, full REST aliases & outbox events.

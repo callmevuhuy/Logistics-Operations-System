@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 
+from ai_enhancement.eval.handwritten_runner import evaluate_handwritten_holdout
 from ai_enhancement.eval.runner import run_full_evaluation
 
 
@@ -16,9 +17,16 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--requirement", default="ALL")
     run_p.add_argument("--split", default="test", choices=["dev", "test", "holdout", "all"])
     run_p.add_argument("--backend", default="rule", choices=["rule", "gemini"])
+    run_p.add_argument(
+        "--handwritten", action="store_true", help="Evaluate locked handwritten holdout"
+    )
 
     args = parser.parse_args(argv)
     if args.cmd == "run":
+        if args.handwritten:
+            summary = evaluate_handwritten_holdout(backend=args.backend)
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+            return 0 if summary["lock_intact"] else 1
         summary = run_full_evaluation(
             requirement=args.requirement,
             split=args.split,

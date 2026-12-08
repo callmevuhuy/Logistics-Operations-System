@@ -13,7 +13,9 @@ _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{
 
 _LABELED_NAME_RE = re.compile(
     r"(?i)(?:tên\s*(?:khách|liên\s*hệ|người\s*(?:nhận|gửi))?|người\s*liên\s*hệ|công\s*ty|cty|anh|chị|ông|bà|khách\s*hàng)\s*[:\-]?\s*"
-    r"([A-ZÀ-Ỹ][^\n,;|]{1,60})"
+    r"([A-ZÀ-Ỹ][^\n,;|]{1,60}?)"
+    r"(?=\s+(?:gửi|đặt|cần|muốn|hỏi|báo|đơn|chuyến|tại|ở|gọi|sđt|đt|xe\b|nặng\b|ngày\b|"
+    r"REQ|QTE|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)|[,;|\n]|$)"
 )
 _LABELED_ADDR_RE = re.compile(
     r"(?i)(?:địa\s*chỉ(?:\s*(?:giao|nhận|lấy)\s*hàng)?|giao\s*(?:tới|đến|về)|lấy\s*(?:tại|ở)|kho)\s*[:\-]?\s*"
@@ -23,9 +25,19 @@ _BARE_STREET_RE = re.compile(
     r"(?i)\b\d{1,5}[A-Za-z]?(?:/\d{1,4})*\s+(?:đường|duong|phố|pho|lê|nguyễn|trần|phạm|hùng|cộng|võ|hoàng|hai|lý)[^\n;|]{4,80}?(?=\s*(?:[,;|\n]\s*(?:REQ|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV|xe\b|nặng\b|ngày\b|\d+\s*(?:kg|tấn))|[;|\n]|$))"
 )
 
-# Identifiers preserved verbatim by AINFR-08 (codes, plates, weights, VND amounts, dates)
+# Conservative unlabelled Vietnamese full-name pattern (3-4 capitalized tokens starting with common surname;
+# does NOT mask street names like "đường Nguyễn Trãi" because street masking runs before/avoids street prefixes).
+# Known limitation (D-52): unlabelled lowercase or uncommon single-word names may not be caught by regex alone.
+_UNLABELED_VN_NAME_RE = re.compile(
+    r"(?<!đường\s)(?<!duong\s)(?<!phố\s)(?<!pho\s)"
+    r"\b(?:Nguyễn|Trần|Lê|Phạm|Hoàng|Huỳnh|Phan|Vũ|Võ|Đặng|Bùi|Đỗ|Hồ|Ngô|Dương|Lý)"
+    r"(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]{1,15}){2,3}\b"
+)
+
+# Identifiers preserved verbatim by AINFR-08 (both 6-digit Phase 1 fn_next_code format e.g. TRP-000003
+# and legacy YYYY-NNNN synthetic format e.g. REQ-2026-0001).
 _BIZ_CODE_RE = re.compile(
-    r"\b(?:REQ|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)-\d{4}-\d{3,6}\b"
+    r"\b(?:REQ|QTE|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)-(?:\d{4}-\d{3,6}|\d{5,8})\b"
 )
 _PLATE_RE = re.compile(r"\b\d{2}[A-Z]{1,2}[-\s.]?\d{3,5}(?:\.\d{2})?\b")
 
@@ -96,6 +108,7 @@ def mask_pii_for_llm(text: str) -> MaskResult:
     safe = _sub_match(_LABELED_NAME_RE, "NAME", safe, group_idx=1)
     safe = _sub_match(_LABELED_ADDR_RE, "ADDR", safe, group_idx=1)
     safe = _sub_match(_BARE_STREET_RE, "ADDR_STREET", safe)
+    safe = _sub_match(_UNLABELED_VN_NAME_RE, "NAME_UNLABELED", safe)
 
     return MaskResult(
         masked_text=safe,
