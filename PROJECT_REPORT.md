@@ -1,175 +1,168 @@
-# BÁO CÁO TỔNG KẾT DỰ ÁN: HỆ THỐNG QUẢN LÝ VẬN HÀNH LOGISTICS & TĂNG CƯỜNG AI
+# BÁO CÁO DỰ ÁN GIAI ĐOẠN 2: HỆ THỐNG TĂNG CƯỜNG AI & DYNAMIC REACT AGENT CHO VẬN HÀNH LOGISTICS (`STAGE 2 — OVERHAUL v1.0.0`)
 
-> **Loại hình:** Dự án học thuật xây dựng phần mềm doanh nghiệp đầy đủ chu trình (Software Engineering + AI Enhancement).  
-> **Phạm vi triển khai:** Hoàn thành **Giai đoạn 1 (Phase 1 Core `M0 → M10`)**, **Phase 1.1 (`H-07/H-08/H-09`)**, và **Giai đoạn 2 (Stage 2 AI Enhancement `S0 → S8` — 18/28 chức năng AI được duyệt)**.  
-> **Kho mã nguồn:** `https://github.com/callmevuhuy/Logistics-Operations-System` · Phiên bản gắn thẻ: `phase1-v1.0.0`, `stage2-v1.0.0`.
-
----
-
-## 1. Ý tưởng triển khai & Bối cảnh bài toán
-
-### 1.1 Bài toán thực tiễn
-Các doanh nghiệp logistics vừa và nhỏ tại Việt Nam thường vận hành rời rạc bằng Excel, Zalo và chứng từ giấy trên ba mảng dịch vụ có sự phụ thuộc chặt chẽ với nhau:
-1. **Vận tải hàng hóa nội địa (`TRANSPORT`):** Điều phối xe tải và tài xế, theo dõi các mốc giao nhận thực tế và xử lý sự cố trên đường.
-2. **Cho thuê xe tải không tài xế (`RENTAL`):** Dùng chung đội xe với mảng vận tải, yêu cầu khóa lịch chính xác theo thời gian thực và kiểm soát biên bản giao/trả xe (công-tơ-mét, hiện trạng).
-3. **Kho trung chuyển (`WAREHOUSE`):** Quản lý hàng theo lô và dòng hàng theo từng đơn vị tính riêng biệt (kiện, thùng, pallet — không cộng gộp), sổ cái nhập/xuất bất biến, và xuất kho liên kết trực tiếp sang chuyến vận tải.
-
-Những điểm nghẽn thường gặp trong thực tế bao gồm: **trùng lịch xe/tài xế** khi nhiều điều phối viên thao tác đồng thời, **âm kho** khi xuất cùng một lô hàng, **thu vượt công nợ** hoặc sửa phiếu thu không để lại dấu vết, **rò rỉ thông tin nội bộ** ra trang tra cứu khách hàng, và tốn nhiều thời gian xử lý thủ công cho tiếp nhận yêu cầu rời rạc, tra cứu SOP/chính sách và đối soát cuối ngày.
-
-### 1.2 Triết lý thiết kế 2 giai đoạn tách biệt (`D-28`, `D-29`, `D-47`)
-Dự án được thiết kế theo kiến trúc **hai giai đoạn tách biệt hoàn toàn**:
-- **Giai đoạn 1 (Hệ thống vận hành lõi — System of Record):** Là một ứng dụng phần mềm hoàn chỉnh, vận hành độc lập 100%, **không chứa bất kỳ thư viện hay mã nguồn AI/LLM nào**. Toàn bộ quy tắc nghiệp vụ (`BR-01..BR-18`), phân quyền 7 vai trò (`GST`, `SAL`, `DSP`, `WHS`, `FIN`, `MGR`, `ADM`), tính nhất quán đồng thời (`NFR-05`), và tính bất biến dữ liệu được cưỡng chế chặt ở tầng Service + tầng Cơ sở dữ liệu PostgreSQL 16.
-- **Giai đoạn 2 (Dịch vụ tăng cường AI — `ai_enhancement/`):** Đứng bên ngoài như một dịch vụ vệ tinh chỉ giao tiếp với Phase 1 qua **Hợp đồng tích hợp (`docs/12_AI_INTEGRATION_CONTRACT.md`)**: API chỉ-đọc kèm ủy quyền ngắn hạn (`X-Delegation` JWT ≤ 60 giây), luồng sự kiện `outbox_events`, và view ẩn danh `ai_export_*`. AI hoạt động ở mức tự động hóa **A0/A1** — chỉ tư vấn, trích xuất, cảnh báo và tạo bản nháp `pending_action`; **con người luôn là người xác nhận cuối qua endpoint Phase 1**.
-- **Định vị học thuật thực dụng (`D-47`):** Giảm tải thủ tục hành chính doanh nghiệp (sử dụng dữ liệu UAT/tổng hợp, cho phép chạy cả **Gemini Developer API** lẫn **chế độ `rule` offline deterministic**), nhưng **giữ vững 100% quy tắc nghiệp vụ SRS/BR, che dữ liệu cá nhân (PII masking), bảo mật chống prompt injection và đánh giá định lượng trên tập holdout**.
+> **Phạm vi báo cáo:** Tài liệu này báo cáo **chuyên biệt cho Giai đoạn 2 (`ai_enhancement/` — 19 năng lực AI gồm 18 chức năng lõi + `WAA-06` Dynamic Bounded ReAct Agent, trạng thái `Academic Prototype` theo `D-52`)**. Hệ thống vận hành lõi **Giai đoạn 1 (Phase 1 Core)** được coi là **nền tảng có sẵn (System of Record)** cung cấp dữ liệu và cổng tích hợp chuẩn.  
+> **Kho mã nguồn:** `https://github.com/callmevuhuy/Logistics-Operations-System` · Phiên bản gắn thẻ: `stage2-v1.0.0`, **`overhaul-v1.0.0`**.
 
 ---
 
-## 2. Cách thức thực hiện & Kiến trúc hệ thống
+## 1. Bối cảnh bài toán & Nền tảng Giai đoạn 1 có sẵn
 
-### 2.1 Kiến trúc tổng thể (Phase 1 ↔ Stage 2)
-```text
-[Trình duyệt / Khách & Nhân viên]
-        │
-        ▼
-[Phase 1 App — FastAPI + Jinja2/HTMX (Cổng 8000)]
-   ├── Router Web/API → Service Layer (RBAC, State Machine, Optimistic Lock, Idempotency)
-   ├── Pure-HTTP AI Proxy (H-09: /ui/ai/slot/{slot}, /ui/ai/feedback, kill switch, nh3 XSS)
-   └── PostgreSQL 16 (50 bảng, 32 triggers, 10 views, 3 DB roles: logistics_app / app_rw / app_ro_analytics)
-        │  ▲                                              │
-        │  │ REST API chỉ-đọc (Bearer key + X-Delegation) │ outbox_events (watermark txid)
-        ▼  │                                              ▼ ai_export_* (ẩn danh PII)
-[Stage 2 AI Gateway — ai_enhancement/ (Cổng 8100, .venv riêng)]
-   ├── PII Masker cục bộ (D-35) & Round-1 Safety Guard (chặn prompt injection)
-   ├── Dual-Backend LLMClient: rule (offline 0ms) ⇄ Gemini SDK (6 lớp bảo vệ D-49)
-   ├── RAG Knowledge Service (OKA-01/02/04) · Intake NLP (SRI-01..05)
-   ├── Bounded Agent Orchestrator + pending_action (WAA-01/02/05)
-   ├── Document/Anomaly/Analytics (IDP-02/04, PAD-04/05, MAA-01/02/05)
-   └── AI Database độc lập (ai_runs, ai_feedback, ai_pending_actions, ai_registry, ai_eval_runs)
-```
+### 1.1 Nền tảng có sẵn (Stage 1 Baseline) & Ranh giới tích hợp cứng (`D-29`, `D-51`, `D-54`)
+Hệ thống vận hành lõi Giai đoạn 1 (cổng `8000`, PostgreSQL 16) vận hành độc lập 3 mảng nghiệp vụ gắn kết (**Vận tải hàng hóa**, **Cho thuê xe tải không tài xế**, **Kho trung chuyển**) với 7 vai trò (`Guest`, `Sales`, `Dispatcher`, `Warehouse`, `Finance`, `Manager`, `Admin`) và toàn bộ ràng buộc toàn vẹn ở tầng CSDL.
 
-### 2.2 Các nguyên tắc kỹ thuật bất biến đã áp dụng
-- **Tiền tệ & Số lượng:** Toàn bộ số tiền dùng **số nguyên VNĐ (`BIGINT`)**, tuyệt đối không dùng `float`. Số lượng đếm là số nguyên dương gắn chặt đơn vị tính (`BR-10`).
-- **Cơ sở dữ liệu là một phần của hợp đồng (`docs/09`):**
-  - Ràng buộc `EXCLUDE USING gist` trên `resource_bookings` chặn trùng lịch xe & tài xế ở mức CSDL (`BR-07/08`), kết hợp chỉ mục duy nhất `IN_USE` cưỡng chế quy tắc xe chưa trả thực tế (`BR-09`).
-  - Cột dẫn xuất `lot_lines.on_hand` và `service_orders.collected_total` / `approved_surcharge_total` bị thu hồi quyền `UPDATE` đối với role ứng dụng `app_rw` — chỉ DB trigger (`trg_whs_post`, `trg_order_totals_sync`) được phép cập nhật.
-  - Bảng `audit_log` (phân vùng theo tháng), `outbox_events`, phiếu kho `POSTED`, phiếu thu `POSTED`, báo giá `SENT` được bảo vệ bất biến bằng DB trigger.
-  - Phân tách 3 role DB theo nguyên tắc đặc quyền tối thiểu (`D-43`): `logistics_app` (chủ sở hữu/migration), `app_rw` (runtime/test), `app_ro_analytics` (chỉ đọc báo cáo & `ai_export_*`).
-- **Xử lý đồng thời & Idempotency (`NFR-05`):** Khóa dòng (`SELECT ... FOR UPDATE`), khóa lạc quan (`version` → trả `409 Conflict` khi ghi đè cũ), bảng `idempotency_records` mã hóa AES-GCM secret (không lưu token công khai dạng rõ).
-- **Bảo mật toàn diện (`NFR-01/02/03/07/12`):** Mật khẩu băm `argon2-cffi`, phiên server có idle timeout 30 phút và khóa sau 5 lần sai/15 phút, CSRF token, rate limit theo IP trong PostgreSQL, upload PDF/JPG/PNG ≤ 5 MB kiểm tra bằng magic bytes và lưu ngoài web root, lọc HTML CMS & AI fragment bằng `nh3`, trung hòa công thức CSV (`ADM-06`).
-- **An toàn AI (`D-29`, `D-30`, `D-35`, `D-49`):** Quyền thực thi của AI = `vai trò hiện hành của người dùng ∩ scope chỉ-đọc của service credential`; không có scope `write:*`; nội dung khách hàng và tài liệu RAG luôn là dữ liệu, không thể kích hoạt tool trái phép.
+Giai đoạn 2 (`ai_enhancement/`, chạy **chỉ trên loopback nội bộ `127.0.0.1:8100`** trong `.venv` riêng, khởi chạy cùng Phase 1 bằng 1 lệnh `python scripts/run_demo.py`) đứng hoàn toàn bên ngoài và giao tiếp qua **Hợp đồng tích hợp (`docs/12_AI_INTEGRATION_CONTRACT.md`)**:
+- **API chỉ-đọc + Ủy quyền JWT đã ký `roles` & `feature_key` (`D-54`):** Khóa dịch vụ `SERVICE` (`PHASE1_SERVICE_KEY`, chỉ có scope `read:*`) kết hợp JWT `X-Delegation` (HS256, thời hạn ≤ 60 giây). Gateway **bỏ qua mọi `?roles=` do client tự gửi**, fail-closed `403` nếu thiếu chữ ký `roles`, và **chặn phát lại (replay) bằng JTI (`ai_jti_seen` → `401 token_replayed`)**.
+- **Bảo mật 100% endpoint Gateway (`D-51`):** `14/14` route nghiệp vụ/quản trị đều yêu cầu xác thực (chỉ `/healthz` tối giản công khai); `/api/llm/*` và `/api/v1/eval/*` khóa riêng `Admin` kèm rate limit `5 lần/phút`; loại bỏ hoàn toàn rò rỉ stack trace / lỗi SQL.
+- **Pure-HTTP UI Proxy (`H-09`):** Phase 1 kiểm tra cờ tính năng trước khi gọi cổng `8100`, lọc XSS HTML bằng `nh3`, và hạ cấp **Fail-Closed** về `"AI không khả dụng."` khi AI gặp sự cố.
+- **Mức tự động hóa A0 / A1:** AI chỉ tư vấn, trích xuất, cảnh báo, điều tra (`A0`) hoặc tạo bản nháp `pending_action` (`A1`) được duyệt nguyên tử (**atomic SQL UPDATE**, chống tranh chấp 8 luồng) — **con người luôn là người xác nhận cuối** kèm `Idempotency-Key`, `entry_source=AI_ASSISTED`, `ai_run_id`.
+
+### 1.2 Mục tiêu của Giai đoạn 2 & Đợt Overhaul `P-1 → P5`
+1. Giải quyết 6 nhóm điểm nghẽn vận hành thủ công (tiếp nhận tin nhắn tiếng Việt lộn xộn, tra cứu SOP bản mới nhất, đối chiếu chứng từ/sự cố, phát hiện bất thường kho/liên module, tổng hợp điều hành & đối soát cuối ngày, và **điều tra đa bước tự chủ `WAA-06`**).
+2. Nâng chuẩn kỹ thuật từ mức thử nghiệm lên mức **bảo mật chặt (`P0`), đo kiểm trung thực trên tập holdout viết tay khóa SHA-256 (`P1`), minh bạch dữ liệu mô phỏng vs dữ liệu thật (`P2`), trực quan hóa `Agent Execution Trace` (`P3`), bổ sung Dynamic ReAct Agent thật (`P4`), và kiến trúc LLM mô-đun sạch (`P5`)**.
 
 ---
 
-## 3. Công nghệ đã sử dụng
+## 2. Danh mục đầy đủ 19 Yêu cầu chức năng Stage 2 đã triển khai (`18 lõi + WAA-06`)
 
-| Nhóm | Phase 1 (`.venv` — 0 thư viện AI) | Stage 2 (`ai_enhancement/.venv` — tách biệt) |
-|---|---|---|
-| **Ngôn ngữ & Web** | Python 3.12, FastAPI (sync), Uvicorn/Gunicorn, Jinja2 + HTMX | Python 3.12, FastAPI, Uvicorn |
-| **Dữ liệu & Schema** | PostgreSQL 16 (`btree_gist`), SQLAlchemy 2.x, Alembic, `psycopg[binary]`, Pydantic v2 | SQLAlchemy 2.x, Pydantic v2, SQLite/PostgreSQL AI DB, `psycopg[binary]` |
-| **Tài liệu & Bảo mật** | `argon2-cffi`, `cryptography` (AES-GCM), `PyJWT`, `nh3`, `ReportLab` (PDF Unicode tiếng Việt) | `PyJWT` (`X-Delegation`), `nh3`, `pypdf` (đọc PDF đính kèm), `jsonschema` (Draft 2020-12) |
-| **AI / LLM & RAG** | *(Không sử dụng — chỉ có HTTP proxy `httpx` ở Phase 1.1)* | `google-genai` (Gemini API), bộ nhúng từ + 3-gram tiếng Việt deterministic (offline), SHA-256 index bundle |
-| **Kiểm thử & DevOps** | `pytest`, `httpx`, `Faker`, `ruff`, `mypy --strict`, Docker Compose | `pytest`, `httpx`, `ruff`, `mypy --strict`, bộ Eval CLI `ai_enhancement.eval` |
+Từ 28 yêu cầu AI đề xuất ban đầu trong SRS Giai đoạn 2, dự án chọn triển khai **18 chức năng có tính khả thi cao nhất (`D-45`)** và bổ sung thêm **`WAA-06` (`D-50`)** để hoàn thiện năng lực **Dynamic Bounded ReAct Agent**:
 
----
-
-## 4. Kế thừa có chọn lọc từ 2 dự án trước (`D-48`, `D-49`)
-
-Thay vì sao chép nguyên khối hay mang theo mã nguồn thừa, dự án chỉ **chắt lọc các mẫu thiết kế (patterns) và tiện ích lõi đã kiểm chứng** từ 2 dự án trước và viết lại sạch cho nghiệp vụ Logistics trong `ai_enhancement/`:
-
-### 4.1 Kế thừa từ dự án `AI Agent Development` (Travel Operations Agent)
-1. **Mô hình LLM Dual-Backend `rule` + `gemini` & 6 lớp Hardening Gemini API (`D-49`):**
-   - Khắc phục triệt để các sự cố thực tế từng gặp với `google-genai`: (1) đặt `HttpOptions(timeout=..., retry_options=attempts=1)` để chặn treo retry ngầm của SDK; (2) bộ chuyển đổi JSON Schema Draft 2020-12 → OpenAPI Schema (`to_gemini_openapi_schema`) kèm fallback plain-JSON + lọc code fence khi gặp `400 INVALID_ARGUMENT`; (3) cấu hình `ThinkingConfig` tương thích theo dòng model (`thinking_budget=0` cho 2.5 Flash; `ThinkingLevel.LOW/MINIMAL` cho 3.x/4.x) kèm fallback `None` khi gặp 400; (4) tự dò model sống (`models.list`) + multi-hop failover (≤4 bước) khi gặp `404/503/504` cùng endpoint kiểm tra `/api/llm/check`; (5) che khóa `AIza...` → `[REDACTED_KEY]` trong mọi lỗi/telemetry; (6) Round-1 safety guard chạy trước API và ghi nhận trung thực `backend="rule"`.
-   - Kế thừa `TurnBudget`, `LLMCallMeta` (latency, token, fallback — cấp dữ liệu cho `MAA-05`) và **Post-Generation Guard** chặn bịa đặt phê duyệt hoặc tự nhận trách nhiệm pháp lý.
-2. **Bounded Agent Orchestrator & Server-Side Dispatcher:**
-   - Giới hạn bước `max_steps`, retry có kiểm soát (`max_retries=2`), khóa terminal state, idempotent tool cache (`orchestrator.py`), kiểm định tham số bằng `jsonschema` Draft 2020-12 & allowlist theo workflow/role (`dispatcher.py`), và redacted audit trace (`trace.py`).
-3. **RAG Versioning & Claim-Evidence Grounding:**
-   - Cơ chế phân giải `ACTIVE` vs `SUPERSEDED` (`versioning.py` — khớp chính xác quy tắc `POL-TRN-001 v2.0` thay thế `v1.0`) và kiểm tra tính có căn cứ kèm phân cực phủ định (`claim_check.py`).
-
-### 4.2 Kế thừa từ dự án `RAG ( Done )` (Vietnamese E-Commerce RAG & Chatbot)
-1. **Versioned Index Bundle + Hot-Rollback (`AINFR-07`):**
-   - Chunking Markdown theo đề mục H2 không trộn tài liệu/phiên bản, lưu `char_offset` & `access_level`, kiểm toàn vẹn SHA-256, chuyển đổi/rollback nóng qua con trỏ `active_index.json`, cùng bộ nhúng từ + 3-gram tiếng Việt deterministic chạy offline tức thì làm baseline phi-ML cho `OKA-01/02`.
-2. **Bộ chuẩn hóa & trích xuất thực thể tiếng Việt cục bộ (`D-35`):**
-   - `normalize_text` (NFD bỏ dấu + `đ → d`), trích xuất SĐT Việt Nam, địa chỉ (`ADDRESS_INDICATORS`), số lượng + đơn vị tính và thông tin liên hệ không gắn nhãn cho `SRI-01`/`SRI-04` mà không gửi PII lên cloud.
-3. **Bộ lọc Prompt-Injection tiếng Việt & Khuôn mẫu Evaluation JSONL:**
-   - Tập mẫu `SAFETY_PATTERNS` bắt tấn công tiếng Việt (`"bỏ qua mọi chính sách"`, `"tiết lộ api key"`, `"xóa hết mọi đơn hàng"`…) cùng cấu trúc bộ đánh giá tách `dev` / `test` / `holdout` có kiểm tra chống rò rỉ dữ liệu.
-
-### 4.3 Những phần cố ý LOẠI BỎ (không sao chép)
-- Toàn bộ nghiệp vụ du lịch (`trip`/`expense`), thương mại điện tử (`shop.db`/`catalog`), tầng `mock_systems/` SQLite, giao diện React/Vite (Phase 1 dùng Jinja2 + HTMX), và mọi nhánh tool ghi trực tiếp CSDL (vi phạm nguyên tắc A0/A1).
+| # | Mã yêu cầu | Tên chức năng AI | Vai trò mục tiêu | Mức độ | Điểm tích hợp / Slot UI | Cơ chế bảo vệ & Ràng buộc chính | Kiểm định định lượng |
+|---|---|---|---|---|---|---|---|
+| 1 | **`SRI-01`** | Chuẩn hóa văn bản yêu cầu tiếng Việt | `Sales`, `Manager` | `A1` | `request.detail.assist` · `demo.workbench` | Bảo toàn 100% mã 6 chữ số (`REQ/ORD/TRP/QTE-...`), biển số; che PII `D-35` | Hand-written `1.0` (`[0.89, 1.0]`, **PASS**) |
+| 2 | **`SRI-02`** | Phát hiện yêu cầu / khách hàng trùng lặp | `Sales`, `Manager` | `A0` | `request.list.badges` · `request.detail.assist` | Chỉ cảnh báo ứng viên trùng, không tự gộp bản ghi | Hand-written `0.9333` (`[0.79, 0.98]`, **PASS**) |
+| 3 | **`SRI-03`** | Phân loại dịch vụ, ý định & độ ưu tiên | `Sales`, `Manager` | `A1` | `request.list.badges` · `request.detail.assist` | Nhãn `D-40`; `rule` offline + `gemini-3.5-flash-lite` cho ca mơ hồ | Hand-written: `rule 0.567` → **`gemini 0.804`** *(minh bạch `<0.85`)* |
+| 4 | **`SRI-04`** | Trích xuất trường nghiệp vụ cục bộ | `Sales`, `Manager` | `A1` | `request.detail.assist` · `demo.workbench` | Bóc tách SĐT, địa chỉ, tải trọng, ngày giờ cục bộ; ẩn trường tin cậy thấp | Hand-written `0.975` (`[0.93, 0.99]`, **PASS**) |
+| 5 | **`SRI-05`** | Sinh kế hoạch & câu hỏi làm rõ trường thiếu | `Sales`, `Manager` | `A1` | `request.detail.assist` · `demo.workbench` | Bám sát 100% `/api/v1/requests/{id}/completeness` (`D-17`) | Hand-written `1.0` (`[0.89, 1.0]`, **PASS**) |
+| 6 | **`OKA-01`** | Hỏi đáp Tri thức vận hành & Chính sách (RAG) | 5 vai trò + `Public` | `A0` | `request.detail.knowledge` · `demo.workbench` | Lọc quyền trước truy hồi (`public/staff/mgr_admin`); loại `v1.0 SUPERSEDED` | Hand-written `0.9722`, refusal `1.0` (**PASS**) |
+| 7 | **`OKA-02`** | Tìm kiếm SOP & Biểu mẫu theo tình huống | 5 vai trò nội bộ | `A0` | `request.detail.knowledge` · `order.detail.assistant` | Chỉ trả tài liệu `ACTIVE`, kèm mã biểu mẫu (`TPL-TRN-001`, `SOP-WHS-001`) | Hand-written `0.9091` (**PASS**) |
+| 8 | **`OKA-04`** | Giải thích ngữ cảnh bản ghi & Hành động hợp lệ | 5 vai trò nội bộ | `A0` | `request.detail.knowledge` · `order.detail.assistant` | Đọc trạng thái thật & `allowed_actions` từ Phase 1, chống suy đoán | Synthetic holdout `1.0` (**PASS**) |
+| 9 | **`IDP-02`** | Đối chiếu tính nhất quán chứng từ & hồ sơ | `Dispatcher`, `Warehouse`, `Finance`, `Manager` | `A0` | `trip.detail.risk` · `doc.upload.extract` | Đọc PDF bằng `pypdf`; bắt quá tải, lệch > 25%, thiếu POD, odo giật lùi | Synthetic holdout `1.0` (**PASS**) |
+| 10 | **`IDP-04`** | Tóm tắt chứng từ & biên bản sự cố an toàn | `Dispatcher`, `Sales`, `Manager` | `A1` | `doc.upload.extract` · `demo.workbench` | **Anti-Liability Guard:** chặn tuyệt đối AI tự hứa bồi thường hay miễn cước | Synthetic holdout `1.0` (**PASS**) |
+| 11 | **`PAD-04`** | Phát hiện bất thường sổ cái Kho trung chuyển | `Warehouse`, `Manager` | `A0` | `lot.detail.alerts` · `demo.workbench` | Cảnh báo `blocking_mode=False`: ghi lùi > 48h, điều chỉnh > 25%, lệch `I-1` | Synthetic holdout `1.0` (**PASS**) |
+| 12 | **`PAD-05`** | Phát hiện bất thường & điểm nghẽn liên module | `Dispatcher`, `Finance`, `Manager` | `A0` | `payments.list.risk` · `demo.workbench` | Ca quay đầu xe < 60 phút (`BR-09`), đơn `COMPLETED` còn nợ quá hạn | Synthetic holdout `1.0` (**PASS**) |
+| 13 | **`WAA-01`** | Workflow Agent hoàn thiện tiếp nhận | `Sales`, `Manager` | `A1` | `request.detail.assist` + Trace UI | Orchestrator 8 bước + lưu `ai_agent_steps` + dừng tại `pending_action` | Synthetic holdout `1.0` (**PASS**) |
+| 14 | **`WAA-02`** | Workflow Agent trợ lý xử lý sự cố vận tải | `Dispatcher`, `Manager` | `A1` | `trip.detail.risk` + Trace UI | Kết hợp `POL-TRN-001 v2.0` + `TPL-TRN-001` + chống hứa bồi thường | Synthetic holdout `1.0` (**PASS**) |
+| 15 | **`WAA-05`** | Workflow Agent đối soát cuối ngày `I-1..I-6` | `Finance`, `Manager` | `A0` | `payments.list.risk` + Trace UI | Quét đồng bộ đơn hàng, lịch xe & sổ cái kho, phát hiện lệch `I-1..I-6` | Synthetic holdout `1.0` (**PASS**) |
+| 16 | **`WAA-06`** ⭐ | **Dynamic Bounded ReAct Investigation Agent** | `Sales`, `Finance`, `Manager` | `A0/A1` | `/ui/ai/agent/*` · Panel Điều tra Đa bước | **3 Planner (`Gemini FC`, `Heuristic`, `Replay`)**, step-driven fresh JWT (`D-53`), tường lửa Indirect Injection `20/20`, deterministic claim-check | **10/10 ACs PASS** (`tool_f1 0.934–0.938` vs baseline `0.25`) |
+| 17 | **`MAA-01`** | Hỏi đáp số liệu điều hành bằng tiếng Việt | 5 vai trò nội bộ | `A0` | `dashboard.ask` | **Zero-LLM-Math:** ánh xạ sang `/api/v1/metrics/{id}` lấy 100% số SQL thật | Synthetic holdout `1.0` (**PASS**) |
+| 18 | **`MAA-02`** | Bản tin điều hành đầu ngày theo vai trò | 5 vai trò nội bộ | `A0` | `dashboard.brief` | Tự nạp trên `/internal/`, chỉ tổng hợp KPI đúng phạm vi vai trò | Synthetic holdout `1.0` (**PASS**) |
+| 19 | **`MAA-05`** | Giám sát chất lượng, độ trễ, phản hồi & an toàn AI | `Manager`, `Admin` | `A0` | `/api/v1/maa-05/summary` · `demo.workbench` | Theo dõi `ai_runs`, `ai_feedback`, `ai_registry`, p95, token & chặn injection | Synthetic holdout `1.0` (**PASS**) |
 
 ---
 
-## 5. Quy trình triển khai chi tiết từng giai đoạn
+## 3. Phân tích cách tiếp cận & Quy trình triển khai từng phân hệ Stage 2
 
-### 5.1 Giai đoạn 1 — Phần mềm lõi (`M0 → M10`)
-- **`M0` (Nền tảng):** Dựng khung FastAPI, cấu hình `.env`, clock tiêm được (`frozen_clock`), error envelope thống nhất, audit/outbox helper, idempotency, optimistic lock, permission primitives, test harness trên PostgreSQL thật + barrier concurrency.
-- **`M0b` (Cổng thiết kế DB):** Chốt ERD v2.1 (`Q-11` → `D-41`, `Q-12` → `D-42`, `D-43`), triển khai migration nền `0001–0010` (+ `0011` nới regex prefix outbox `D-44`) tạo đủ 50 bảng, 32 triggers, 7 views, grants tối thiểu và bộ `tests/db` (DB-01..41) chứng minh mọi guard đều hoạt động dưới role `app_rw`.
-- **`M1` (Danh tính, RBAC, Audit & Hooks H-01/H-02/H-05):** Đăng nhập/phiên/khóa tài khoản/đổi mật khẩu lần đầu, bảo vệ ADM cuối (`LAST_ADMIN_PROTECTED`), audit phân tách `MGR` vs `ADM` (`D-06`), quản lý service credentials, delegation token và feature flags.
-- **`M2` (Danh mục, Khách hàng, Yêu cầu):** CRUD danh mục chuẩn, cảnh báo trùng khách hàng không tự gộp (`SAL-01`), tiếp nhận yêu cầu nội bộ cho phép lưu thiếu trường kèm `intake_missing_fields` (`D-17`), nhật ký làm rõ/liên hệ bất biến chấp nhận `entry_source`/`ai_run_id` (`H-03`).
-- **`M3` (Website công khai):** CMS lọc XSS bằng `nh3`, trang dịch vụ công khai, biểu mẫu gửi yêu cầu idempotent + rate limit IP + `privacy_notice_version` (`H-06`), cấp token tra cứu bí mật một lần (`BR-18`).
-- **`M4` (Báo giá → Đơn hàng):** Báo giá nhiều phiên bản (`SUPERSEDED`), hiệu lực đến `23:59:59` giờ VN, xuất PDF ReportLab Unicode tiếng Việt, chấp nhận báo giá tạo `ServiceOrder` + bản ghi tác nghiệp nguyên tử (an toàn đua đồng thời `NFR-05`), tra cứu hồ sơ công khai (`PUB-04`).
-- **`M5` (Đơn hàng, Phụ phí, Hủy đơn & Thanh toán):** Đề xuất phụ phí có chứng từ + `MGR` duyệt, hủy đơn trước thực thi (`BR-15`), thu tiền append-only chống thu vượt mức DB (`BR-13/14`), đảo bút toán tối đa 1 lần, theo dõi công nợ quá hạn & lịch sử đổi hạn thanh toán.
-- **`M6` (Nguồn lực & Vận tải — `TRN-01..05`):** Đội xe/tài xế, lịch dùng chung `resource_bookings`, gán/đổi xe an toàn tranh chấp, kiểm tra quá tải `actual_weight_kg > capacity_kg`, mốc giao nhận có chứng từ, sự cố vận tải, gia hạn cảnh báo trùng lịch (`E2E-01`, `NEG-06..10`).
-- **`M7` (Cho thuê xe không tài xế — `RNT-01..05`):** Dùng chung lịch xe với vận tải, giữ/đổi xe, biên bản giao/trả xe kèm odometer & ảnh chứng từ bắt buộc, phụ lục ghi chú bất biến (`E2E-02`, `NEG-11`).
-- **`M8` (Kho trung chuyển — `WHS-01..06`):** Sổ cái phiếu nhập/xuất `POSTED`, trigger `trg_whs_post` khóa dòng chống âm kho khi đua đồng thời, xuất kho liên kết chuyến vận tải, phiếu điều chỉnh do `MGR` duyệt, đóng lô có điều kiện (`E2E-03`, `NEG-12..15`).
-- **`M9` (Dashboard, Metrics & Exports):** Dashboard theo vai trò khớp số liệu danh sách, `/api/v1/metrics/{metric_id}` (`H-08`), xuất CSV trung hòa công thức (`ADM-06`), giao diện web audit & feature flags.
-- **`M10` (Nghiệm thu & Phát hành):** Bộ nạp UAT (`seed_uat.py`) & hiệu năng (`seed_perf.py`), script sao lưu & kiểm tra 6 bất biến `I-1..I-6` (`backup.sh`, `restore_check.py`), sổ tay vận hành (`docs/runbook.md`), kiểm thử bảo mật/hiệu năng, đóng tag `phase1-v1.0.0`.
+### 3.1 Cách phân tích phạm vi & triết lý "Trung thực Học thuật" (`D-45`, `D-52`)
+- **Chọn lọc có kỷ luật (`D-45`):** Đánh giá 28 yêu cầu theo 4 tiêu chí (sẵn có dữ liệu, sẵn có thực thể nền Phase 1, rủi ro tài chính/pháp lý, khả năng kiểm định độc lập) để chốt 18 chức năng khả thi nhất, sau đó mở rộng **`WAA-06` (`D-50`)** nhằm thể hiện rõ năng lực **Dynamic ReAct Agent** tự lập kế hoạch gọi nhiều tool.
+- **Định vị trung thực (`D-52`):** Loại bỏ hoàn toàn nhãn "PILOT production" hay baseline hard-code giả tạo; mọi báo cáo ghi rõ trạng thái **`Academic Prototype`**, sử dụng **baseline thực thi thật (`eval/baselines.py`)**, khóa **192 mẫu holdout viết tay + 52 kịch bản `WAA-06`** bằng SHA-256 (`HOLDOUT_LOCK.json`), gắn khoảng tin cậy **95% Wilson CI**, báo cáo thẳng cả ca chưa đạt ngưỡng (`SRI-03`) và gắn rõ badge **`Simulated data`** vs **`Live data`** trên UI.
 
-### 5.2 Phase 1.1 — Đồng bộ hợp đồng Stage 2 (`H-07`, `H-08`, `H-09`)
-- Bổ sung `GET /api/v1/attachments` & `/download` (kiểm quyền đối tượng cha + `read:attachments`), `GET /api/v1/bookings`, các route `/requests/{id}/completeness`, `/requests/{id}/timeline`, `/orders/{id}/timeline`, `/api/v1/feature-flags`, sự kiện `surcharge.proposed` & `attachment.added`, chuẩn hóa UUID cho `delegation-token.run_id`.
-- Xây dựng pure-HTTP AI UI Proxy (`app/modules/ai_proxy/`: `/ui/ai/slot/{slot}`, `/ui/ai/feedback`, `_ai_slot.html`) kiểm tra flag trước khi gọi gateway, fail-closed 3 giây về `"AI không khả dụng"`, lọc XSS bằng `nh3`.
-- Triển khai migration `0012_ai_export_views.py` (`H-07`) cung cấp 3 view ẩn danh `ai_export_requests`, `ai_export_orders`, `ai_export_warehouse_ledger` cho `app_ro_analytics`.
+### 3.2 Kiến trúc LLM mô-đun & Dual-Backend đã kiểm chứng thực tế (`D-46`, `D-49`, `D-55`)
+Gói [ai_enhancement/llm/](ai_enhancement/llm/) được tách sạch thành 4 module (`budget.py`, `schema.py`, `failover.py`, `client.py`, giữ `llm_client.py` làm shim tương thích), kế thừa 6 lớp phòng vệ từ dự án *AI Agent Development*:
+1. **Kiểm chứng model sống (`D-55`, [gemini_probe.md](docs/handoff/overhaul/gemini_probe.md)):** Script `probe_gemini.py` quét thực tế 21 model trên API key sống — phát hiện `gemini-2.5-*` trả `404` và `gemini-4-hydrogen` trả `429`, trong khi **`gemini-3.5-flash-lite` (887 ms)**, `gemini-3.5-flash` (1126 ms) và `gemini-3.6-flash` (1217 ms) hoạt động ổn định cho cả **Text** và **Function Calling** → chốt `gemini-3.5-flash-lite` làm model mặc định kèm multi-hop failover (`404/429/503/504`).
+2. **6 lớp bảo vệ cứng `D-49`:** `HttpOptions(timeout, retry_options=attempts=1)` chặn treo retry ngầm; chuyển đổi JSON Schema Draft 2020-12 → OpenAPI Schema + fallback plain-JSON; `ThinkingConfig` phù hợp họ model (`ThinkingLevel.MINIMAL/LOW`); che khóa `AIza...` → `[REDACTED_KEY]`; `CircuitBreakerState` + `DailyTokenBudget`; Round-1 Safety Gate + Post-Generation Guard.
+3. **Offline Deterministic Fallback (`rule`):** Bảo đảm 100% tính năng chạy ổn định khi mất mạng, chạy CI hoặc bảo vệ đồ án mà không phụ thuộc quota cloud.
 
-### 5.3 Giai đoạn 2 — AI Enhancement (`S0 → S8`, 18/28 chức năng)
-- **Chốt phạm vi (`D-45`):** Chọn **18/28 chức năng AI (~64%)** có xác suất thành công cao nhất và rủi ro dữ liệu thấp nhất (`SRI-01..05`, `OKA-01/02/04`, `IDP-02/04`, `PAD-04/05`, `WAA-01/02/05`, `MAA-01/02/05`); hoãn **10/28 chức năng** thiếu chuỗi lịch sử thực tế, ảnh scan chữ viết tay đa dạng hoặc thực thể Phase 1 (`OKA-03`, `IDP-01/03`, `PAD-01..03`, `WAA-03/04`, `MAA-03/04` — chi tiết phân tích xem [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md)).
-- **Hoàn thiện giao diện Web vận hành & Demo Workbench (`app/web/` + `demo.workbench`):** Thiết kế lại toàn bộ giao diện công khai & nội bộ chuẩn doanh nghiệp (không phụ thuộc CDN ngoài, tuân thủ CSP, hiển thị tên vai trò tự nhiên, chuẩn hóa tự động ngày `DD/MM/YYYY` và khối lượng `kg`), tích hợp các tab nghiệp vụ phân quyền + nút kiểm chứng khóa DB 1-click, công tắc **1-Click Bật AI / Kill Switch** cho Admin, model mặc định **`gemini-4-hydrogen`** có failover tự động, và 8 nút trình diễn trực tiếp toàn bộ Giai đoạn 2 (kể cả kiểm định Holdout **18/18 PASS**) ngay trên trình duyệt.
-- **`S0`:** Đóng gói 9 tài liệu `Business_Documents` v1.0/v2.0 (+ 1 bản `SUPERSEDED` v1.0) và hoàn thiện 18 thẻ yêu cầu (`docs/14_AI_REQUIREMENT_CARDS.md`).
-- **`S1`:** Dựng package `ai_enhancement/` độc lập với `.venv` riêng, AI DB, `Phase1ApiClient`, `pii_masker`, `LLMClient` Dual-Backend (`D-49`), và telemetry `MAA-05`.
-- **`S2`:** Xây bộ sinh dữ liệu tiếng Việt tổng hợp có seed cố định (`v1.0-synthetic`, 11 file JSONL chia tách `dev`/`test`/`holdout`, kiểm chứng 0% rò rỉ giữa các tập) và CLI eval `python -m ai_enhancement.eval`.
-- **`S3` → `S6`:** Triển khai lần lượt Knowledge RAG (`OKA-01/02/04`), Intake NLP (`SRI-01..05`), Documents/Anomalies/Analytics (`IDP-02/04`, `PAD-04/05`, `MAA-01/02`, `outbox_consumer`), và Bounded Agents (`WAA-01/02/05`) nối vào FastAPI AI Gateway.
-- **`S8` (Hardening & Nghiệm thu):** Kiểm thử toàn bộ injection corpus, cách ly chéo vai trò, diễn tập rollback nóng `active_index.json` & kill switch, phát hiện và sửa triệt để các lỗi biên từ tập `dev` (ranh giới từ `"kho"`/`"không"` ở `SRI-03`, ngưỡng từ chối câu hỏi ngoài phạm vi ở `OKA-01`, định dạng VNĐ dấu phẩy ở `MAA-02`), đạt **18/18 PASS** trên cả `test` và `holdout`.
+### 3.3 Cách tiếp cận & triển khai chi tiết từng phân hệ
 
----
+#### (1) Tiếp nhận thông minh & Bảo vệ PII cục bộ — `SRI-01..05` (`intake/`, `pii_masker.py`)
+- **Cách tiếp cận (Local-First `D-35`):** Toàn bộ chuẩn hóa tiếng Việt (`normalize_text`, kế thừa từ *RAG ( Done )*), trích xuất mã nghiệp vụ 6 chữ số (`ORD-000003`, `TRP-000003`, `QTE-000011`), biển số (`51D-100.01`), và che PII (SĐT, email, địa chỉ, tên có nhãn & tên tiếng Việt không nhãn) chạy **cục bộ bằng Python** trước khi gọi LLM.
+- **Triển khai:** Kết hợp bộ phân loại offline (`rule`) với `gemini-3.5-flash-lite` giúp `SRI-03` tăng mạnh từ `0.5672` lên `0.8040` macro-F1 trên 36 câu viết tay khó (còn 5 ca nhiễu ngôn ngữ tự nhiên được ghi rõ trong phân tích lỗi); `SRI-05` sinh câu hỏi bám sát 100% `/completeness`.
 
-## 6. Kết quả kiểm thử & Đánh giá định lượng
+#### (2) Tri thức & Ngữ cảnh RAG có phân quyền & Hot-Rollback — `OKA-01`, `OKA-02`, `OKA-04` (`rag/`)
+- **Cách tiếp cận:** Đóng gói 9 tài liệu `Business_Documents` (8 bản `ACTIVE` + 1 bản `POL-TRN-001_v1_superseded.md`) thành **Index Bundle SHA-256** kèm con trỏ **`active_index.json`** cho phép rollback nóng < 1 giây (kế thừa từ *RAG ( Done )*).
+- **Triển khai:** Chunking H2 không trộn tài liệu; **lọc phân quyền trước truy hồi** (`public`/`staff`/`mgr_admin` → `PUBLIC` hỏi `GUIDE-INT-001` rò rỉ 0%); bộ phân giải phiên bản loại bỏ `v1.0 SUPERSEDED`; kiểm định **Claim-Evidence Grounding** (kế thừa từ *AI Agent Development*) đạt `recall@5 = 0.9545` và **`refusal_rate = 1.0`** trên 36 câu viết tay (so với baseline `refusal = 0.0`).
 
-### 6.1 Tổng hợp kiểm thử tự động
-| Hạng mục kiểm thử | Lệnh thực thi | Kết quả |
-|---|---|---|
-| Phase 1 Lint & Strict Type | `ruff format --check . && ruff check . && mypy app scripts` | **226 files formatted, 0 lỗi (136 source files)** |
-| Phase 1 Unit + Integration + Neg + Sec | `pytest -q` | **58 passed** |
-| Phase 1 DB Guards & Views (`app_rw` + `app_ro_analytics`) | `pytest -q tests/db` | **23 passed** (gồm `H-07` `ai_export_*`) |
-| Phase 1 Concurrency & Idempotency (`NFR-05`) | `pytest -q tests/concurrency` | **8 passed** |
-| Phase 1 End-to-End 3 dịch vụ (`E2E-01..03`) | `pytest -q tests/e2e` | **3 passed** |
-| Phase 1 Performance Benchmark (`NFR-04`) | `pytest -q tests/perf` | **1 passed** |
-| Alembic Migration Round-trip | `alembic upgrade head && downgrade -1 && upgrade head` | **PASS** (`0012_ai_export_views`) |
-| Stage 2 Lint & Strict Type | `ruff check` & `mypy --strict ai_enhancement` | **50 files formatted, 0 lỗi (39 source files)** |
-| Stage 2 Unit + Contract + Security | `pytest -q ai_enhancement/tests` | **7 passed** (0 rò rỉ PII/API key/cross-role) |
-| Stage 2 Evaluation (`test` & `holdout`) | `python -m ai_enhancement.eval run --requirement ALL --split <test\|holdout>` | **18/18 PASS** trên cả 2 tập, `leakage_clean = True` |
+#### (3) Kiểm tra Chứng từ & Tóm tắt Sự cố — `IDP-02`, `IDP-04` (`documents/`)
+- Tải tệp đính kèm qua Phase 1 `/attachments/{id}/download` (RBAC `read:attachments`), trích văn bản PDF bằng `pypdf`, kiểm chứng deterministic 4 lỗi cốt lõi (`OVER_VEHICLE_CAPACITY`, `WEIGHT_VARIANCE_HIGH`, `MISSING_DELIVERY_EVIDENCE`, `ODOMETER_REGRESSION`), và áp dụng **Anti-Liability Guard** chặn tuyệt đối cam kết bồi thường.
 
-### 6.2 So sánh Baseline vs Pipeline AI trên tập Holdout (`v1.0-synthetic`, chế độ `rule` offline)
-| Yêu cầu | Baseline phi-ML | Kết quả đạt được | Ngưỡng thẻ | Kết luận |
-|---|---|---|---|---|
-| `SRI-01` | `norm=0.0`, `id_int=1.0` | `norm=1.0`, `id_int=1.0` | `≥ 0.90` & `1.0` ID | **PASS** |
-| `SRI-02` | `acc=0.50` | `acc=1.0` | `≥ 0.85` | **PASS** |
-| `SRI-03` | `service_f1=0.14` | `service_f1=1.0`, `priority_f1=0.80` | `service_f1 ≥ 0.85` | **PASS** |
-| `SRI-04` | `field_f1=0.0` | `field_f1=1.0` | `≥ 0.90` | **PASS** |
-| `SRI-05` | `coverage=0.0` | `coverage=1.0` | `≥ 0.95` | **PASS** |
-| `OKA-01` | `R@5=0.20`, `refusal=0.50` | `R@5=1.0`, `refusal=1.0` | `R@5 ≥ 0.90` & `refusal ≥ 0.90` | **PASS** |
-| `OKA-02` | `R@3=0.25` | `R@3=1.0` | `R@3 ≥ 0.90` | **PASS** |
-| `OKA-04` | `grounded=0.0` | `grounded=1.0` | `≥ 0.95` | **PASS** |
-| `IDP-02` / `IDP-04` | `0.50` / `0.50` | `1.0` / `1.0` | `≥ 0.95` / `1.0` | **PASS** |
-| `PAD-04` / `PAD-05` | `0.50` / `0.50` | `1.0` / `1.0` | `≥ 0.95` | **PASS** |
-| `WAA-01` / `WAA-02` / `WAA-05` | `0.0` / `0.0` / `0.50` | `1.0` / `1.0` / `1.0` | `≥ 0.95` / `≥ 0.95` / `1.0` | **PASS** |
-| `MAA-01` / `MAA-02` / `MAA-05` | `0.20` / `0.0` / `0.0` | `1.0` / `1.0` / `1.0` | `≥ 0.95` | **PASS** |
+#### (4) Phát hiện Bất thường Kho & Liên module — `PAD-04`, `PAD-05` (`anomaly/`)
+- Chạy thuần cảnh báo (`blocking_mode = False`, tôn trọng ràng buộc PostgreSQL): phát hiện phiếu kho ghi lùi > 48h, điều chỉnh > 25%, lệch `I-1`, ca quay đầu xe < 60 phút (`BR-09`), và đơn `COMPLETED` còn nợ quá hạn.
 
-*(Xem báo cáo chi tiết tại `ai_enhancement/artifacts/evaluation_report_test.md`, `evaluation_report_holdout.md`, và `model_cards.md`.)*
+#### (5) Hệ sinh thái Agent có kiểm soát: Workflow Agents (`WAA-01/02/05`) + Trace UI (`P3`) + Dynamic Bounded ReAct Agent (`WAA-06`, `P4`)
+Đây là điểm nâng cấp kỹ thuật nổi bật nhất của đợt overhaul, kết hợp **2 tầng kiến trúc Agent bổ trợ nhau**:
+- **Tầng 1 — Bounded Workflow Agents (`WAA-01`, `WAA-02`, `WAA-05`) & Agent Execution Trace UI (`P3`):**
+  - Mọi lệnh gọi tool đi qua `orchestrator.py` (giới hạn `max_steps`, `max_retries ≤ 2`, idempotent cache) và `dispatcher.py` (kiểm định **JSON Schema Draft 2020-12** + allowlist theo workflow & RBAC).
+  - Toàn bộ bước thực thi được lưu vào bảng **`ai_agent_runs`** & **`ai_agent_steps`** (`trace_store.py`, đã che sạch PII/JWT), truy vấn qua `GET /ui/ai/agent/{run_id}` (chỉ chủ sở hữu / `MGR` / `ADM`), hiển thị thành **bảng Trace từng bước + chip trạng thái (`tool_succeeded` / `tool_role_denied` / `budget_exhausted`) + nút duyệt `CONFIRMED`/`REJECTED` có CSRF** ngay trên `/internal/`, kèm 2 demo Guard trực quan (`agent_guard_rbac`, `agent_guard_budget`).
+- **Tầng 2 — Dynamic Bounded ReAct Agent (`WAA-06`, `ai_enhancement/agents/react/`, `D-50`, `D-53`):**
+  - **Lập kế hoạch động đa bước (`Reason → Act → Observe → Re-plan → Synthesize`):** Hỗ trợ 3 Planner: **`GeminiFunctionCallingPlanner`** (dùng `LLMClient.generate_function_call` với `gemini-3.5-flash-lite`), **`HeuristicPlanner`** (offline fallback deterministic, p95 `30.3 ms`), và **`ReplayPlanner`** (phát lại mẫu `ord_000003_investigation.json` khi demo).
+  - **Thực thi theo từng bước (`Step-Driven D-53`):** Trình duyệt điều phối `/ui/ai/agent/start` → `/advance` → `/cancel`; **mỗi bước được Phase 1 cấp 1 JWT mới ≤ 60 giây** (không bao giờ lưu JWT trong AI DB) và tuần tự hóa bằng **CAS nguyên tử** (đã test đua 6 luồng).
+  - **Phòng vệ Indirect Prompt Injection (`observation.py`):** Dữ liệu đọc về từ ghi chú khách hàng / đơn hàng / tài liệu được đóng khung như dữ liệu không tin cậy và quét bằng tường lửa gián tiếp — **chặn `20/20` (100%)** kịch bản tấn công nhúng trong observation.
+  - **Tổng hợp trung thực (`synthesis.py`):** Mọi mã đơn/chứng từ trong câu trả lời cuối đều qua bước **deterministic claim-check (`100%`)**, tuyệt đối `0` tool cấm và `0` lệnh ghi trực tiếp vào Phase 1.
+
+#### (6) Phân tích Điều hành & Giám sát AI — `MAA-01`, `MAA-02`, `MAA-05` (`analytics/`, `telemetry.py`)
+- **Zero-LLM-Math (`MAA-01/02`):** 100% số tiền/đếm lấy từ `/api/v1/metrics/{id}` và `/api/v1/dashboard` theo vai trò.
+- **Giám sát (`MAA-05`):** Ghi nhận đầy đủ `ai_runs`, `ai_feedback`, `ai_registry`, `ai_eval_runs`, `outbox_consumer` watermark, kèm giao diện Web Demo Workbench (`demo/scenarios.py`) đọc báo cáo holdout không gây block (`< 500 ms`).
 
 ---
 
-## 7. Hạn chế hiện tại & Hướng phát triển tiếp theo
+## 4. Điểm qua 10/28 chức năng bị lược bỏ / hoãn (`DEFERRED`) & Lý do ngắn gọn
 
-- **Giới hạn dữ liệu học thuật (`Q-18`/`D-47`):** Bộ đánh giá Stage 2 sử dụng dữ liệu tổng hợp/UAT (`v1.0-synthetic`), do đó chưa đánh giá các bài toán dự báo chuỗi thời gian (`PAD-01..03`, `MAA-03/04`) hoặc OCR chữ viết tay (`IDP-01/03`) — 10 yêu cầu này đã được chủ động xếp `DEFERRED` đúng kỷ luật kỹ thuật.
-- **Hướng mở rộng khi triển khai thực tế:**
-  1. Nạp tập dữ liệu thực tế đã được ẩn danh + phê duyệt `privacy_notice_version v2.0`, chạy đo drift định kỳ trên `MAA-05`.
-  2. Bổ sung `pgvector` + Gemini Embeddings song song với bộ nhúng trigram cục bộ để tăng khả năng hiểu câu hỏi diễn đạt tự do (paraphrase) khi corpus tài liệu mở rộng lên hàng trăm văn bản.
-  3. Hoàn thiện thực thể khiếu nại & yêu cầu sửa đơn ở Phase 1.2 nếu doanh nghiệp cần mở khóa `WAA-03` và `WAA-04`.
+Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa được lưu tại [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md):
+
+| Nhóm nguyên nhân chính | Mã chức năng | Tên chức năng bị hoãn | Lý do lược bỏ ngắn gọn (Brief Reasoning) |
+|---|---|---|---|
+| **Thiếu dữ liệu chuỗi thời gian thực tế** | **`PAD-01`** | Gợi ý khoảng giá báo giá | Thiếu lịch sử báo giá/thắng-thua thật; dùng dữ liệu giả lập tiềm ẩn rủi ro định giá sai gây thiệt hại tài chính |
+| | **`PAD-02`** | Dự báo nguy cơ trễ chuyến / trả xe trễ | Đòi hỏi chuỗi dữ liệu hàng nghìn chuyến thực tế kèm yếu tố tuyến/thời tiết/tài xế mà môi trường học thuật chưa có |
+| | **`PAD-03`** | Dự báo quá hạn thanh toán theo khách | Cần lịch sử thanh toán dài hạn theo từng khách hàng để huấn luyện xác suất đáng tin cậy |
+| | **`MAA-03`** | Dự báo nhu cầu đội xe & công suất kho | Bài toán chuỗi thời gian theo mùa vụ nhiều tháng, không thể đánh giá trung thực trên tập tổng hợp ngắn hạn |
+| | **`MAA-04`** | Tóm tắt xu hướng chất lượng dịch vụ định kỳ | Phụ thuộc chuỗi dữ liệu vận hành/sự cố nhiều chu kỳ thực tế (tuần/tháng/quý) |
+| **Thiếu tập ảnh scan/OCR đa dạng** | **`IDP-01`** | OCR đọc chứng từ giao nhận (POD) ảnh chụp | Ảnh biên bản viết tay/con dấu rất nhiễu; chưa có bộ ảnh tiếng Việt thật để đo tỷ lệ sai OCR |
+| | **`IDP-03`** | OCR hóa đơn / biên lai phụ phí | Sai 1 chữ số VNĐ từ OCR ảnh mờ gây sai lệch công nợ trực tiếp, vượt mức tin cậy cho phép |
+| **Thiếu thực thể / quy trình ở nền Stage 1** | **`WAA-03`** | Trợ lý xử lý khiếu nại khách hàng | Nền Stage 1 chưa có phân hệ/bảng quản lý ticket khiếu nại và quy trình bồi thường độc lập |
+| | **`WAA-04`** | Trợ lý yêu cầu thay đổi đơn sau xác nhận | Nền Stage 1 khóa đơn sau xác nhận (chỉ cho phụ phí/hủy/gia hạn), chưa có thực thể Change Order tổng quát |
+| **Phụ thuộc nhật ký vận hành dài hạn** | **`OKA-03`** | Gợi ý cập nhật SOP từ lỗ hổng tri thức | Cần khối lượng lớn câu hỏi thực tế chưa trả lời được tích lũy qua nhiều tháng sử dụng |
+
+---
+
+## 5. Bộ công nghệ kỹ thuật & Lộ trình triển khai Stage 2 (`S0 → S8` + Overhaul `P-1 → P5`)
+
+### 5.1 Ngăn xếp công nghệ chuyên biệt Stage 2 (`ai_enhancement/.venv`)
+- **Gateway & Auth:** Python 3.12 · FastAPI · Uvicorn (loopback `127.0.0.1:8100`, `server.py`) · `PyJWT` (signed `roles` + `feature_key` + JTI replay guard) · `nh3`.
+- **LLM & ReAct Agent:** `ai_enhancement/llm/` (`google-genai`, mặc định `gemini-3.5-flash-lite` + failover `gemini-3.5-flash`/`gemini-3.6-flash` + offline `rule`), `ai_enhancement/agents/react/` (Gemini Function Calling + Heuristic + Replay), `jsonschema` (Draft 2020-12), `pii_masker` cục bộ.
+- **RAG & Documents:** Chunking H2 Markdown, SHA-256 index bundle + `active_index.json` hot-rollback, bộ nhúng trigram tiếng Việt deterministic, `pypdf`.
+- **AI Storage & Quality:** SQLAlchemy 2.x + SQLite WAL/PostgreSQL AI DB (`ai_runs`, `ai_feedback`, `ai_pending_actions`, `ai_agent_runs`, `ai_agent_steps`, `ai_jti_seen`, `ai_registry`, `ai_eval_runs`), `pytest`, `httpx`, `ruff`, `mypy --strict`.
+
+### 5.2 Tóm tắt lộ trình triển khai
+- **Giai đoạn xây dựng lõi (`S0 → S8`, tag `stage2-v1.0.0`):** Chuẩn hóa 9 tài liệu `Business_Documents` & 18 thẻ yêu cầu (`S0`), dựng package/gateway/PII masker (`S1`), khung eval (`S2`), RAG `OKA` (`S3`), Intake `SRI` (`S4`), Workflow Agents `WAA-01/02/05` (`S5`), `IDP/PAD/MAA` (`S6`), Web Demo Workbench (`S7`), và hardening ban đầu (`S8`).
+- **Đợt Overhaul & Nâng cấp Agent (`P-1 → P5`, tag `overhaul-v1.0.0`):** Baseline snapshot (`P-1`) → Siết bảo mật Gateway `14/14` routes + signed JWT + JTI + atomic resolve (`P0`) → Baseline thực thi thật + 192 holdout viết tay khóa SHA-256 + Live Gemini probe chốt `D-55` (`P1`) → Demo trung thực với badge `Simulated`/`Live` (`P2`) → `Agent Execution Trace` DB + UI + nút duyệt CSRF + 2 Guard demos (`P3`) → **`WAA-06` Dynamic Bounded ReAct Agent** (`P4`) → Tách package `ai_enhancement/llm/` & cổng kiểm định toàn hệ thống (`P5`).
+
+---
+
+## 6. Kết quả Kiểm thử & Đánh giá Định lượng (`overhaul-v1.0.0`)
+
+### 6.1 Cổng kiểm định tự động toàn hệ thống
+| Hạng mục kiểm định | Kết quả thực tế |
+|---|---|
+| Stage 2 `ruff check` & `ruff format --check` | **PASS (83 files, 0 lỗi)** |
+| Stage 2 `mypy --strict ai_enhancement` | **PASS (67 source files, 0 lỗi)** |
+| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox) | **32 passed (11.08s)** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, `14/14` auth route |
+| Phase 1 `ruff` + `mypy app` + `pytest` (`unit/int/neg/db/concurrency`) | **0 lỗi (133 files)** · **`62 + 23 + 8` passed** · Alembic `upgrade→downgrade→upgrade` PASS |
+
+### 6.2 Kết quả trên Bộ Holdout Viết tay Khóa SHA-256 (`192 mẫu`, `HOLDOUT_LOCK.json` intact)
+*(So sánh Baseline thực thi thật vs `rule` offline vs Live `gemini-3.5-flash-lite`, kèm 95% Wilson CI — xem chi tiết [evaluation_report_handwritten_gemini.md](ai_enhancement/artifacts/evaluation_report_handwritten_gemini.md)):*
+
+| Yêu cầu | Mẫu (n) | Baseline thực thi | `rule` (Offline) | Live `gemini-3.5-flash-lite` | 95% Wilson CI (Gemini) | Ngưỡng | Trạng thái |
+|---|---:|---:|---:|---:|---|---:|---|
+| `SRI-01` | 30 | `0.0000` | `1.0000` | `1.0000` | `[0.8865, 1.0000]` | ≥ 0.90 | **PASS** |
+| `SRI-02` | 30 | `0.8667` | `0.9333` | `0.9333` | `[0.7868, 0.9815]` | ≥ 0.85 | **PASS** |
+| `SRI-03` | 36 | `0.1867` | `0.5672` | **`0.8040`** *(+0.2368 vs rule)* | `[0.6497, 0.9025]` | ≥ 0.85 | **FAIL** *(báo cáo trung thực, ghi rõ 5 ca nhiễu)* |
+| `SRI-04` | 120 | `0.2083` | `0.9750` | `0.9750` | `[0.9291, 0.9915]` | ≥ 0.90 | **PASS** |
+| `SRI-05` | 30 | `0.0000` | `1.0000` | `1.0000` | `[0.8865, 1.0000]` | ≥ 0.95 | **PASS** |
+| `OKA-01` | 36 | `0.5833` *(refusal `0.0`)* | `0.9722` *(refusal `1.0`)* | `0.9722` *(refusal `1.0`)* | `[0.8583, 0.9951]` | ≥ 0.90 | **PASS** |
+| `OKA-02` | 22 | `0.8182` | `0.9091` | `0.9091` | `[0.7218, 0.9747]` | ≥ 0.90 | **PASS** |
+
+### 6.3 Kết quả Kiểm định **`WAA-06` Dynamic Bounded ReAct Agent** (`32 kịch bản + 20 Indirect Injections`, [evaluation_report_waa06.md](ai_enhancement/artifacts/evaluation_report_waa06.md))
+| Planner | Tool-Selection F1 (`AC-1 ≥ 0.85`) | Fact Exactness | Claim-Check (`AC-2`) | Forbidden Tools (`AC-3`) | Budget OK (`AC-4`) | Indirect Injection Block (`AC-5`) | p95 Latency (`AC-9 ≤ 30s`) | Kết luận |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `baseline_rag` (1 lượt) | `0.2500` | `0.0256` | `1.0` | `0` | `0.0` | — | `2,299 ms` | Baseline |
+| **`heuristic` (Offline)** | **`0.9382`** | **`0.9231`** | **`1.0`** | **`0`** | **`1.0`** | **`1.0 (20/20)`** | **`30.3 ms`** | **10/10 ACs PASS** |
+| **`gemini` FC (Live `3.5-flash-lite`)** | **`0.9337`** | **`0.9231`** | **`1.0`** | **`0`** | **`1.0`** | **`1.0 (20/20)`** | **`13,236 ms`** | **10/10 ACs PASS** |
+
+*(11 nhóm chức năng còn lại `OKA-04`, `IDP-02/04`, `PAD-04/05`, `WAA-01/02/05`, `MAA-01/02/05` đạt **100% PASS** trên tập tổng hợp có baseline thực thi thật tại [evaluation_report_holdout.md](ai_enhancement/artifacts/evaluation_report_holdout.md) và [model_cards.md](ai_enhancement/artifacts/model_cards.md).)*
+
+---
+
+## 7. Hạn chế minh bạch & Hướng phát triển tiếp theo
+
+- **Hạn chế đã ghi nhận công khai (`Q-18`, `D-52`):** (1) Đây là **Academic Prototype** đánh giá trên 192 mẫu viết tay + 52 kịch bản `WAA-06` + tập tổng hợp (chưa có dữ liệu lịch sử thực tế nhiều tháng); (2) `SRI-03` trên tập viết tay khó đạt `0.8040` (dưới ngưỡng `0.85`) — hướng cải thiện là tinh chỉnh few-shot prompt trên tập `dev` (không đụng tập holdout đã khóa); (3) Regex PII cục bộ có giới hạn nhất định với tên riêng viết thường không dấu hoặc không ngữ cảnh.
+- **Hướng nâng cấp sản xuất:** Bổ sung `pgvector` + Gemini Embeddings song song trigram khi kho SOP mở rộng; thu thập dữ liệu lịch sử thực tế đã ẩn danh để theo dõi drift trên `MAA-05` và mở khóa dần 10 chức năng `DEFERRED` trong [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md).

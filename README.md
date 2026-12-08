@@ -1,8 +1,8 @@
 # Hệ Thống Quản Lý Vận Hành Logistics (Logistics Operations System)
 
 > **Ngữ cảnh dự án:** Dự án học thuật xây dựng hệ thống quản lý vận hành nội bộ kết hợp cổng thông tin công khai cho một doanh nghiệp Logistics (đơn vị tiền tệ **VNĐ nguyên**, múi giờ **Asia/Ho_Chi_Minh**), chia làm 2 giai đoạn tách biệt:
-> - **Giai đoạn 1 (Phase 1 + Phase 1.1 — ĐÃ HOÀN THÀNH 100%):** Phần mềm vận hành lõi độc lập, không chứa thư viện AI/LLM, nhưng đã tích hợp đầy đủ các cổng kết nối (hooks `H-01..H-09`) cho Giai đoạn 2.
-> - **Giai đoạn 2 (Stage 2 — ĐÃ HOÀN THÀNH 18/18 CHỨC NĂNG AI, tag `stage2-v1.0.0`):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`, `.venv` riêng) bổ sung **18/28 chức năng AI** theo chế độ **Dual-Backend (`gemini` + `rule` offline)**, chỉ hoạt động ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
+> - **Giai đoạn 1 (Phase 1 + Phase 1.1 — Nền tảng đã hoàn thành, tag `phase1-v1.0.0`):** Phần mềm vận hành lõi độc lập (System of Record), không chứa thư viện AI/LLM, nhưng cung cấp đầy đủ các cổng tích hợp (`H-01..H-09`) cho Giai đoạn 2.
+> - **Giai đoạn 2 (Stage 2 — ĐÃ HOÀN THÀNH + OVERHAUL `overhaul-v1.0.0`):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`, `.venv` riêng) gồm **19 năng lực AI (18 chức năng lõi + `WAA-06` Dynamic Bounded ReAct Agent)** ở trạng thái **Academic Prototype (`D-52`)**, hoạt động theo mô hình **Dual-Backend (`gemini` + `rule` offline)**, giới hạn ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
 
 ---
 
@@ -47,14 +47,14 @@ Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo gi
 │   │                    # payments, resources, transport, rental, warehouse, public_site, dashboard,
 │   │                    # exports, attachments, ai_proxy (pure HTTP proxy H-09)
 │   └── web/             # templates Jinja2 + static assets
-├── ai_enhancement/      # Dịch vụ Stage 2 độc lập (.venv riêng): gateway, rag, intake, agents, documents, anomaly, analytics, eval, tests
+├── ai_enhancement/      # Dịch vụ Stage 2 độc lập (.venv riêng): gateway, llm/, rag, intake, agents/react, documents, anomaly, analytics, demo, eval, tests
 ├── migrations/          # Alembic revisions (0001..0012) + migrations/sql/ (functions, triggers, views, grants)
-├── scripts/             # seed_uat.py, seed_perf.py, backup.sh, restore_check.py
+├── scripts/             # run_demo.py (khởi động 1 lệnh), seed_uat.py, seed_perf.py, backup.sh, restore_check.py
 ├── tests/               # unit/, integration/, db/, concurrency/, e2e/, negative/, security/, perf/
-├── presentation/        # Slide thuyết trình (.pptx) & ghi chú người thuyết trình (SPEAKER_NOTES.md)
-├── docs/                # Toàn bộ tài liệu phân tích, SRS, ERD, quyết định, lộ trình Phase 1 & Stage 2
-├── PROJECT_REPORT.md    # Báo cáo tổng kết đồ án chi tiết (Phase 1 + Stage 2)
-├── DEMO_SCRIPT.md       # Kịch bản tái lập & demo Before vs After 100% trên Web UI từ A-Z
+├── presentation/        # Slide thuyết trình (.pptx) & ghi chú người thuyết trình (SPEAKER_NOTES_v2.md)
+├── docs/                # Toàn bộ tài liệu phân tích, SRS, ERD, quyết định (D-01..D-55), lộ trình Phase 1/Stage 2 & báo cáo overhaul P0..P5
+├── PROJECT_REPORT.md    # Báo cáo tổng kết đồ án tập trung Giai đoạn 2 (19 năng lực AI + Overhaul v1.0.0)
+├── DEMO_SCRIPT.md       # Kịch bản tái lập & demo Stage 2 chi tiết >35 phút (100% trên Web UI + Agent WAA-06)
 ├── DEFERRED_AI_FEATURES_REPORT.md  # Báo cáo tổng hợp 10 chức năng AI bị hoãn (DEFERRED) & lý do
 ├── Dockerfile           # Container chạy ứng dụng Phase 1
 ├── docker-compose.yml   # Chạy nhanh PostgreSQL 16 + App
@@ -206,19 +206,24 @@ alembic upgrade head
 
 ---
 
-## 5. Giai đoạn 2 (Stage 2 — AI Enhancement — ĐÃ TRIỂN KHAI HOÀN CHỈNH 18/18)
+## 5. Giai đoạn 2 (Stage 2 — AI Enhancement & Overhaul `overhaul-v1.0.0`)
 
-Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc lập `ai_enhancement/` (có môi trường ảo riêng `ai_enhancement/.venv` để Phase 1 không chứa bất kỳ thư viện AI/LLM nào) và kết nối với Phase 1 qua hợp đồng chuẩn tại [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md):
+Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc lập `ai_enhancement/` (có môi trường ảo riêng `ai_enhancement/.venv` để Phase 1 không chứa bất kỳ thư viện AI/LLM nào) và kết nối với Phase 1 qua hợp đồng chuẩn tại [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md). Sau đợt **Overhaul `P-1 → P5` (tag `overhaul-v1.0.0`, `D-50..D-55`)**, hệ thống đạt trạng thái **Academic Prototype (`D-52`)** với **19 năng lực AI** (18 chức năng lõi + `WAA-06` Dynamic Bounded ReAct Agent):
 
-- **Phạm vi đã triển khai (`D-45`, `D-52` — 18/28 chức năng AI ở trạng thái `IN_EVAL` — academic prototype, giới hạn `Q-18` dữ liệu tổng hợp & holdout viết tay):**
+- **Phạm vi đã triển khai (`D-45`, `D-50`, `D-52` — 18 chức năng lõi + `WAA-06`; 10/28 chức năng hoãn có giải trình tại [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md)):**
   - *Tiếp nhận thông minh (`SRI-01..05`):* Chuẩn hóa bảo toàn định danh, phát hiện trùng lặp, phân loại dịch vụ/ý định/ưu tiên (`D-40`), trích xuất thực thể tiếng Việt cục bộ (`D-35`), sinh câu hỏi làm rõ theo `/completeness`.
   - *Trợ lý tri thức & SOP (`OKA-01, OKA-02, OKA-04`):* RAG cục bộ phân mảnh H2 + bundle SHA-256 + rollback nóng (`active_index.json`), lọc quyền `public/staff/mgr_admin`, giải xung đột `ACTIVE`/`SUPERSEDED`, trích dẫn `[DOC_ID §SECTION vX.Y]`, từ chối trung thực khi thiếu căn cứ.
   - *Kiểm tra chứng từ & bảng kê (`IDP-02, IDP-04`):* Đối chiếu cân nặng/tải trọng/odometer/chứng từ PDF và tóm tắt sự cố chống tự nhận trách nhiệm pháp lý.
   - *Cảnh báo bất thường (`PAD-04, PAD-05`):* Bắt lệch tồn kho `I-1`, nhập trễ, điều chỉnh cao, lịch xe sát giờ (`BR-09`), đơn hoàn tất còn nợ quá hạn.
-  - *Agent quy trình có kiểm soát (`WAA-01, WAA-02, WAA-05`):* Orchestrator giới hạn bước/retry + JSON Schema & RBAC Dispatcher + luồng nháp A1 `pending_action` (con người xác nhận cuối qua Phase 1 API với `Idempotency-Key` & `entry_source=AI_ASSISTED`).
+  - *Agent quy trình & Agent suy luận động (`WAA-01, WAA-02, WAA-05` + `WAA-06` Dynamic Bounded ReAct Agent):*
+    - `WAA-01/02/05`: Orchestrator giới hạn bước/retry, JSON Schema & RBAC Dispatcher, lưu bền `Agent Execution Trace` (`ai_agent_runs`/`ai_agent_steps` đã che PII) xem trực tiếp tại `/ui/ai/agent/{run_id}`, luồng nháp A1 `pending_action` duyệt nguyên tử bằng SQL (`UPDATE ... WHERE status='PENDING'`) qua nút Web có CSRF.
+    - **`WAA-06` (`D-50`, `D-53`):** Dynamic Bounded ReAct Agent đa bước cho `SAL`/`FIN`/`MGR` (`max_steps=6`, `max_tool_calls=6`, `timeout=25s`), hỗ trợ 3 planner (`GeminiFunctionCallingPlanner`, `HeuristicPlanner`, `ReplayPlanner`), cấp **JWT tươi `≤60s` theo từng bước** + CAS chống race, tường lửa Indirect Prompt Injection (**20/20** payload bị chặn) và kiểm chứng mã đối tượng **100%**. Đạt **10/10 ACs PASS** (`baseline_rag F1=0.2500` → `heuristic F1=0.9382` / live `gemini FC F1=0.9337`).
   - *Báo cáo điều hành & giám sát AI (`MAA-01, MAA-02, MAA-05`):* Hỏi đáp phân tích bám 100% số liệu từ `/api/v1/metrics/{id}`, báo cáo đầu ngày theo vai trò, watermark consumer cho `outbox_events`, và bảng điều khiển `MAA-05` theo dõi chất lượng/độ trễ/token/cảnh báo.
-- **Chế độ Dual-Backend học thuật (`D-46`, `D-47`, `D-49`):** Hỗ trợ cả **Gemini Developer API** (mặc định **`gemini-4-hydrogen`**, tự động failover sang `gemini-2.5-flash`/`gemini-2.5-flash-lite` với đủ 6 lớp bảo vệ: tắt retry ẩn SDK, chuyển đổi OpenAPI Schema + fallback plain-JSON, `ThinkingConfig` theo dòng model, auto-discovery + multi-hop failover 404/503/504, che khóa `AIza...`, Round-1 safety gate) và **chế độ `rule` offline deterministic** (mặc định, chạy 100% không cần mạng/API key).
-- **Giao diện trình diễn Web trực quan (100% trên trình duyệt):** Cổng nội bộ `/internal/` hiển thị tên vai trò tự nhiên (`Admin`, `Manager`, `Sales`, `Dispatcher`, `Warehouse`, `Finance`), chia tab nghiệp vụ theo đúng quyền hạn, kèm công tắc **1-Click Bật AI / Kill Switch** cho Admin và **Bảng trình diễn 8 kịch bản AI Giai đoạn 2** (bao gồm kiểm định 18/18 PASS trực tiếp trên Web).
+- **Gia cố bảo mật & đánh giá trung thực (`P0`, `P1`, `P2`, `P5`):**
+  - *Auth & Loopback (`D-51`, `D-54`):* `14/14` route non-healthz của cổng `8100` đều yêu cầu JWT ủy quyền đã ký `roles` + `feature_key`, chặn JTI replay (`ai_jti_seen`), chỉ bind `127.0.0.1:8100`, `/api/llm/*` chỉ dành cho `ADM` kèm rate-limit 5 req/phút.
+  - *Dual-Backend & Live Model Probe (`D-46`, `D-49`, `D-55`):* Tách mô-đun `ai_enhancement/llm/{budget,schema,failover,client}.py`. Qua thăm dò trực tiếp Gemini API (`D-55`), model mặc định là **`gemini-3.5-flash-lite`** (887 ms, hỗ trợ Text + Function Calling; dự phòng `gemini-3.5-flash`, `gemini-3.6-flash`) song song chế độ `rule` offline 0 ms.
+  - *Holdout viết tay khóa SHA-256 (`D-52`):* Tập holdout tiếng Việt viết tay **192 dòng** (`HOLDOUT_LOCK.json`, 8 tệp khóa bao gồm 2 bộ `WAA-06`) kèm khoảng tin cậy 95% Wilson CI — công bố minh bạch kể cả ca khó `SRI-03` (`rule 0.5672` → live `gemini 0.8040`, dưới ngưỡng 0.85, có phân tích top-5 ca lỗi).
+- **Giao diện trình diễn Web trực quan (100% trên trình duyệt):** Cổng nội bộ `/internal/` hiển thị vai trò tự nhiên (`Admin`, `Manager`, `Sales`, `Dispatcher`, `Warehouse`, `Finance`), công tắc **1-Click Bật AI / Kill Switch** (bật trọn bộ 19 cờ kể cả `ai.waa-06.enabled` với RBAC `SAL/FIN/MGR`), **Bảng trình diễn 10 kịch bản Stage 2 (`2.1 → 2.10`)** gắn rõ nhãn `Live data` / `Simulated data`, kèm khung **Điều tra đa bước Agent `WAA-06`**.
 
 ### Chạy dịch vụ & kiểm thử Stage 2 (`ai_enhancement/`)
 
@@ -227,17 +232,22 @@ Giai đoạn 2 được triển khai tách biệt hoàn toàn trong gói độc 
 python -m venv ai_enhancement\.venv
 .\ai_enhancement\.venv\Scripts\pip install -e "ai_enhancement[dev]"
 
-# 2. Chạy AI Gateway (tùy chọn bật Gemini bằng biến AI_LLM_BACKEND=gemini và GEMINI_API_KEY)
-.\ai_enhancement\.venv\Scripts\uvicorn ai_enhancement.gateway.app:create_ai_gateway_app --factory --host 127.0.0.1 --port 8100
+# 2. Khởi động 1 lệnh cả Phase 1 (:8000) + Stage 2 (:8100) + tự nạp .env & health-check
+.\.venv\Scripts\python.exe scripts\run_demo.py
 
-# 3. Kiểm tra lint, type strict, unit/contract/security tests Stage 2
+# (Hoặc chạy lẻ AI Gateway bằng entrypoint loopback-only)
+.\ai_enhancement\.venv\Scripts\python.exe -m ai_enhancement.gateway.server
+
+# 3. Kiểm tra lint, type strict, và toàn bộ 32 bộ test Stage 2 (unit/contract/security/P0..P5)
 .\ai_enhancement\.venv\Scripts\ruff check --config ai_enhancement\pyproject.toml ai_enhancement
+.\ai_enhancement\.venv\Scripts\ruff format --check --config ai_enhancement\pyproject.toml ai_enhancement
 .\ai_enhancement\.venv\Scripts\mypy --config-file ai_enhancement\pyproject.toml ai_enhancement
 .\ai_enhancement\.venv\Scripts\python -m pytest -q ai_enhancement\tests
 
-# 4. Chạy bộ đánh giá tự động 18/18 chức năng (xuất báo cáo & model cards trong ai_enhancement/artifacts/)
-.\ai_enhancement\.venv\Scripts\python -m ai_enhancement.eval run --requirement ALL --split test --backend rule
+# 4. Chạy bộ đánh giá (synthetic + holdout viết tay khóa SHA-256 + benchmark WAA-06)
 .\ai_enhancement\.venv\Scripts\python -m ai_enhancement.eval run --requirement ALL --split holdout --backend rule
+.\ai_enhancement\.venv\Scripts\python -m ai_enhancement.eval run --requirement ALL --split handwritten --backend rule
+.\ai_enhancement\.venv\Scripts\python -m ai_enhancement.eval waa06 --mode heuristic
 ```
 
 ---
@@ -246,22 +256,23 @@ python -m venv ai_enhancement\.venv
 
 | Tài liệu | Nội dung chính |
 |---|---|
-| [PROJECT_REPORT.md](PROJECT_REPORT.md) | Báo cáo tổng kết đồ án (ý tưởng, kiến trúc, công nghệ, kế thừa, lộ trình & kết quả eval) |
-| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Hướng dẫn tái lập từ 0 & kịch bản demo Before vs After (100% thao tác trên Web UI) |
+| [PROJECT_REPORT.md](PROJECT_REPORT.md) | Báo cáo tổng kết đồ án tập trung Giai đoạn 2 (19 năng lực AI, kiến trúc, Overhaul `P0..P5` & kết quả eval trung thực) |
+| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Hướng dẫn tái lập 1 lệnh & kịch bản demo Stage 2 chi tiết >35 phút (100% Web UI + `WAA-06` ReAct Agent) |
 | [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) | Báo cáo phân tích chi tiết 10/28 chức năng AI bị hoãn (`DEFERRED`) & điều kiện mở khóa |
-| [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) | Bộ 14 slide thuyết trình bảo vệ đồ án |
-| [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md) | Ghi chú lời thoại thuyết trình từng slide + bộ Q&A hội đồng |
-| [HANDOFF.md](HANDOFF.md) | Trạng thái mới nhất của dự án (≤1 trang) |
+| [presentation/Logistics_Operations_AI_Presentation_v2.pptx](presentation/Logistics_Operations_AI_Presentation_v2.pptx) | Bộ slide thuyết trình v2 tập trung Stage 2 AI |
+| [presentation/SPEAKER_NOTES_v2.md](presentation/SPEAKER_NOTES_v2.md) | Ghi chú lời thoại thuyết trình v2 đồng bộ `overhaul-v1.0.0` + bộ Q&A hội đồng |
+| [HANDOFF.md](HANDOFF.md) | Trạng thái mới nhất của dự án (≤1 trang, tag `overhaul-v1.0.0`) |
 | [AGENTS.md](AGENTS.md) / [AGENTS_STAGE2.md](AGENTS_STAGE2.md) | Quy tắc kỹ thuật bắt buộc cho Phase 1 và Stage 2 |
 | [docs/01_ROADMAP.md](docs/01_ROADMAP.md) | Lộ trình các mốc Phase 1 (`M0 → M10`) |
 | [docs/02_ARCHITECTURE.md](docs/02_ARCHITECTURE.md) | Kiến trúc hệ thống & quy ước module |
 | [docs/04_BACKLOG_TRACEABILITY.md](docs/04_BACKLOG_TRACEABILITY.md) | Bảng truy vết 40 user stories, E2E, NEG & NFR |
-| [docs/06_DECISIONS.md](docs/06_DECISIONS.md) | Nhật ký quyết định thiết kế (`D-01..D-49`) & câu hỏi mở |
+| [docs/06_DECISIONS.md](docs/06_DECISIONS.md) | Nhật ký quyết định thiết kế (`D-01..D-55`) & câu hỏi mở |
 | [docs/08_DOMAIN_RULES.md](docs/08_DOMAIN_RULES.md) | Tóm tắt toàn bộ Business Rules (`BR-01..18`) & NFRs |
 | [docs/09_ERD_AND_DB_DESIGN.md](docs/09_ERD_AND_DB_DESIGN.md) | Đặc tả CSDL ERD v2.1 (50 bảng, 32 triggers, 10 views, grants) |
-| [docs/10_STAGE2_AI_ANALYSIS.md](docs/10_STAGE2_AI_ANALYSIS.md) | Phân tích 28 yêu cầu AI & quyết định chốt 18 chức năng |
+| [docs/10_STAGE2_AI_ANALYSIS.md](docs/10_STAGE2_AI_ANALYSIS.md) | Phân tích 28 yêu cầu AI & quyết định chốt phạm vi Stage 2 |
 | [docs/11_STAGE2_AI_ROADMAP.md](docs/11_STAGE2_AI_ROADMAP.md) | Lộ trình chi tiết Stage 2 (`S0 → S8`), tái sử dụng & Gemini hardening |
 | [docs/12_AI_INTEGRATION_CONTRACT.md](docs/12_AI_INTEGRATION_CONTRACT.md) | Hợp đồng tích hợp Phase 1 ↔ Stage 2 (Auth, API, Outbox, UI slots) |
 | [docs/13_STAGE2_AI_ARCHITECTURE.md](docs/13_STAGE2_AI_ARCHITECTURE.md) | Kiến trúc Stage 2, vòng đời mô hình, registry & rollback |
-| [docs/14_AI_REQUIREMENT_CARDS.md](docs/14_AI_REQUIREMENT_CARDS.md) | Thẻ yêu cầu chi tiết & trạng thái cho 28 chức năng AI |
+| [docs/14_AI_REQUIREMENT_CARDS.md](docs/14_AI_REQUIREMENT_CARDS.md) | Thẻ yêu cầu chi tiết & trạng thái cho 28 chức năng AI + `WAA-06` |
+| [docs/15_STAGE2_OVERHAUL_RUNBOOK.md](docs/15_STAGE2_OVERHAUL_RUNBOOK.md) | Sổ tay thực thi đợt Overhaul `P-1 → P5` (kèm báo cáo `docs/handoff/overhaul/P0..P5_report.md`) |
 | [docs/runbook.md](docs/runbook.md) | Sổ tay vận hành, sao lưu, phục hồi & xử lý sự cố |

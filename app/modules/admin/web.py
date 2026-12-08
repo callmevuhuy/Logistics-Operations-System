@@ -222,11 +222,15 @@ _STAGE2_DEMO_FLAG_KEYS: tuple[str, ...] = (
     "ai.waa-01.enabled",
     "ai.waa-02.enabled",
     "ai.waa-05.enabled",
+    "ai.waa-06.enabled",
     "ai.maa-01.enabled",
     "ai.maa-02.enabled",
     "ai.maa-05.enabled",
 )
 _STAGE2_ALL_ROLES: list[str] = ["SAL", "DSP", "WHS", "FIN", "MGR"]
+_STAGE2_FLAG_ROLE_OVERRIDES: dict[str, list[str]] = {
+    "ai.waa-06.enabled": ["SAL", "FIN", "MGR"],
+}
 
 
 @router.post("/admin/feature-flags/stage2-toggle", response_class=HTMLResponse)
@@ -248,7 +252,7 @@ def web_admin_stage2_toggle(
                 actor=actor,
                 key=flag_key,
                 enabled=True,
-                allowed_roles=_STAGE2_ALL_ROLES,
+                allowed_roles=_STAGE2_FLAG_ROLE_OVERRIDES.get(flag_key, _STAGE2_ALL_ROLES),
                 reason="Bật toàn bộ chế độ AI Giai đoạn 2 từ giao diện ADM",
             )
     else:
