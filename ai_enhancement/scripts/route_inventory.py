@@ -29,13 +29,23 @@ def _collect_dependency_names(dependant: Any) -> list[str]:
     return names
 
 
+def _iter_api_routes(routes: Any) -> list[APIRoute]:
+    found: list[APIRoute] = []
+    for r in routes:
+        if isinstance(r, APIRoute):
+            found.append(r)
+        elif hasattr(r, "original_router") and hasattr(r.original_router, "routes"):
+            found.extend(_iter_api_routes(r.original_router.routes))
+        elif hasattr(r, "routes"):
+            found.extend(_iter_api_routes(r.routes))
+    return found
+
+
 def collect_route_inventory() -> list[dict[str, Any]]:
     """Return sorted route metadata including detected authentication dependencies."""
     app = create_ai_gateway_app()
     rows: list[dict[str, Any]] = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
-            continue
+    for route in _iter_api_routes(app.routes):
         dep_names = _collect_dependency_names(route.dependant)
         auth_deps = [
             n

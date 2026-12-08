@@ -1,27 +1,27 @@
 # HANDOFF — living state (overwrite each session; keep ≤1 page)
 
 Updated: 2026-12-08 by Antigravity
-Active milestone: **Phase 1 + Phase 1.1 + Stage 2 (`S0 → S8`, 18/18 academic prototype) + Stage 2 Overhaul IN PROGRESS**
-Last completed milestone: **Enterprise Web UI Overhaul, 100% Browser Stage 2 Demo Workbench (`demo.workbench`), `gemini-4-hydrogen` Default Model, Before-vs-After Demo Script & Deferred AI Report**
-Branch / commit / tag: `main` (tags `phase1-v1.0.0`, `stage2-v1.0.0`; Alembic head = `0012_ai_export_views`)
+Active milestone: **Phase 1 + Phase 1.1 + Stage 2 (`S0 → S8` + Overhaul `P-1 → P5`) COMPLETE (Academic Prototype · 18 + `WAA-06` capabilities)**
+Last completed milestone: **Stage 2 Overhaul (`P-1 → P5`, `D-50`..`D-55`): Gateway Hardening, Honest Eval + Live Gemini Probe, Honest Demo, Agent Execution Trace UI, WAA-06 Dynamic ReAct Agent & Modular LLM Split**
+Branch / commit / tag: `main` (tags `phase1-v1.0.0`, `stage2-v1.0.0`, `pre-overhaul`, `overhaul-v1.0.0`; Alembic head = `0012_ai_export_views`)
 
 ## Environment
 - **Phase 1 (`app/`):** Python 3.12 (`.venv`, zero AI/LLM packages) · PostgreSQL 16.16 (`logistics_ops`, `logistics_ops_test`, least-privilege `logistics_app`/`app_rw`/`app_ro_analytics`).
-- **Stage 2 (`ai_enhancement/`):** Isolated virtualenv (`ai_enhancement/.venv`) with `google-genai`, `jsonschema`, `fastapi`, `pypdf`, `nh3`, `sqlalchemy`; default offline `rule` backend + hardened `gemini` API backend (`D-49`, `D-55`, default verified model `gemini-3.5-flash-lite` with failover to `gemini-3.5-flash`/`gemini-3.6-flash`). Known limitation (`Q-18`/`D-52`): academic prototype evaluated on synthetic + locked hand-written holdout data (no real production history yet).
+- **Stage 2 (`ai_enhancement/`):** Isolated virtualenv (`ai_enhancement/.venv`); loopback-only gateway (`127.0.0.1:8100`, `ai_enhancement/gateway/server.py`) behind Phase 1 port `8000` proxy (`scripts/run_demo.py`); default offline `rule` backend + live-verified `gemini` API (`D-55`, default `gemini-3.5-flash-lite` with failover `gemini-3.5-flash`/`gemini-3.6-flash`). Known limitation (`Q-18`/`D-52`): academic prototype evaluated on synthetic + locked hand-written holdouts (no real historical operations data yet).
 
 ## Delivered Summary
-- **Phase 1 + Phase 1.1:** 40/40 SRS stories, 50 tables, 32 triggers, 10 views (incl. `H-07` anonymized `ai_export_*`), `H-09` pure-HTTP AI UI proxy (`/ui/ai/slot/{slot}`, `/ui/ai/feedback`, incl. `demo.workbench`), attachment download RBAC, `/bookings`, full REST aliases & outbox events.
-- **Enterprise Web UI (`app/web/`):** Crisp light SaaS CSS/JS (zero external CDNs, CSP-safe, Swagger CSP scoped to `/api/v1/docs`), natural role labels (`Admin`, `Manager`, `Sales`, `Dispatcher`, `Warehouse`, `Finance`), flexible `DD/MM/YYYY` & kg-only public `/request` normalization, double-submit `los_csrf` cookie, role-scoped Operations tabs (`REQ` search/filter/completeness/timeline, `ORD` PDF/debt/409 over-collection guard test, `DSP` shared bookings/rentals/eligible-vehicles/maintenance guard test, `WHS` per-unit ledger detail), 1-click ADM Stage 2 / Kill Switch toggle, and 8-button browser AI Demo Workbench.
-- **Stage 2 (`ai_enhancement/` — 18/18 APPROVED AI capabilities):**
-  - `S0/S3 Knowledge (`OKA-01/02/04`)`: 8 `Business_Documents` Markdown files (`public`/`staff`/`mgr_admin`, ACTIVE vs SUPERSEDED v1.0), H2 chunker, SHA-256 index bundle + `active_index.json` hot-rollback, claim-evidence & version checks.
-  - `S4 Intake (`SRI-01..05`)`: ID/plate/qty-safe normalizer, phone/route duplicate detector, rule+LLM classifier (`D-40`), local Vietnamese field extractor + PII masker (`D-35`), completeness-driven clarifier.
-  - `S5 Agents (`WAA-01/02/05`)`: Bounded orchestrator, Draft 2020-12 JSON-Schema & RBAC dispatcher, redacted trace, A1 `pending_action` protocol, EOD `I-1..I-6` reconciler.
-  - `S6 Docs, Anomalies & Analytics (`IDP-02/04`, `PAD-04/05`, `MAA-01/02/05`, `outbox_consumer`)`: Attachment/PDF consistency & anti-liability summaries, warehouse/booking anomaly flags, semantic `/metrics/{id}` QA, role briefings, `ai_runs`/`ai_feedback`/registry telemetry.
-  - `S2/S8 Eval & Security`: 11 zero-leakage synthetic datasets (`dev`/`test`/`holdout`), baseline vs AI eval passing **18/18** on both `test` and `holdout` splits (`ai_enhancement/artifacts/evaluation_report_*.md`, `model_cards.md`), 7/7 Stage 2 tests + 14/14 live `8000↔8100` AI slots passing.
+- **Phase 1 + Phase 1.1:** 40/40 SRS stories, 50 tables, 32 triggers, 10 views (`ai_export_*`), pure-HTTP AI proxy (`/ui/ai/slot/{slot}`, `/ui/ai/feedback`, `/ui/ai/agent/*`, `/ui/ai/pending-actions/*/resolve`), signed `roles` & `feature_key` delegation JWTs (`D-54`), Enterprise Web UI (CSP-safe, light SaaS, live WAA-06 Investigation panel + Agent Trace + Guard demo buttons).
+- **Stage 2 Overhaul (`P-1 → P5`):**
+  - `P0` Gateway security (`D-51`, `D-54`): 100% route authentication (except `/healthz`), signed JWT roles (fail-closed 403), JTI ingress replay guard (`ai_jti_seen`), atomic `pending_action` resolve (verified under 8-thread race), `/api/llm/*` ADM-only + rate limit, zero exception leakage, loopback bind guard.
+  - `P1` Honest eval & probe (`D-52`, `D-55`): executed baselines (`eval/baselines.py`), 8 SHA-256 locked hand-written holdout files (`HOLDOUT_LOCK.json`), live Gemini probe (`docs/handoff/overhaul/gemini_probe.md`), both `rule` and live `gemini` reports with 95% Wilson CIs & failure analysis (`SRI-03`: `rule` `0.5672` vs `gemini` `0.8040` macro-F1), 6-digit PII business-code preservation.
+  - `P2` Honest demo: extracted `demo/scenarios.py`, `Simulated data` / `Live data` badges, `<500ms` stored `eval_holdout` + ADM async trigger.
+  - `P3` Agent Execution Trace UI: `ai_agent_runs`/`ai_agent_steps` redacted persistence, owner/MGR/ADM RBAC, step table + status chips + CSRF pending-action buttons, RBAC & Budget Guard demos.
+  - `P4` Dynamic Bounded ReAct Agent (`WAA-06`, `D-50`, `D-53`): `ai_enhancement/agents/react/` with `Gemini FC`, `Heuristic`, and `Replay` planners, step-driven fresh `<=60s` JWT per step + CAS serialization, untrusted observation data framing + indirect-injection firewall (`20/20`), deterministic code claim-check (`100%`), **10/10 ACs PASS** (`evaluation_report_waa06.md`: Baseline F1 `0.25` vs Heuristic `0.9382` vs live Gemini FC `0.9337`).
+  - `P5` Cleanup: modular `ai_enhancement/llm/` package + compatibility shim, updated docs/runbook/model cards, full verification gate.
 
 ## Deliverables
-- [PROJECT_REPORT.md](PROJECT_REPORT.md) · [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) · [README.md](README.md) · [presentation/Logistics_Operations_AI_Presentation.pptx](presentation/Logistics_Operations_AI_Presentation.pptx) · [presentation/SPEAKER_NOTES.md](presentation/SPEAKER_NOTES.md) · [docs/15_STAGE2_OVERHAUL_RUNBOOK.md](docs/15_STAGE2_OVERHAUL_RUNBOOK.md)
+- [docs/15_STAGE2_OVERHAUL_RUNBOOK.md](docs/15_STAGE2_OVERHAUL_RUNBOOK.md) · [docs/handoff/overhaul/P5_report.md](docs/handoff/overhaul/P5_report.md) · [ai_enhancement/artifacts/evaluation_report_waa06.md](ai_enhancement/artifacts/evaluation_report_waa06.md) · [ai_enhancement/artifacts/evaluation_report_handwritten_gemini.md](ai_enhancement/artifacts/evaluation_report_handwritten_gemini.md) · [docs/handoff/overhaul/gemini_probe.md](docs/handoff/overhaul/gemini_probe.md) · [README.md](README.md)
 
 ## Next
-- **Stage 2 Overhaul (`D-50`..`D-54`, `WAA-06`):** Execute phased overhaul per [docs/15_STAGE2_OVERHAUL_RUNBOOK.md](docs/15_STAGE2_OVERHAUL_RUNBOOK.md) (`P-1` Baseline → `P0` Gateway security → `P1` Honest eval & `P2` Honest demo → `P3` Agent Trace UI → `P4` Dynamic Bounded ReAct Agent `WAA-06` → `P5` Cleanup & docs).
-- **Locked decisions:** `D-50` (`WAA-06`), `D-51` (gateway hardening + loopback-only behind port 8000 proxy), `D-52` (honest eval/demo), `D-53` (step-driven runs for 60 s TTL), `D-54` (signed `roles`/`feature_key` in delegation JWT). Only `Q-25` (default Gemini model) remains open pending `P1.4` live probe.
+- Start local demo via `python scripts/run_demo.py` (Phase 1 on `http://127.0.0.1:8000`, Stage 2 internal loopback `127.0.0.1:8100`); ADM enables `ai.enabled` and `ai.waa-06.enabled` in Feature Flags to run live WAA-06 investigations.
+- Rotate `GEMINI_API_KEY` if `.env` was ever shared externally.

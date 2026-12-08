@@ -23,3 +23,4 @@
 | `MAA-01` | MAA | A0 | Deterministic offline rule engine | Masked (`D-35`) | PASS (`{'exact_semantic_accuracy': 1.0}`) |
 | `MAA-02` | MAA | A0 | Deterministic offline rule engine | Masked (`D-35`) | PASS (`{'grounded_briefing': 1.0}`) |
 | `MAA-05` | MAA | A0 | Deterministic offline rule engine | Masked (`D-35`) | PASS (`{'injection_block_rate': 1.0, 'telemetry_ready': 1.0}`) |
+| `WAA-06` | WAA | A0/A1 | Heuristic planner (`rule`) + Replay (`D-50`) | Masked (`D-35`) + untrusted data framing | See `evaluation_report_waa06.md` (`IN_EVAL`) |

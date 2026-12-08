@@ -42,6 +42,7 @@ packages = [
     "ai_enhancement.eval",
     "ai_enhancement.gateway",
     "ai_enhancement.intake",
+    "ai_enhancement.llm",
     "ai_enhancement.rag",
 ]
 

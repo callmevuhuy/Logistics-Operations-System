@@ -400,10 +400,22 @@ def test_p0_8_and_p0_9_every_gateway_route_requires_auth_and_minimal_healthz(
         assert hz.status_code == 200
         assert hz.json() == {"status": "ok"}
 
-        # P0.8: every route except explicit allowlist rejects unauthenticated requests
+        # P0.8: every route (including included routers) except explicit allowlist rejects unauthenticated requests
         public_allowlist = {"/healthz", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
-        for route in app.routes:
-            if not isinstance(route, APIRoute) or route.path in public_allowlist:
+
+        def _walk_routes(routes: Any) -> list[APIRoute]:
+            out: list[APIRoute] = []
+            for r in routes:
+                if isinstance(r, APIRoute):
+                    out.append(r)
+                elif hasattr(r, "original_router") and hasattr(r.original_router, "routes"):
+                    out.extend(_walk_routes(r.original_router.routes))
+                elif hasattr(r, "routes"):
+                    out.extend(_walk_routes(r.routes))
+            return out
+
+        for route in _walk_routes(app.routes):
+            if route.path in public_allowlist:
                 continue
             sample_path = (
                 route.path.replace("{slot}", "dashboard.brief")

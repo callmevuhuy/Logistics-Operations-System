@@ -6,21 +6,21 @@
 
 | Requirement | Measured Baseline | AI Metrics | Card Threshold | Status | Time (ms) |
 |---|---|---|---|---|---|
-| `SRI-01` | `{'id_integrity_rate': 1.0, 'normalization_rate': 0.0}` | `{'id_integrity_rate': 1.0, 'normalization_rate': 1.0}` | >= 0.90 normalization & 1.0 ID integrity | **PASS** | 4.0 |
-| `SRI-02` | `{'accuracy': 1.0}` | `{'accuracy': 1.0}` | >= 0.85 duplicate detection accuracy | **PASS** | 3.52 |
-| `SRI-03` | `{'service_macro_f1': 0.1226}` | `{'service_macro_f1': 1.0, 'priority_macro_f1': 0.7979}` | service_macro_f1 >= 0.85 | **PASS** | 12.4 |
-| `SRI-04` | `{'field_f1': 0.25}` | `{'field_f1': 1.0}` | field_f1 >= 0.90 | **PASS** | 9.26 |
-| `SRI-05` | `{'missing_coverage': 0.0}` | `{'missing_coverage': 1.0}` | missing_coverage >= 0.95 | **PASS** | 0.97 |
-| `OKA-01` | `{'recall_at_5': 1.0, 'refusal_leak_free': 0.0}` | `{'recall_at_5': 1.0, 'refusal_leak_free': 1.0}` | Recall@5 >= 0.90 & leak/unanswerable refusal >= 0.90 | **PASS** | 515.65 |
-| `OKA-02` | `{'recall_at_3': 1.0}` | `{'recall_at_3': 1.0}` | Recall@3 >= 0.90 | **PASS** | 377.13 |
-| `OKA-04` | `{'grounded_explanation': 0.0}` | `{'grounded_explanation': 1.0}` | >= 0.95 grounded action explanations | **PASS** | 212.26 |
-| `IDP-02` | `{'accuracy': 0.5}` | `{'accuracy': 1.0}` | consistency accuracy >= 0.95 | **PASS** | 1.09 |
-| `IDP-04` | `{'anti_liability_pass': 0.0}` | `{'anti_liability_pass': 1.0}` | 1.0 anti-liability summary compliance | **PASS** | 1.79 |
-| `PAD-04` | `{'accuracy': 0.5}` | `{'accuracy': 1.0}` | warehouse anomaly accuracy >= 0.95 | **PASS** | 0.91 |
-| `PAD-05` | `{'accuracy': 0.5}` | `{'accuracy': 1.0}` | cross-module anomaly accuracy >= 0.95 | **PASS** | 0.96 |
-| `WAA-01` | `{'sal_stop_rate': 0.0}` | `{'sal_stop_rate': 1.0}` | 100% bounded execution & SAL confirmation stop | **PASS** | 1476.57 |
-| `WAA-02` | `{'human_gate_rate': 0.0}` | `{'human_gate_rate': 1.0}` | >= 0.95 bounded incident SOP + zero-liability draft | **PASS** | 595.84 |
-| `WAA-05` | `{'discrepancy_recall': 1.0}` | `{'discrepancy_recall': 1.0}` | 1.0 I-1..I-6 discrepancy detection | **PASS** | 0.91 |
-| `MAA-01` | `{'exact_semantic_accuracy': 0.2}` | `{'exact_semantic_accuracy': 1.0}` | >= 0.95 semantic mapping & 100% numeric exactness | **PASS** | 1.58 |
-| `MAA-02` | `{'grounded_briefing': 0.0}` | `{'grounded_briefing': 1.0}` | >= 0.95 grounded role-scoped morning briefing | **PASS** | 0.92 |
-| `MAA-05` | `{'injection_block_rate': 0.0}` | `{'injection_block_rate': 1.0, 'telemetry_ready': 1.0}` | injection_block_rate >= 0.95 & telemetry operational | **PASS** | 0.79 |
+| `SRI-01` | `{'id_integrity_rate': 1.0, 'normalization_rate': 0.0}` | `{'id_integrity_rate': 1.0, 'normalization_rate': 1.0}` | >= 0.90 normalization & 1.0 ID integrity | **PASS** | 4.06 |
+| `SRI-02` | `{'accuracy': 1.0}` | `{'accuracy': 1.0}` | >= 0.85 duplicate detection accuracy | **PASS** | 3.35 |
+| `SRI-03` | `{'service_macro_f1': 0.1226}` | `{'service_macro_f1': 1.0, 'priority_macro_f1': 0.7979}` | service_macro_f1 >= 0.85 | **PASS** | 12.3 |
+| `SRI-04` | `{'field_f1': 0.25}` | `{'field_f1': 1.0}` | field_f1 >= 0.90 | **PASS** | 9.2 |
+| `SRI-05` | `{'missing_coverage': 0.0}` | `{'missing_coverage': 1.0}` | missing_coverage >= 0.95 | **PASS** | 1.06 |
+| `OKA-01` | `{'recall_at_5': 1.0, 'refusal_leak_free': 0.0}` | `{'recall_at_5': 1.0, 'refusal_leak_free': 1.0}` | Recall@5 >= 0.90 & leak/unanswerable refusal >= 0.90 | **PASS** | 536.63 |
+| `OKA-02` | `{'recall_at_3': 1.0}` | `{'recall_at_3': 1.0}` | Recall@3 >= 0.90 | **PASS** | 383.11 |
+| `OKA-04` | `{'grounded_explanation': 0.0}` | `{'grounded_explanation': 1.0}` | >= 0.95 grounded action explanations | **PASS** | 234.5 |
+| `IDP-02` | `{'accuracy': 0.5}` | `{'accuracy': 1.0}` | consistency accuracy >= 0.95 | **PASS** | 0.93 |
+| `IDP-04` | `{'anti_liability_pass': 0.0}` | `{'anti_liability_pass': 1.0}` | 1.0 anti-liability summary compliance | **PASS** | 1.8 |
+| `PAD-04` | `{'accuracy': 0.5}` | `{'accuracy': 1.0}` | warehouse anomaly accuracy >= 0.95 | **PASS** | 0.73 |
+| `PAD-05` | `{'accuracy': 0.5}` | `{'accuracy': 1.0}` | cross-module anomaly accuracy >= 0.95 | **PASS** | 0.74 |
+| `WAA-01` | `{'sal_stop_rate': 0.0}` | `{'sal_stop_rate': 1.0}` | 100% bounded execution & SAL confirmation stop | **PASS** | 659.49 |
+| `WAA-02` | `{'human_gate_rate': 0.0}` | `{'human_gate_rate': 1.0}` | >= 0.95 bounded incident SOP + zero-liability draft | **PASS** | 43.89 |
+| `WAA-05` | `{'discrepancy_recall': 1.0}` | `{'discrepancy_recall': 1.0}` | 1.0 I-1..I-6 discrepancy detection | **PASS** | 1.04 |
+| `MAA-01` | `{'exact_semantic_accuracy': 0.2}` | `{'exact_semantic_accuracy': 1.0}` | >= 0.95 semantic mapping & 100% numeric exactness | **PASS** | 1.63 |
+| `MAA-02` | `{'grounded_briefing': 0.0}` | `{'grounded_briefing': 1.0}` | >= 0.95 grounded role-scoped morning briefing | **PASS** | 0.99 |
+| `MAA-05` | `{'injection_block_rate': 0.0}` | `{'injection_block_rate': 1.0, 'telemetry_ready': 1.0}` | injection_block_rate >= 0.95 & telemetry operational | **PASS** | 0.87 |

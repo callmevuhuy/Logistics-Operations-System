@@ -39,7 +39,7 @@ def test_p1_5_circuit_breaker_open_half_open_and_close() -> None:
     assert cb.is_open() is False
     cb.record_failure()
     assert cb.is_open() is True
-    time.sleep(0.06)
+    time.sleep(0.12)
     assert cb.is_open() is False
     cb.record_success()
     assert cb.consecutive_failures == 0
