@@ -11,7 +11,12 @@ from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.permissions import Actor, ActorType
 from app.modules.admin import service as admin_service
-from app.modules.ai_proxy.schemas import AiFeedbackPayload, AiFeedbackResult
+from app.modules.ai_proxy.schemas import (
+    AiFeedbackPayload,
+    AiFeedbackResult,
+    PendingActionResolvePayload,
+    PendingActionResolveResult,
+)
 
 # Slot catalog aligned with docs/12 §7 and approved Stage 2 scope (D-45).
 ALLOWED_AI_SLOTS: dict[str, tuple[str, ...]] = {
@@ -100,9 +105,18 @@ _SLOT_ALLOWED_TAGS: set[str] = {
 }
 
 _SLOT_ALLOWED_ATTRS: dict[str, set[str]] = {
-    "*": {"class", "data-ai-run-id", "data-ai-slot", "data-ai-action", "data-ai-status"},
+    "*": {
+        "class",
+        "data-ai-run-id",
+        "data-ai-slot",
+        "data-ai-action",
+        "data-ai-status",
+        "data-pending-action-box",
+    },
     "a": {"href", "title"},
-    "button": {"type", "name", "value"},
+    "button": {"type", "name", "value", "data-pending-action-id", "data-pending-decision"},
+    "td": {"colspan"},
+    "th": {"colspan"},
 }
 
 
@@ -280,3 +294,105 @@ def forward_ai_feedback(
     if 200 <= resp.status_code < 300:
         return AiFeedbackResult(recorded=True, ai_run_id=run_id_str)
     return AiFeedbackResult(recorded=False, ai_run_id=run_id_str, reason="ai_unavailable")
+
+
+def render_agent_run_trace(
+    session: Session,
+    *,
+    actor: Actor,
+    run_id: str,
+) -> str:
+    """Proxy GET /api/v1/agent-runs/{run_id} and return sanitized HTML trace fragment (P3.2)."""
+    if actor.actor_type != ActorType.HUMAN or actor.user_id is None:
+        raise ForbiddenError("Agent trace requires an authenticated human session.")
+    if not admin_service.is_feature_enabled_for_actor(session, key="ai.enabled", actor=actor):
+        return ""
+    settings = get_settings()
+    gateway_url = settings.ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        return _unavailable_fragment("agent.trace", run_id)
+
+    token, _, _ = admin_service.issue_delegation_token_for_human(
+        session,
+        actor=actor,
+        ai_feature_key="ai.enabled",
+        run_id=None,
+        ttl_seconds=60,
+        ctx={"slot": "agent.trace", "entity_id": run_id[:64]},
+    )
+    try:
+        resp = httpx.get(
+            f"{gateway_url}/api/v1/agent-runs/{run_id}",
+            headers={"X-Delegation": token, "Accept": "application/json"},
+            timeout=settings.ai_slot_timeout_seconds,
+        )
+    except httpx.HTTPError:
+        return _unavailable_fragment("agent.trace", run_id)
+
+    if resp.status_code == 403:
+        raise ForbiddenError("Not authorized to view this agent run.")
+    if resp.status_code == 404:
+        raise NotFoundError("Agent run not found.")
+    if resp.status_code != 200:
+        return _unavailable_fragment("agent.trace", run_id)
+
+    data = resp.json()
+    raw_html = str(data.get("trace_html") or "")
+    sanitized = sanitize_ai_fragment(raw_html)
+    return sanitized or _unavailable_fragment("agent.trace", run_id)
+
+
+def resolve_pending_action_proxy(
+    session: Session,
+    *,
+    actor: Actor,
+    action_id: str,
+    payload: PendingActionResolvePayload,
+) -> PendingActionResolveResult:
+    """Proxy human CONFIRMED/REJECTED decision for an A1 pending_action to gateway (P3.3)."""
+    if actor.actor_type != ActorType.HUMAN or actor.user_id is None:
+        raise ForbiddenError("Resolving pending actions requires an authenticated human session.")
+    if not admin_service.is_feature_enabled_for_actor(session, key="ai.enabled", actor=actor):
+        return PendingActionResolveResult(
+            id=action_id, status="UNAVAILABLE", reason="feature_disabled"
+        )
+    settings = get_settings()
+    gateway_url = settings.ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        return PendingActionResolveResult(
+            id=action_id, status="UNAVAILABLE", reason="ai_unavailable"
+        )
+    token, _, _ = admin_service.issue_delegation_token_for_human(
+        session,
+        actor=actor,
+        ai_feature_key="ai.enabled",
+        run_id=None,
+        ttl_seconds=60,
+        ctx={"slot": "pending_action.resolve", "entity_id": action_id[:64]},
+    )
+    try:
+        resp = httpx.post(
+            f"{gateway_url}/api/v1/pending-actions/{action_id}/resolve",
+            json={"decision": payload.decision},
+            headers={"X-Delegation": token, "Accept": "application/json"},
+            timeout=settings.ai_slot_timeout_seconds,
+        )
+    except httpx.HTTPError:
+        return PendingActionResolveResult(
+            id=action_id, status="UNAVAILABLE", reason="ai_unavailable"
+        )
+    if resp.status_code == 403:
+        raise ForbiddenError("Not permitted to resolve this pending action.")
+    if resp.status_code == 404:
+        raise NotFoundError("Pending action not found.")
+    if resp.status_code != 200:
+        return PendingActionResolveResult(
+            id=action_id, status="UNAVAILABLE", reason="ai_unavailable"
+        )
+    body = resp.json()
+    return PendingActionResolveResult(
+        id=str(body.get("id") or action_id),
+        status=str(body.get("status") or "UNKNOWN"),
+        idempotent_replay=bool(body.get("idempotent_replay")),
+        commit_instruction=body.get("commit_instruction"),
+    )

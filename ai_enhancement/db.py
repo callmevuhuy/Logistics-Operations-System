@@ -151,6 +151,48 @@ class AiJtiSeen(AiBase):
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class AiAgentRun(AiBase):
+    """Persisted multi-step agent execution header for Trace UI (P3) & ReAct WAA-06 (P4)."""
+
+    __tablename__ = "ai_agent_runs"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workflow: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    roles_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="COMPLETED")
+    outcome: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    planner: Mapped[str] = mapped_column(String(32), nullable=False, default="bounded_workflow")
+    goal: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    final_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pending_action_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    step_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_steps: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    token_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    meta_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AiAgentStep(AiBase):
+    """Persisted redacted step-by-step agent trace record (P3 & P4)."""
+
+    __tablename__ = "ai_agent_steps"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    step_no: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tool: Mapped[str] = mapped_column(String(64), nullable=False)
+    safe_args_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    transition: Mapped[str] = mapped_column(String(32), nullable=False)
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="ai")
+    observation_summary: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    rationale: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    safety_event: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 def build_ai_engine(url: str | None = None) -> Engine:
     """Create SQLAlchemy engine for Stage 2 AI DB."""
     db_url = url or get_ai_settings().ai_database_url

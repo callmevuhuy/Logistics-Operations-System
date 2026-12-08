@@ -16,6 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from ai_enhancement.agents.pending_actions import resolve_pending_action
+from ai_enhancement.agents.trace_store import get_agent_run_detail, render_agent_trace_html
 from ai_enhancement.agents.workflows import (
     run_waa01_request_completion,
     run_waa02_incident_assistant,
@@ -190,12 +191,19 @@ def create_ai_gateway_app(
                 clar_q = waa["data"]["clarification_plan"]["questions"]
                 q_html = "".join(f"<li>{html.escape(str(q['question']))}</li>" for q in clar_q)
                 pa_id = html.escape(str(waa.get("pending_action_id") or ""))
+                trace_detail = get_agent_run_detail(
+                    db,
+                    run_id=run_id,
+                    requester_user_id=delegation.user_id,
+                    requester_roles=caller_roles,
+                )
                 body_html = (
                     f"<p><strong>Phân loại (SRI-03):</strong> {html.escape(str(waa['data']['classification']['service_type']))} "
                     f"({html.escape(str(waa['data']['classification']['priority']))})</p>"
                     f"<p><strong>Trùng lặp tiềm năng (SRI-02):</strong> {len(waa['data']['duplicates']['candidates'])}</p>"
                     f"<ul>{q_html}</ul>"
                     f"<p><small>Bản nháp A1 pending_action: <code>{pa_id}</code> (Chờ SAL xác nhận)</small></p>"
+                    + render_agent_trace_html(trace_detail)
                 )
             elif slot == "request.list.badges":
                 reqs_list = app.state.phase1_client.list_requests(
@@ -315,9 +323,16 @@ def create_ai_gateway_app(
                 chk = check_document_consistency(
                     entity_type="TRIP", record=trip, session=db, run_id=run_id
                 )
+                trace_detail = get_agent_run_detail(
+                    db,
+                    run_id=run_id,
+                    requester_user_id=delegation.user_id,
+                    requester_roles=caller_roles,
+                )
                 body_html = (
                     f"<p><strong>Kiểm tra chứng từ (IDP-02):</strong> {'Đạt' if chk['consistent'] else 'Có cảnh báo'}</p>"
                     f"<p><strong>Trợ lý sự cố (WAA-02):</strong> pending_action=<code>{html.escape(str(waa2.get('pending_action_id') or ''))}</code></p>"
+                    + render_agent_trace_html(trace_detail)
                 )
             elif slot == "payments.list.risk":
                 ords = app.state.phase1_client.list_orders(
@@ -338,9 +353,16 @@ def create_ai_gateway_app(
                     session=db,
                     run_id=run_id,
                 )
+                trace_detail = get_agent_run_detail(
+                    db,
+                    run_id=run_id,
+                    requester_user_id=delegation.user_id,
+                    requester_roles=caller_roles,
+                )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
                     f"<p>Cảnh báo liên module (PAD-05): {pad5['anomaly_count']} | Đối soát I-1..I-6 (WAA-05): {'Đạt' if waa5['data']['invariants_passed'] else 'Lệch'}</p>"
+                    + render_agent_trace_html(trace_detail)
                 )
             elif slot == "lot.detail.alerts" and entity_id and entity_id.isdigit():
                 lot = app.state.phase1_client.get_lot(
@@ -402,6 +424,27 @@ def create_ai_gateway_app(
             user_id=delegation.user_id,
         )
         return {"ok": True, "feedback_id": fb.id, "ai_run_id": fb.run_id}
+
+    @app.get("/api/v1/agent-runs/{run_id}")
+    def api_get_agent_run(
+        run_id: str,
+        delegation: DelegationContext = Depends(require_delegation),
+        db: Session = Depends(_get_session),
+    ) -> dict[str, Any]:
+        try:
+            detail = get_agent_run_detail(
+                db,
+                run_id=run_id,
+                requester_user_id=delegation.user_id,
+                requester_roles=delegation.roles,
+            )
+        except KeyError as exc:
+            raise GatewayError(404, "agent_run_not_found", "Agent run not found.") from exc
+        except PermissionError as exc:
+            raise GatewayError(
+                403, "agent_run_forbidden", "Not authorized to view this agent run."
+            ) from exc
+        return {**detail, "trace_html": render_agent_trace_html(detail)}
 
     @app.post("/api/v1/pending-actions/{action_id}/resolve")
     def api_resolve_pending_action(

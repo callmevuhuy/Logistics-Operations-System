@@ -287,17 +287,19 @@
   {% if ai_enabled %}
   <div class="tab-panel" data-panel="ai-ask">
     <div class="card-muted" style="margin-bottom:16px;border-color:var(--ai-border);background:var(--ai-soft);">
-      <h3 style="color:#312e81;margin-bottom:8px;">✨ Bảng Trình diễn 18 Chức năng AI Giai đoạn 2 (100% trên Web — không cần PowerShell)</h3>
-      <p class="text-subtle" style="margin-bottom:12px;">Bấm từng nút dưới đây để kiểm chứng trực tiếp Dual-Backend (<code>rule</code> / <code>gemini-4-hydrogen</code>), che PII (<code>D-35</code>), RAG loại bản cũ, chống hứa bồi thường, phát hiện bất thường, tường lửa Prompt Injection, Telemetry <code>MAA-05</code> và kiểm định <strong>18/18 PASS</strong>.</p>
+      <h3 style="color:#312e81;margin-bottom:8px;">✨ Bảng Trình diễn Chức năng AI Giai đoạn 2 (Academic Prototype · 100% trên Web)</h3>
+      <p class="text-subtle" style="margin-bottom:12px;">Bấm từng nút dưới đây để kiểm chứng Dual-Backend (<code>rule</code> / <code>gemini-3.5-flash-lite</code> đã kiểm chứng), che PII (<code>D-35</code>), RAG loại bản cũ, chống hứa bồi thường, phát hiện bất thường, tường lửa Prompt Injection, <strong>Agent Execution Trace &amp; Guard</strong>, Telemetry <code>MAA-05</code> và báo cáo kiểm định định lượng (<strong>hand-written holdout</strong>).</p>
       <div class="prompt-chips">
-        <button type="button" class="prompt-chip" data-demo-scenario="llm_status">🔌 2.1 Kiểm tra Dual-Backend &amp; Gemini 4 Hydrogen</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="sri_intake">📨 2.2 Tiếp nhận SRI-01..05 + Che PII (D-35)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="llm_status">🔌 2.1 Dual-Backend &amp; Gemini 3.5 Flash Lite</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="sri_intake">📨 2.2 Tiếp nhận SRI-01..05 + Che PII (Mô phỏng)</button>
         <button type="button" class="prompt-chip" data-demo-scenario="oka_rbac">📚 2.3 RAG OKA-01 (Loại v1.0 &amp; Chặn PUBLIC)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="idp_incident">🧾 2.4 Chứng từ IDP-02 &amp; Chống bồi thường IDP-04</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="pad_anomalies">🚨 2.5 Bất thường Kho PAD-04 &amp; Liên module PAD-05</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="prompt_injection">🛡️ 2.7 Chặn Prompt Injection Tiếng Việt</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="maa05_telemetry">📈 2.6 Telemetry Giám sát AI (MAA-05)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="eval_holdout">🏆 2.7 Kiểm định Định lượng 18/18 PASS (Holdout)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="idp_incident">🧾 2.4 Chứng từ IDP-02 &amp; Chống bồi thường IDP-04 (Mô phỏng)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="pad_anomalies">🚨 2.5 Bất thường Kho PAD-04 &amp; Liên module PAD-05 (Mô phỏng)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="prompt_injection">🛡️ 2.6 Chặn Prompt Injection Tiếng Việt</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="agent_guard_rbac">🔒 2.7 Agent Guard: Chặn Tool RBAC (Trace)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="agent_guard_budget">⏱️ 2.8 Agent Guard: Chặn Step Budget (Trace)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="maa05_telemetry">📈 2.9 Telemetry Giám sát AI (MAA-05)</button>
+        <button type="button" class="prompt-chip" data-demo-scenario="eval_holdout">🏆 2.10 Báo cáo Kiểm định Holdout (rule vs gemini)</button>
       </div>
       <div class="inline-form" style="margin-top:8px;">
         <input id="ai-sri-sample" type="text" value="cty minh phat can gui GẤP 2.5 tấn thiết bị từ KCN Tân Bình đi Cảng Cát Lái, xe 51D-100.01, liên hệ Anh Minh 0909100001" placeholder="Nhập tin nhắn khách tùy ý để thử SRI-01..05 + Che PII...">

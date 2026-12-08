@@ -12,6 +12,7 @@ from ai_enhancement.agents.dispatcher import ToolHandler, tool_failure, tool_suc
 from ai_enhancement.agents.orchestrator import run_bounded_tool
 from ai_enhancement.agents.pending_actions import create_pending_action
 from ai_enhancement.agents.trace import AgentRunState
+from ai_enhancement.agents.trace_store import save_agent_run_and_steps
 from ai_enhancement.anomaly.service import (
     detect_cross_module_anomalies,
     detect_warehouse_anomalies,
@@ -428,6 +429,12 @@ def _finalize_agent_result(
 ) -> dict[str, Any]:
     elapsed = (time.perf_counter() - started) * 1000.0
     if session is not None:
+        save_agent_run_and_steps(
+            session,
+            state,
+            planner="bounded_workflow",
+            goal=f"workflow={state.workflow}",
+        )
         record_ai_run(
             session,
             requirement_id=req_id,

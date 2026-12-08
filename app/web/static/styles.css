@@ -856,6 +856,24 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.92rem;
 }
 
+.ai-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  margin-bottom: 8px;
+}
+.ai-badge-simulated { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+.ai-badge-live { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
+.ai-trace-panel { margin-top: 10px; padding: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
+.ai-trace-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
+.ai-trace-table th, .ai-trace-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+.trace-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+.trace-ok { background: #dcfce7; color: #166534; }
+.trace-warn { background: #fef3c7; color: #92400e; }
+.trace-deny { background: #fee2e2; color: #991b1b; }
+.ai-pending-box { margin-top: 10px; padding: 8px 10px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 8px; }
+
 @media (max-width: 640px) {
   .container { padding: 0 14px; }
   .hero { padding: 26px 20px; }

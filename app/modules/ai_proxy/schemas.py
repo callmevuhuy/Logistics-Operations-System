@@ -17,3 +17,15 @@ class AiFeedbackResult(BaseModel):
     recorded: bool
     ai_run_id: str
     reason: str | None = None
+
+
+class PendingActionResolvePayload(BaseModel):
+    decision: Literal["CONFIRMED", "REJECTED"]
+
+
+class PendingActionResolveResult(BaseModel):
+    id: str
+    status: str
+    idempotent_replay: bool = False
+    commit_instruction: dict[str, object] | None = None
+    reason: str | None = None

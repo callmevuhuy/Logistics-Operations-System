@@ -9,7 +9,12 @@ from app.core.db import get_db
 from app.core.errors import AuthError
 from app.core.permissions import Actor
 from app.modules.ai_proxy import service as ai_proxy_service
-from app.modules.ai_proxy.schemas import AiFeedbackPayload, AiFeedbackResult
+from app.modules.ai_proxy.schemas import (
+    AiFeedbackPayload,
+    AiFeedbackResult,
+    PendingActionResolvePayload,
+    PendingActionResolveResult,
+)
 from app.modules.auth.deps import get_current_actor
 from app.modules.auth.service import resolve_session_actor
 
@@ -54,3 +59,37 @@ def web_ai_feedback(
         require_csrf=True,
     )
     return ai_proxy_service.forward_ai_feedback(db, actor=actor, payload=payload)
+
+
+@router.get("/agent/{run_id}", response_class=HTMLResponse)
+def web_ai_agent_trace(
+    run_id: str,
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    fragment = ai_proxy_service.render_agent_run_trace(db, actor=actor, run_id=run_id)
+    return HTMLResponse(content=fragment, status_code=200)
+
+
+@router.post(
+    "/pending-actions/{action_id}/resolve",
+    response_model=PendingActionResolveResult,
+)
+def web_ai_resolve_pending_action(
+    action_id: str,
+    request: Request,
+    payload: PendingActionResolvePayload,
+    db: Session = Depends(get_db),
+) -> PendingActionResolveResult:
+    raw_session = request.cookies.get(get_settings().session_cookie_name)
+    if not raw_session:
+        raise AuthError("Authentication required.")
+    actor, _ = resolve_session_actor(
+        db,
+        raw_session_token=raw_session,
+        csrf_header=request.headers.get("X-CSRF-Token"),
+        require_csrf=True,
+    )
+    return ai_proxy_service.resolve_pending_action_proxy(
+        db, actor=actor, action_id=action_id, payload=payload
+    )

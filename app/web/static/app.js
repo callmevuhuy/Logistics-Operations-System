@@ -805,6 +805,44 @@
     }
   }
 
+  /* P3.3: Pending-action CONFIRMED / REJECTED handler (delegated, CSP-safe, CSRF-protected) */
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-pending-action-id][data-pending-decision]") : null;
+    if (!btn) return;
+    var actionId = btn.getAttribute("data-pending-action-id");
+    var decision = btn.getAttribute("data-pending-decision");
+    if (!actionId || !decision) return;
+    btn.disabled = true;
+    var csrf = "";
+    var match = document.cookie.match(/(?:^|;\s*)los_csrf=([^;]+)/);
+    if (match) csrf = decodeURIComponent(match[1]);
+    fetch("/ui/ai/pending-actions/" + encodeURIComponent(actionId) + "/resolve", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrf
+      },
+      body: JSON.stringify({ decision: decision })
+    })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        var box = btn.closest("[data-pending-action-box]");
+        if (box) {
+          var statusEl = document.createElement("p");
+          statusEl.className = "text-subtle";
+          if (res.ok && res.data && res.data.status) {
+            statusEl.textContent = "Trạng thái A1: " + res.data.status + (res.data.idempotent_replay ? " (replay)" : "");
+          } else {
+            statusEl.textContent = "Không thể xác nhận đề xuất A1.";
+          }
+          box.appendChild(statusEl);
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+      });
+  });
+
   /* Auto-select first available tab */
   var firstTab = workspace.querySelector(".tab-btn");
   if (firstTab) {

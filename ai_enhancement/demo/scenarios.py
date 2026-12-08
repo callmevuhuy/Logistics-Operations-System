@@ -9,6 +9,14 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from ai_enhancement.agents.dispatcher import tool_success
+from ai_enhancement.agents.orchestrator import run_bounded_tool
+from ai_enhancement.agents.trace import AgentRunState
+from ai_enhancement.agents.trace_store import (
+    get_agent_run_detail,
+    render_agent_trace_html,
+    save_agent_run_and_steps,
+)
 from ai_enhancement.anomaly.service import (
     detect_cross_module_anomalies,
     detect_warehouse_anomalies,
@@ -361,6 +369,82 @@ def render_demo_scenario(
         title = "Báo cáo Kiểm định Đã Lưu (Hand-written Holdout & Synthetic · D-52)"
         body = _badge_html(simulated=False) + _read_stored_eval_preview(artifacts_dir)
         return title, body, False
+
+    if sc == "agent_guard_rbac":
+        title = "Demo Agent Guard: Chặn Tool vượt quyền vai trò (Tool RBAC Block)"
+        st = AgentRunState(
+            run_id=run_id,
+            workflow="WAA-01",
+            user_id=user_id,
+            roles=("FIN",),
+            max_steps=8,
+        )
+        run_bounded_tool(
+            st,
+            "get_request_bundle",
+            {"request_id": 1},
+            {"get_request_bundle": lambda _a: tool_success({"id": 1})},
+        )
+        run_bounded_tool(
+            st,
+            "lookup_policy_rag",
+            {"question": "Chính sách thanh toán công nợ"},
+            {
+                "lookup_policy_rag": lambda _a: tool_success(
+                    {"citations": ["POL-FIN-001"]}, source="rag"
+                )
+            },
+        )
+        st.finish("denied_partial")
+        save_agent_run_and_steps(
+            db, st, planner="bounded_workflow", goal="Simulated RBAC guard test (FIN -> WAA-01)"
+        )
+        detail = get_agent_run_detail(
+            db, run_id=run_id, requester_user_id=user_id, requester_roles=caller_roles
+        )
+        body = (
+            _badge_html(simulated=True)
+            + "<p>Kiểm thử gọi tool <code>get_request_bundle</code> (chỉ cho SAL/MGR) bằng vai trò <code>FIN</code> → bị <code>dispatcher.py</code> chặn với <code>tool_role_denied</code> trước khi chạm Phase 1.</p>"
+            + render_agent_trace_html(detail)
+        )
+        return title, body, True
+
+    if sc == "agent_guard_budget":
+        title = "Demo Agent Guard: Chặn vượt trần Step Budget (Budget Exhausted)"
+        st = AgentRunState(
+            run_id=run_id,
+            workflow="WAA-01",
+            user_id=user_id,
+            roles=("SAL",),
+            max_steps=2,
+        )
+        handlers = {
+            "get_request_bundle": lambda _a: tool_success({"id": 1, "code": "REQ-000001"}),
+            "normalize_request_text": lambda _a: tool_success(
+                {"normalized_text": "OK"}, source="sri-01"
+            ),
+            "classify_request_intake": lambda _a: tool_success(
+                {"service_type": "TRANSPORT"}, source="sri-03"
+            ),
+        }
+        run_bounded_tool(st, "get_request_bundle", {"request_id": 1}, handlers)
+        run_bounded_tool(st, "normalize_request_text", {"raw_text": "ko gap"}, handlers)
+        run_bounded_tool(st, "classify_request_intake", {"raw_text": "chở hàng"}, handlers)
+        save_agent_run_and_steps(
+            db,
+            st,
+            planner="bounded_workflow",
+            goal="Simulated Step Budget guard test (max_steps=2)",
+        )
+        detail = get_agent_run_detail(
+            db, run_id=run_id, requester_user_id=user_id, requester_roles=caller_roles
+        )
+        body = (
+            _badge_html(simulated=True)
+            + "<p>Đặt giới hạn <code>max_steps=2</code> và gọi 3 tool liên tiếp → bước thứ 3 bị <code>orchestrator.py</code> chặn cứng với trạng thái <code>budget_exhausted</code>.</p>"
+            + render_agent_trace_html(detail)
+        )
+        return title, body, True
 
     return (
         f"Demo Workbench ({sc})",
