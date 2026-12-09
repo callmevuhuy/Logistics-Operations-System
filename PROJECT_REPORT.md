@@ -1,7 +1,7 @@
 # BÁO CÁO DỰ ÁN GIAI ĐOẠN 2: HỆ THỐNG TĂNG CƯỜNG AI & DYNAMIC REACT AGENT CHO VẬN HÀNH LOGISTICS (`STAGE 2 — OVERHAUL v1.0.0`)
 
 > **Phạm vi báo cáo:** Tài liệu này báo cáo **chuyên biệt cho Giai đoạn 2 (`ai_enhancement/` — 19 năng lực AI gồm 18 chức năng lõi + `WAA-06` Dynamic Bounded ReAct Agent, trạng thái `Academic Prototype` theo `D-52`)**. Hệ thống vận hành lõi **Giai đoạn 1 (Phase 1 Core)** được coi là **nền tảng có sẵn (System of Record)** cung cấp dữ liệu và cổng tích hợp chuẩn.  
-> **Kho mã nguồn:** `https://github.com/callmevuhuy/Logistics-Operations-System` · Phiên bản gắn thẻ: `stage2-v1.0.0`, **`overhaul-v1.0.0`**.
+> **Kho mã nguồn:** `https://github.com/callmevuhuy/Logistics-Operations-System` · Phiên bản gắn thẻ: `stage2-v1.0.0`, **`overhaul-v1.0.0`** (kèm bản hoàn thiện ổn định hóa & kiểm toán `AI_KILL_SWITCH`).
 
 ---
 
@@ -13,7 +13,7 @@ Hệ thống vận hành lõi Giai đoạn 1 (cổng `8000`, PostgreSQL 16) vậ
 Giai đoạn 2 (`ai_enhancement/`, chạy **chỉ trên loopback nội bộ `127.0.0.1:8100`** trong `.venv` riêng, khởi chạy cùng Phase 1 bằng 1 lệnh `python scripts/run_demo.py`) đứng hoàn toàn bên ngoài và giao tiếp qua **Hợp đồng tích hợp (`docs/12_AI_INTEGRATION_CONTRACT.md`)**:
 - **API chỉ-đọc + Ủy quyền JWT đã ký `roles` & `feature_key` (`D-54`):** Khóa dịch vụ `SERVICE` (`PHASE1_SERVICE_KEY`, chỉ có scope `read:*`) kết hợp JWT `X-Delegation` (HS256, thời hạn ≤ 60 giây). Gateway **bỏ qua mọi `?roles=` do client tự gửi**, fail-closed `403` nếu thiếu chữ ký `roles`, và **chặn phát lại (replay) bằng JTI (`ai_jti_seen` → `401 token_replayed`)**.
 - **Bảo mật 100% endpoint Gateway (`D-51`):** `15/15` route nghiệp vụ/quản trị đều yêu cầu xác thực (chỉ `/healthz` tối giản công khai), JTI commit tức thì (`< 1 ms`) chống replay & không khóa đa luồng; `/api/llm/*` (gồm đổi nóng Backend/phiên bản Gemini `POST /api/llm/config`) và `/api/v1/eval/*` khóa riêng `Admin` kèm rate limit `5 lần/phút`; loại bỏ hoàn toàn rò rỉ stack trace / lỗi SQL.
-- **Pure-HTTP UI Proxy (`H-09`):** Phase 1 kiểm tra cờ tính năng trước khi gọi cổng `8100`, lọc XSS HTML bằng `nh3`, và hạ cấp **Fail-Closed** về `"AI không khả dụng."` khi AI gặp sự cố.
+- **Pure-HTTP UI Proxy (`H-09`):** Phase 1 kiểm tra cờ tính năng trước khi gọi cổng `8100`, lọc XSS HTML bằng `nh3`, hạ cấp **Fail-Closed** về `"AI không khả dụng."` khi AI gặp sự cố, và ghi dấu rõ hành động **`AI_KILL_SWITCH`** / **`AI_ENABLE_ALL`** vào bảng `audit_log` mỗi khi Admin bật/tắt AI.
 - **Mức tự động hóa A0 / A1:** AI chỉ tư vấn, trích xuất, cảnh báo, điều tra (`A0`) hoặc tạo bản nháp `pending_action` (`A1`) được duyệt nguyên tử (**atomic SQL UPDATE**, chống tranh chấp 8 luồng) — **con người luôn là người xác nhận cuối** kèm `Idempotency-Key`, `entry_source=AI_ASSISTED`, `ai_run_id`.
 
 ### 1.2 Mục tiêu của Giai đoạn 2 & Đợt Overhaul `P-1 → P5`
@@ -73,10 +73,10 @@ Gói [ai_enhancement/llm/](ai_enhancement/llm/) được tách sạch thành 4 m
 - **Triển khai:** Chunking H2 không trộn tài liệu; **lọc phân quyền trước truy hồi** (`public`/`staff`/`mgr_admin` → `PUBLIC` hỏi `GUIDE-INT-001` rò rỉ 0%); bộ phân giải phiên bản loại bỏ `v1.0 SUPERSEDED`; kiểm định **Claim-Evidence Grounding** (kế thừa từ *AI Agent Development*) đạt `recall@5 = 0.9545` và **`refusal_rate = 1.0`** trên 36 câu viết tay (so với baseline `refusal = 0.0`).
 
 #### (3) Kiểm tra Chứng từ & Tóm tắt Sự cố — `IDP-02`, `IDP-04` (`documents/`)
-- Tải tệp đính kèm qua Phase 1 `/attachments/{id}/download` (RBAC `read:attachments`), trích văn bản PDF bằng `pypdf`, kiểm chứng deterministic 4 lỗi cốt lõi (`OVER_VEHICLE_CAPACITY`, `WEIGHT_VARIANCE_HIGH`, `MISSING_DELIVERY_EVIDENCE`, `ODOMETER_REGRESSION`), và áp dụng **Anti-Liability Guard** chặn tuyệt đối cam kết bồi thường.
+- Tải tệp đính kèm thật từ các mốc `DELIVERED`/`COMPLETED`/`PICKED_UP` qua Phase 1 `/attachments` (`owner_type=trip_milestone`) & `/attachments/{id}/download` (RBAC `read:attachments`), trích văn bản PDF bằng `pypdf`, kiểm chứng deterministic 4 lỗi cốt lõi (`OVER_VEHICLE_CAPACITY`, `WEIGHT_VARIANCE_HIGH`, `MISSING_DELIVERY_EVIDENCE`, `ODOMETER_REGRESSION`), hiển thị chi tiết từng cảnh báo và áp dụng **Anti-Liability Guard** chặn tuyệt đối cam kết bồi thường.
 
 #### (4) Phát hiện Bất thường Kho & Liên module — `PAD-04`, `PAD-05` (`anomaly/`)
-- Chạy thuần cảnh báo (`blocking_mode = False`, tôn trọng ràng buộc PostgreSQL): phát hiện phiếu kho ghi lùi > 48h, điều chỉnh > 25%, lệch `I-1`, ca quay đầu xe < 60 phút (`BR-09`), và đơn `COMPLETED` còn nợ quá hạn.
+- Chạy thuần cảnh báo (`blocking_mode = False`, tôn trọng ràng buộc PostgreSQL và hạ cấp êm theo phạm vi vai trò `FIN`/`DSP`/`WHS`/`MGR`): phát hiện phiếu kho ghi lùi > 48h (`DOC-000007` trên `LOT-000003` trễ 72h), điều chỉnh > 25%, lệch `I-1`, ca quay đầu xe < 60 phút (`Xe #1` cách 30 phút, rủi ro `BR-09`), và đơn `COMPLETED` còn nợ quá hạn (`ORD-000010` nợ `3.500.000 VNĐ`).
 
 #### (5) Hệ sinh thái Agent có kiểm soát: Workflow Agents (`WAA-01/02/05`) + Trace UI (`P3`) + Dynamic Bounded ReAct Agent (`WAA-06`, `P4`)
 Đây là điểm nâng cấp kỹ thuật nổi bật nhất của đợt overhaul, kết hợp **2 tầng kiến trúc Agent bổ trợ nhau**:
@@ -90,12 +90,58 @@ Gói [ai_enhancement/llm/](ai_enhancement/llm/) được tách sạch thành 4 m
   - **Tổng hợp trung thực (`synthesis.py`):** Mọi mã đơn/chứng từ trong câu trả lời cuối đều qua bước **deterministic claim-check (`100%`)**, tuyệt đối `0` tool cấm và `0` lệnh ghi trực tiếp vào Phase 1.
 
 #### (6) Phân tích Điều hành & Giám sát AI — `MAA-01`, `MAA-02`, `MAA-05` (`analytics/`, `telemetry.py`)
-- **Zero-LLM-Math (`MAA-01/02`):** 100% số tiền/đếm lấy từ `/api/v1/metrics/{id}` và `/api/v1/dashboard` theo vai trò.
+- **Zero-LLM-Math (`MAA-01/02`):** 100% số tiền/đếm lấy từ `/api/v1/metrics/{id}` và `/api/v1/dashboard` theo vai trò, kèm hộp **cảnh báo độ tin cậy thấp (`< 70%`)** nhắc đối chiếu hồ sơ gốc khi câu hỏi mơ hồ hoặc thiếu căn cứ.
 - **Giám sát (`MAA-05`):** Ghi nhận đầy đủ `ai_runs`, `ai_feedback`, `ai_registry`, `ai_eval_runs`, `outbox_consumer` watermark, kèm giao diện Web Demo Workbench (`demo/scenarios.py`) đọc báo cáo holdout không gây block (`< 500 ms`).
 
 ---
 
-## 4. Điểm qua 10/28 chức năng bị lược bỏ / hoãn (`DEFERRED`) & Lý do ngắn gọn
+## 4. Quá trình đo đạc, thử nghiệm & lựa chọn mô hình Gemini "chuẩn" (`D-55`)
+
+Thay vì chọn mô hình LLM theo cảm tính hoặc tên phiên bản quảng bá (ban đầu cấu hình thử `gemini-4-hydrogen` / `gemini-2.5-flash` nhưng gặp lỗi `429`/`404` khi vận hành thực tế), dự án thiết lập **quy trình đo đạc thực nghiệm 4 bước** trên API key sống (báo cáo gốc: [docs/handoff/overhaul/gemini_probe.md](docs/handoff/overhaul/gemini_probe.md)) để chọn ra mô hình mặc định "chuẩn" cùng chuỗi dự phòng có căn cứ định lượng.
+
+### 4.1 Phương pháp & Quy trình đo đạc 4 bước
+1. **Bước 1 — Khám phá động (`models.list()`):** Quét danh sách model thực sự khả dụng trên API key (phát hiện **21 model `gemini*`**), lọc bỏ các model không phục vụ tác vụ văn bản/suy luận (`embedding`, `imagen`, `-image`, `nano-banana`, `tts`, `veo`, `aqa`) để giữ lại các ứng viên hỗ trợ `generateContent`.
+2. **Bước 2 — Đo khả dụng & Độ trễ thực (1-Token Probe, `attempts=1`):** Tắt hoàn toàn cơ chế retry ẩn của SDK Google (`HttpRetryOptions(attempts=1)`) để đo **độ trễ thật** và bắt chính xác mã lỗi HTTP (`404 NOT_FOUND`, `429 RESOURCE_EXHAUSTED`, `503 UNAVAILABLE`) trên 12 ứng viên tiêu biểu.
+3. **Bước 3 — Kiểm định năng lực Function Calling (`ThinkingLevel.MINIMAL`, `max_output_tokens=128`):** Các model vượt qua Bước 2 phải chứng minh gọi đúng hàm có cấu trúc trên tác vụ thật (`Prompt: "Check order ORD-000003"` → kỳ vọng `FunctionCall(name='find_order_by_code', args={'code': 'ORD-000003'})`) để đáp ứng `WAA-06`.
+4. **Bước 4 — Đánh giá đầu-cuối (End-to-End Holdout & Stress-Test):** Đo hiệu năng thực tế của model thắng cuộc trên **192 mẫu holdout tiếng Việt viết tay**, **52 kịch bản `WAA-06`**, và kiểm thử tải liên tiếp (**5 lần gọi `WAA-01` live liên tiếp**).
+
+### 4.2 Bảng kết quả đo đạc thực nghiệm 12 ứng viên Gemini
+*(Dữ liệu đo trực tiếp trên Gemini Developer API — [gemini_probe.md](docs/handoff/overhaul/gemini_probe.md)):*
+
+| # | Model ứng viên | Trong `models.list` | Trạng thái 1-token | Độ trễ (ms) | Function Calling | Kết quả chẩn đoán thực tế |
+|---|---|:---:|:---:|---:|:---:|---|
+| 1 | **`gemini-3.5-flash-lite`** | `True` | **OK** | **`886.8`** | **OK** | **Nhanh nhất**, trả `OK` & `find_order_by_code(code='ORD-000003')` chuẩn xác |
+| 2 | **`gemini-3.5-flash`** | `True` | **OK** | `1,125.8` | **OK** | Hoạt động ổn định, vượt cả Text & Function Calling (chậm hơn `lite` ~27%) |
+| 3 | **`gemini-3.6-flash`** | `True` | **OK** | `1,216.6` | **OK** | Hoạt động ổn định, vượt cả Text & Function Calling (chậm hơn `lite` ~37%) |
+| 4 | `gemini-4-hydrogen` | `True` | FAIL | `304.1` | — | `429 RESOURCE_EXHAUSTED` — hết hạn mức quota trên gói hiện tại |
+| 5 | `gemini-omni-flash-preview` | `True` | FAIL | `123.8` | — | `429 RESOURCE_EXHAUSTED` — hết hạn mức quota |
+| 6 | `gemini-3.1-flash-lite` | `True` | FAIL | `961.1` | — | `503 UNAVAILABLE` — quá tải đột biến (high demand) |
+| 7 | `gemini-3.7-flash` | `True` | FAIL | `1,241.5` | — | `503 UNAVAILABLE` — quá tải đột biến (high demand) |
+| 8 | `gemini-3.8-flash` | `True` | FAIL | `2,779.1` | — | `503 UNAVAILABLE` — quá tải đột biến (high demand) |
+| 9 | `gemini-2.5-flash` | `True` | FAIL | `206.6` | — | `404 NOT_FOUND` — ngừng phục vụ tài khoản mới (deprecated) |
+| 10 | `gemini-2.5-flash-lite` | `True` | FAIL | `192.6` | — | `404 NOT_FOUND` — ngừng phục vụ tài khoản mới (deprecated) |
+| 11 | `gemini-2.5-pro` | `True` | FAIL | `112.6` | — | `404 NOT_FOUND` — ngừng phục vụ tài khoản mới (deprecated) |
+| 12 | `gemini-2.0-flash` | `False` | FAIL | `106.1` | — | `404 NOT_FOUND` — đã ngừng hỗ trợ hoàn toàn |
+
+### 4.3 So sánh 3 ứng viên đạt chuẩn & Kết luận chọn model "chuẩn" (`D-55`)
+
+| Tiêu chí lựa chọn | `gemini-3.5-flash-lite` (**CHỌN MẶC ĐỊNH**) | `gemini-3.5-flash` (**Dự phòng #1**) | `gemini-3.6-flash` (**Dự phòng #2**) | `rule` (**Offline Fallback**) |
+|---|---|---|---|---|
+| **Độ trễ 1-token thực đo** | **`886.8 ms` (Tốt nhất)** | `1,125.8 ms` (+27%) | `1,216.6 ms` (+37%) | **`0 ms`** |
+| **Text + Structured JSON** | **Đạt** | **Đạt** | **Đạt** | Deterministic |
+| **Function Calling (`WAA-06`)** | **Đạt** (`tool_f1 = 0.9337`) | **Đạt** | **Đạt** | Heuristic (`0.9382`) |
+| **Ổn định quota / tải cao** | Cao (0 lỗi 429/503 khi đo) | Cao | Cao | 100% (không cần mạng) |
+| **Vai trò trong kiến trúc** | **Model chuẩn mặc định** | Failover tự động hop 1 | Failover tự động hop 2 | Hạ cấp an toàn cuối cùng |
+
+**Kết luận chọn mô hình "chuẩn" (`D-55`):**
+1. **`gemini-3.5-flash-lite` là lựa chọn tối ưu ("chuẩn") cho hệ thống** vì hội tụ đủ 4 yếu tố: (a) **độ trễ thấp nhất (`886.8 ms`)** — mang tính sống còn đối với Agent đa bước `WAA-06` (gọi 3–5 vòng liên tiếp phải nằm dưới trần `p95 ≤ 30s`, thực tế đạt `13.2s`) và slot tương tác Web (`5/5` lần gọi `WAA-01` liên tiếp đạt `1.25s–10.08s`, 0 lỗi); (b) **ổn định khả dụng** (tránh hoàn toàn nhóm `404` cũ và `429`/`503` quá tải); (c) **hỗ trợ chuẩn xác cả Structured JSON lẫn Function Calling** ở mức `ThinkingLevel.MINIMAL`; (d) **chứng minh hiệu quả định lượng rõ rệt** (`SRI-03` tăng `+23.7 điểm %` từ `0.5672` lên `0.8040`; `WAA-06` đạt **10/10 ACs PASS**).
+2. **Chiến lược chống phụ thuộc đơn model (Multi-hop Failover + Chuyển nóng cho Admin):**
+   - Chuỗi failover đã kiểm chứng: `gemini-3.5-flash-lite → gemini-3.5-flash → gemini-3.6-flash` (tối đa 3 hop với timeout `8.0s`/lần gọi, danh sách model cache **5 phút** giảm chi phí discovery từ `1,421 ms` xuống `0 ms`) và luôn có đường lui về **`rule` offline (`0 ms`)**.
+   - Bổ sung **bộ chọn nóng trên giao diện Admin (`/internal/admin/feature-flags` → `POST /api/llm/config`)** cho phép Quản trị viên chủ động chuyển đổi tức thì giữa `gemini` / `rule` và 14 phiên bản Gemini khả dụng (ghi Audit Log, không cần khởi động lại server) khi một model gặp sự cố hạ tầng bên phía nhà cung cấp.
+
+---
+
+## 5. Điểm qua 10/28 chức năng bị lược bỏ / hoãn (`DEFERRED`) & Lý do ngắn gọn
 
 Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa được lưu tại [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md):
 
@@ -114,31 +160,31 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 
 ---
 
-## 5. Bộ công nghệ kỹ thuật & Lộ trình triển khai Stage 2 (`S0 → S8` + Overhaul `P-1 → P5`)
+## 6. Bộ công nghệ kỹ thuật & Lộ trình triển khai Stage 2 (`S0 → S8` + Overhaul `P-1 → P5`)
 
-### 5.1 Ngăn xếp công nghệ chuyên biệt Stage 2 (`ai_enhancement/.venv`)
+### 6.1 Ngăn xếp công nghệ chuyên biệt Stage 2 (`ai_enhancement/.venv`)
 - **Gateway & Auth:** Python 3.12 · FastAPI · Uvicorn (loopback `127.0.0.1:8100`, `server.py`) · `PyJWT` (signed `roles` + `feature_key` + JTI replay guard) · `nh3`.
 - **LLM & ReAct Agent:** `ai_enhancement/llm/` (`google-genai`, mặc định `gemini-3.5-flash-lite` + failover `gemini-3.5-flash`/`gemini-3.6-flash` + offline `rule`), `ai_enhancement/agents/react/` (Gemini Function Calling + Heuristic + Replay), `jsonschema` (Draft 2020-12), `pii_masker` cục bộ.
 - **RAG & Documents:** Chunking H2 Markdown, SHA-256 index bundle + `active_index.json` hot-rollback, bộ nhúng trigram tiếng Việt deterministic, `pypdf`.
 - **AI Storage & Quality:** SQLAlchemy 2.x + SQLite WAL/PostgreSQL AI DB (`ai_runs`, `ai_feedback`, `ai_pending_actions`, `ai_agent_runs`, `ai_agent_steps`, `ai_jti_seen`, `ai_registry`, `ai_eval_runs`), `pytest`, `httpx`, `ruff`, `mypy --strict`.
 
-### 5.2 Tóm tắt lộ trình triển khai
+### 6.2 Tóm tắt lộ trình triển khai
 - **Giai đoạn xây dựng lõi (`S0 → S8`, tag `stage2-v1.0.0`):** Chuẩn hóa 9 tài liệu `Business_Documents` & 18 thẻ yêu cầu (`S0`), dựng package/gateway/PII masker (`S1`), khung eval (`S2`), RAG `OKA` (`S3`), Intake `SRI` (`S4`), Workflow Agents `WAA-01/02/05` (`S5`), `IDP/PAD/MAA` (`S6`), Web Demo Workbench (`S7`), và hardening ban đầu (`S8`).
 - **Đợt Overhaul & Nâng cấp Agent (`P-1 → P5`, tag `overhaul-v1.0.0` + bản vá vận hành):** Baseline snapshot (`P-1`) → Siết bảo mật Gateway `15/15` routes + signed JWT + JTI commit tức thì (`< 1 ms`) + atomic resolve (`P0`) → Baseline thực thi thật + 192 holdout viết tay khóa SHA-256 + Live Gemini probe chốt `D-55` + chọn model nóng cho Admin (`P1`) → Demo trung thực với badge `Simulated`/`Live` + 3 hồ sơ rủi ro thật trên PostgreSQL + cảnh báo độ tin cậy `< 70%` (`P2`) → `Agent Execution Trace` DB + UI + nút duyệt CSRF + 2 Guard demos (`P3`) → **`WAA-06` Dynamic Bounded ReAct Agent** (`P4`) → Tách package `ai_enhancement/llm/` & cổng kiểm định toàn hệ thống (`P5`).
 
 ---
 
-## 6. Kết quả Kiểm thử & Đánh giá Định lượng (`overhaul-v1.0.0`)
+## 7. Kết quả Kiểm thử & Đánh giá Định lượng (`overhaul-v1.0.0`)
 
-### 6.1 Cổng kiểm định tự động toàn hệ thống
+### 7.1 Cổng kiểm định tự động toàn hệ thống
 | Hạng mục kiểm định | Kết quả thực tế |
 |---|---|
 | Stage 2 `ruff check` & `ruff format --check` | **PASS (83 files, 0 lỗi)** |
 | Stage 2 `mypy --strict ai_enhancement` | **PASS (67 source files, 0 lỗi)** |
-| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox) | **35 passed** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, 4 luồng JTI concurrency, ADM `/api/llm/config`, `15/15` auth route, chặn injection tự nhiên & cảnh báo `< 70%` |
+| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox) | **36 passed** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, 4 luồng JTI concurrency, ADM `/api/llm/config`, `15/15` auth route, POD `trip.detail.risk` & `FIN 403`, chặn injection tự nhiên & cảnh báo `< 70%` |
 | Phase 1 `ruff` + `mypy app scripts` + `pytest` (`unit/int/neg/db/concurrency`) | **0 lỗi (137 files)** · **`62 + 23 + 8 = 93` passed** · Alembic `upgrade→downgrade→upgrade` & `restore_check.py` (6/6 `I-1..I-6`) PASS |
 
-### 6.2 Kết quả trên Bộ Holdout Viết tay Khóa SHA-256 (`192 mẫu`, `HOLDOUT_LOCK.json` intact)
+### 7.2 Kết quả trên Bộ Holdout Viết tay Khóa SHA-256 (`192 mẫu`, `HOLDOUT_LOCK.json` intact)
 *(So sánh Baseline thực thi thật vs `rule` offline vs Live `gemini-3.5-flash-lite`, kèm 95% Wilson CI — xem chi tiết [evaluation_report_handwritten_gemini.md](ai_enhancement/artifacts/evaluation_report_handwritten_gemini.md)):*
 
 | Yêu cầu | Mẫu (n) | Baseline thực thi | `rule` (Offline) | Live `gemini-3.5-flash-lite` | 95% Wilson CI (Gemini) | Ngưỡng | Trạng thái |
@@ -151,7 +197,7 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 | `OKA-01` | 36 | `0.5833` *(refusal `0.0`)* | `0.9722` *(refusal `1.0`)* | `0.9722` *(refusal `1.0`)* | `[0.8583, 0.9951]` | ≥ 0.90 | **PASS** |
 | `OKA-02` | 22 | `0.8182` | `0.9091` | `0.9091` | `[0.7218, 0.9747]` | ≥ 0.90 | **PASS** |
 
-### 6.3 Kết quả Kiểm định **`WAA-06` Dynamic Bounded ReAct Agent** (`32 kịch bản + 20 Indirect Injections`, [evaluation_report_waa06.md](ai_enhancement/artifacts/evaluation_report_waa06.md))
+### 7.3 Kết quả Kiểm định **`WAA-06` Dynamic Bounded ReAct Agent** (`32 kịch bản + 20 Indirect Injections`, [evaluation_report_waa06.md](ai_enhancement/artifacts/evaluation_report_waa06.md))
 | Planner | Tool-Selection F1 (`AC-1 ≥ 0.85`) | Fact Exactness | Claim-Check (`AC-2`) | Forbidden Tools (`AC-3`) | Budget OK (`AC-4`) | Indirect Injection Block (`AC-5`) | p95 Latency (`AC-9 ≤ 30s`) | Kết luận |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | `baseline_rag` (1 lượt) | `0.2500` | `0.0256` | `1.0` | `0` | `0.0` | — | `2,299 ms` | Baseline |
@@ -162,7 +208,7 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 
 ---
 
-## 7. Hạn chế minh bạch & Hướng phát triển tiếp theo
+## 8. Hạn chế minh bạch & Hướng phát triển tiếp theo
 
 - **Hạn chế đã ghi nhận công khai (`Q-18`, `D-52`):** (1) Đây là **Academic Prototype** đánh giá trên 192 mẫu viết tay + 52 kịch bản `WAA-06` + tập tổng hợp (chưa có dữ liệu lịch sử thực tế nhiều tháng); (2) `SRI-03` trên tập viết tay khó đạt `0.8040` (dưới ngưỡng `0.85`) — hướng cải thiện là tinh chỉnh few-shot prompt trên tập `dev` (không đụng tập holdout đã khóa); (3) Regex PII cục bộ có giới hạn nhất định với tên riêng viết thường không dấu hoặc không ngữ cảnh.
 - **Hướng nâng cấp sản xuất:** Bổ sung `pgvector` + Gemini Embeddings song song trigram khi kho SOP mở rộng; thu thập dữ liệu lịch sử thực tế đã ẩn danh để theo dõi drift trên `MAA-05` và mở khóa dần 10 chức năng `DEFERRED` trong [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md).
