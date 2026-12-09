@@ -182,6 +182,9 @@ def _extract_best_sentences(query: str, chunks: list[DocChunk], max_sentences: i
     return "\n".join(lines)
 
 
+# [CORE-RAG / OKA-01] Hỏi đáp tri thức SOP có phân quyền & chống bịa đặt:
+# Lọc quyền truy cập (public/staff/mgr_admin) TRƯỚC truy hồi, tự động loại tài liệu SUPERSEDED,
+# từ chối trung thực nếu thiếu căn cứ và tính điểm độ tin cậy (cảnh báo khi < 70%).
 def answer_knowledge_question(
     *,
     question: str,

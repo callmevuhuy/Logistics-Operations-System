@@ -44,6 +44,9 @@ def _planner_display_label(planner_name: str) -> str:
     }.get(planner_name, planner_name)
 
 
+# [CORE-AGENT / WAA-06, D-50, D-53] Khởi tạo phiên Dynamic Bounded ReAct Agent:
+# Khóa cứng RBAC (chỉ SAL/FIN/MGR), chặn nâng trần max_steps từ phía client, chạy tường lửa
+# Safety Gate vòng 1 trên goal, và thực thi từng bước với JWT tươi <=60s (CAS chống race).
 def create_waa06_run(
     session: Session,
     *,

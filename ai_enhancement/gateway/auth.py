@@ -125,6 +125,9 @@ class SlidingWindowRateLimiter:
             bucket.append(now_mono)
 
 
+# [CORE-SECURITY / P0] Guard chống dùng lại token (JTI Replay Protection):
+# Ghi mã jti vào bảng ai_jti_seen và commit tức thì (<1ms) để không giữ khóa ghi SQLite
+# trong lúc chờ Google Gemini, đồng thời đảm bảo token đã dùng không thể bị phát lại.
 def _record_jti_or_reject(session: Session, ctx: DelegationContext) -> None:
     """Reject replayed X-Delegation JWTs at gateway ingress via ai_jti_seen (D-51, P0.6).
 

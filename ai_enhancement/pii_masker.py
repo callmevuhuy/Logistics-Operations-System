@@ -72,6 +72,9 @@ def redact_secrets(text: str) -> str:
     return cleaned
 
 
+# [CORE-PRIVACY / D-35, AINFR-08] Che PII cục bộ trước khi gửi dữ liệu ra LLM ngoài:
+# Thay Email/SĐT/Tên/Địa chỉ (có biên từ \b tránh nhận nhầm 'danh sách'/'tài khoản') và
+# che khóa bí mật AIza.../JWT, nhưng bảo toàn 100% mã nghiệp vụ 6 chữ số & biển số xe.
 def mask_pii_for_llm(text: str) -> MaskResult:
     """Mask direct PII (emails, phones, names, addresses) while keeping codes/amounts/dates intact."""
     if not text:

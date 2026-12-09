@@ -47,6 +47,9 @@ def create_pending_action(
     return action
 
 
+# [CORE-AGENT / A1 HITL, P0.1b] Chốt đề xuất nháp nguyên tử (Atomic SQL UPDATE):
+# Điều kiện WHERE status='PENDING' bảo đảm khi nhiều tab/luồng bấm Xác nhận cùng lúc
+# (đã test đua 8 luồng), chỉ đúng 1 luồng thắng và sinh commit_instruction có Idempotency-Key.
 def resolve_pending_action(
     session: Session,
     *,

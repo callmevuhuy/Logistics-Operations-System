@@ -93,6 +93,9 @@ class LLMClient:
                 )
             raise
 
+    # [CORE-LLM / D-49, D-55] Cơ chế nhảy model dự phòng (Multi-hop Failover):
+    # Khi model chính gặp 404/429/503/504, tự động nhảy tối đa max_model_hops model khả dụng
+    # (đã cache 5 phút) và hạ ThinkingConfig nếu model dự phòng không hỗ trợ.
     def _generate_with_failover(
         self, contents: Any, config: Any, *, max_model_hops: int = 3
     ) -> Any:
@@ -127,6 +130,9 @@ class LLMClient:
         assert last_exc is not None
         raise last_exc
 
+    # [CORE-LLM / D-46, D-49] Đường ống chuẩn gọi LLM có cấu trúc:
+    # Safety Gate vòng 1 -> kiểm Circuit Breaker & Token Budget -> che PII cục bộ ->
+    # gọi Gemini JSON Schema -> nếu lỗi/timeout tự hạ cấp êm về rule offline (0 ms).
     def generate_structured_json(
         self,
         *,

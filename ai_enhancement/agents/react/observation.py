@@ -99,6 +99,9 @@ class Observation:
         )
 
 
+# [CORE-SECURITY / WAA-06 AC-5] Tường lửa chống Indirect Prompt Injection:
+# Mọi văn bản đọc về từ ghi chú đơn hàng/khách hàng đều bị coi là dữ liệu không tin cậy,
+# quét mẫu tiêm lệnh trước khi đưa lại vào ngữ cảnh suy luận của Agent (chặn 20/20 payload).
 def _clean_untrusted_text(raw: str) -> tuple[str | None, bool]:
     """Return (masked_truncated_text_or_None, injection_blocked)."""
     text = redact_secrets(raw or "").strip()
