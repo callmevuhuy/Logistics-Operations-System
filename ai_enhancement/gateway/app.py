@@ -62,7 +62,7 @@ from ai_enhancement.intake.service import (
     normalize_vietnamese_request,
 )
 from ai_enhancement.llm_client import list_available_gemini_models, probe_gemini_connection
-from ai_enhancement.phase1_client import DelegationContext, Phase1ApiClient
+from ai_enhancement.phase1_client import DelegationContext, Phase1ApiClient, Phase1ClientError
 from ai_enhancement.pii_masker import redact_secrets
 from ai_enhancement.rag.service import (
     answer_knowledge_question,
@@ -381,6 +381,24 @@ def create_ai_gateway_app(
                 trip = app.state.phase1_client.get_trip(
                     int(entity_id), delegation_token=delegation.raw_token
                 )
+                trip_attachments: list[dict[str, Any]] = []
+                for ms in trip.get("milestones") or []:
+                    if not isinstance(ms, dict) or not ms.get("id"):
+                        continue
+                    if str(ms.get("milestone_type") or "") in {
+                        "DELIVERED",
+                        "COMPLETED",
+                        "PICKED_UP",
+                    }:
+                        try:
+                            ms_atts = app.state.phase1_client.list_attachments(
+                                owner_type="trip_milestone",
+                                owner_id=int(ms["id"]),
+                                delegation_token=delegation.raw_token,
+                            )
+                            trip_attachments.extend(ms_atts)
+                        except Phase1ClientError:
+                            continue
                 waa2 = run_waa02_incident_assistant(
                     trip_detail=trip,
                     roles=caller_roles,
@@ -389,7 +407,11 @@ def create_ai_gateway_app(
                     run_id=run_id,
                 )
                 chk = check_document_consistency(
-                    entity_type="TRIP", record=trip, session=db, run_id=run_id
+                    entity_type="TRIP",
+                    record=trip,
+                    attachments=trip_attachments,
+                    session=db,
+                    run_id=run_id,
                 )
                 trace_detail = get_agent_run_detail(
                     db,
@@ -397,18 +419,47 @@ def create_ai_gateway_app(
                     requester_user_id=delegation.user_id,
                     requester_roles=caller_roles,
                 )
+                att_names = [
+                    str(a.get("original_filename") or f"ATT-{a.get('id')}")
+                    for a in trip_attachments
+                ]
+                if chk["consistent"]:
+                    idp_status = (
+                        f"Đạt (đủ chứng từ: {', '.join(att_names)})"
+                        if att_names
+                        else "Đạt (chưa phát hiện bất thường chứng từ)"
+                    )
+                    issues_html = ""
+                else:
+                    idp_status = f"Có cảnh báo ({len(chk.get('issues', []))})"
+                    issue_items = "".join(
+                        f"<li><strong>[{html.escape(str(iss.get('severity')))}] {html.escape(str(iss.get('code')))}</strong>: "
+                        f"{html.escape(str(iss.get('detail')))}</li>"
+                        for iss in chk.get("issues", [])
+                    )
+                    issues_html = f"<ul>{issue_items}</ul>"
                 body_html = (
-                    f"<p><strong>Kiểm tra chứng từ (IDP-02):</strong> {'Đạt' if chk['consistent'] else 'Có cảnh báo'}</p>"
-                    f"<p><strong>Trợ lý sự cố (WAA-02):</strong> pending_action=<code>{html.escape(str(waa2.get('pending_action_id') or ''))}</code></p>"
+                    f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
+                    f"<p><strong>Kiểm tra chứng từ (IDP-02):</strong> {html.escape(idp_status)}</p>"
+                    + issues_html
+                    + f"<p><strong>Trợ lý sự cố (WAA-02):</strong> pending_action=<code>{html.escape(str(waa2.get('pending_action_id') or ''))}</code></p>"
                     + render_agent_trace_html(trace_detail)
                 )
             elif slot == "payments.list.risk":
                 ords = app.state.phase1_client.list_orders(
                     params={"page_size": 50}, delegation_token=delegation.raw_token
                 ).get("items", [])
-                bks = app.state.phase1_client.list_bookings(
-                    params={"page_size": 50}, delegation_token=delegation.raw_token
-                ).get("items", [])
+                bookings_restricted = False
+                try:
+                    bks = app.state.phase1_client.list_bookings(
+                        params={"page_size": 50}, delegation_token=delegation.raw_token
+                    ).get("items", [])
+                except Phase1ClientError as exc:
+                    if exc.status_code in {401, 403}:
+                        bks = []
+                        bookings_restricted = True
+                    else:
+                        raise
                 pad5 = detect_cross_module_anomalies(
                     bookings=bks, orders=ords, session=db, run_id=run_id, user_id=delegation.user_id
                 )
@@ -437,11 +488,17 @@ def create_ai_gateway_app(
                     if pad5_items
                     else "<p><small>Không phát hiện cảnh báo bất thường liên module.</small></p>"
                 )
+                scope_note = (
+                    "<p><small><em>Phạm vi vai trò hiện tại chỉ quét công nợ đơn hàng (lịch điều phối xe hiển thị cho Manager/Dispatcher).</em></small></p>"
+                    if bookings_restricted
+                    else ""
+                )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
                     f"<p><strong>Cảnh báo liên module (PAD-05):</strong> {pad5['anomaly_count']} | "
                     f"<strong>Đối soát I-1..I-6 (WAA-05):</strong> {'Đạt' if waa5['data']['invariants_passed'] else 'Lệch'}</p>"
                     + pad5_list_html
+                    + scope_note
                     + render_agent_trace_html(trace_detail)
                 )
             elif slot == "lot.detail.alerts" and entity_id and entity_id.isdigit():
