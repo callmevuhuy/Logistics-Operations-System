@@ -299,6 +299,7 @@ def web_admin_stage2_toggle(
                 enabled=True,
                 allowed_roles=_STAGE2_FLAG_ROLE_OVERRIDES.get(flag_key, _STAGE2_ALL_ROLES),
                 reason="Bật toàn bộ chế độ AI Giai đoạn 2 từ giao diện ADM",
+                audit_action="AI_ENABLE_ALL" if flag_key == "ai.enabled" else None,
             )
     else:
         admin_service.update_feature_flag(
@@ -308,5 +309,6 @@ def web_admin_stage2_toggle(
             enabled=False,
             allowed_roles=None,
             reason="Kích hoạt Kill Switch tắt toàn bộ AI từ giao diện ADM",
+            audit_action="AI_KILL_SWITCH",
         )
     return RedirectResponse(url="/internal/admin/feature-flags", status_code=303)

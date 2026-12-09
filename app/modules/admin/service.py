@@ -597,6 +597,7 @@ def update_feature_flag(
     description: str | None = None,
     allowed_roles: list[str] | None = None,
     reason: str | None = None,
+    audit_action: str | None = None,
 ) -> FeatureFlag:
     """Upsert and toggle a feature flag with audit logging (ADM, H-05)."""
     require_admin(actor)
@@ -648,13 +649,19 @@ def update_feature_flag(
         flag.updated_by_id = actor.user_id
 
     session.flush()
+    effective_action = audit_action
+    if effective_action is None:
+        if clean_key == "ai.enabled" and not enabled and (before is None or before.get("enabled")):
+            effective_action = "AI_KILL_SWITCH"
+        else:
+            effective_action = "UPDATE" if before is not None else "CREATE"
     record_audit(
         session,
         actor=actor,
         object_type="feature_flag",
         object_id=None,
         object_code=clean_key[:32],
-        action="UPDATE" if before is not None else "CREATE",
+        action=effective_action,
         before_data=before,
         after_data={
             "key": clean_key,
