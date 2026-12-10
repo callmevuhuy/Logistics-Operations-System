@@ -17,6 +17,9 @@ from sqlalchemy.orm import Session
 
 from ai_enhancement.agents.pending_actions import resolve_pending_action
 from ai_enhancement.agents.trace_store import get_agent_run_detail, render_agent_trace_html
+from ai_enhancement.agents.waa_extended import (
+    run_waa01_message_intake,
+)
 from ai_enhancement.agents.workflows import (
     run_waa01_request_completion,
     run_waa02_incident_assistant,
@@ -50,10 +53,12 @@ from ai_enhancement.gateway.auth import (
     GatewayError,
     SlidingWindowRateLimiter,
     build_auth_dependencies,
+    build_guest_policy_dependency,
     gateway_error_handler,
     verify_slot_feature_key,
 )
 from ai_enhancement.gateway.routes_agent import build_agent_router
+from ai_enhancement.gateway.routes_hub import build_hub_router
 from ai_enhancement.intake.service import (
     classify_request_intent_priority,
     detect_duplicate_requests,
@@ -130,12 +135,21 @@ def create_ai_gateway_app(
             session.close()
 
     require_delegation, require_roles = build_auth_dependencies(_get_session)
+    require_guest_policy_delegation = build_guest_policy_dependency(_get_session)
     require_adm = require_roles("ADM")
     require_adm_or_mgr = require_roles("ADM", "MGR")
     app.include_router(
         build_agent_router(
             get_session_dep=_get_session,
             require_roles_fn=require_roles,
+            phase1_client=p1,
+        )
+    )
+    app.include_router(
+        build_hub_router(
+            get_session_dep=_get_session,
+            require_roles_fn=require_roles,
+            require_guest_policy_dep=require_guest_policy_delegation,
             phase1_client=p1,
         )
     )
@@ -222,34 +236,110 @@ def create_ai_gateway_app(
                 reqs_list = app.state.phase1_client.list_requests(
                     params={"page_size": 20}, delegation_token=delegation.raw_token
                 )
-                waa = run_waa01_request_completion(
+                cands = reqs_list.get("items", [])
+                raw_msg = (
+                    str(req.get("initial_notes") or "").strip()
+                    or f"Yêu cầu dịch vụ {req.get('service_type', 'TRANSPORT')} của {req.get('initial_customer_name', '')}"
+                )
+                # Keep core run_waa01 trace + combine flexible intake insights matching SC-03
+                waa_core = run_waa01_request_completion(
                     request_detail=req,
                     completeness=comp,
-                    candidate_requests=reqs_list.get("items", []),
+                    candidate_requests=cands,
                     roles=caller_roles,
                     user_id=delegation.user_id,
                     session=db,
                     run_id=run_id,
                 )
-                clar_q = waa["data"]["clarification_plan"]["questions"]
-                q_html = "".join(f"<li>{html.escape(str(q['question']))}</li>" for q in clar_q)
-                pa_id = html.escape(str(waa.get("pending_action_id") or ""))
-                trace_detail = get_agent_run_detail(
-                    db,
-                    run_id=run_id,
-                    requester_user_id=delegation.user_id,
-                    requester_roles=caller_roles,
+                waa = run_waa01_message_intake(
+                    raw_message=raw_msg,
+                    request_detail=req,
+                    completeness=comp,
+                    candidate_requests=cands,
+                    roles=caller_roles,
+                    user_id=delegation.user_id,
+                    session=db,
+                    run_id=f"{run_id}-flex",
                 )
-                cls_score = float(waa["data"]["classification"].get("score") or 0.0)
+                ana = waa["data"].get("analysis") or {}
+                missing_fields = list(comp.get("missing_fields") or [])
+                clar_q = waa_core["data"]["clarification_plan"]["questions"]
+                q_html = "".join(f"<li>{html.escape(str(q['question']))}</li>" for q in clar_q)
+                dup_cands = waa["data"].get("duplicates", {}).get("candidates", [])
+                dup_html = "".join(
+                    f"<li><strong>{html.escape(str(c.get('candidate_code')))}</strong> "
+                    f"(điểm {html.escape(str(c.get('score')))})</li>"
+                    for c in dup_cands
+                )
+                pa_id = html.escape(
+                    str(waa.get("pending_action_id") or waa_core.get("pending_action_id") or "")
+                )
+                pa_preview = waa["data"].get("preview") or {}
+                is_mgr_or_adm = bool({"MGR", "ADM"} & set(caller_roles))
+                trace_html = ""
+                if is_mgr_or_adm:
+                    trace_detail = get_agent_run_detail(
+                        db,
+                        run_id=run_id,
+                        requester_user_id=delegation.user_id,
+                        requester_roles=caller_roles,
+                    )
+                    trace_html = (
+                        '<details class="trace-collapsible"><summary>🔍 Xem nhật ký thực thi Agent (Manager / Admin)</summary>'
+                        + render_agent_trace_html(trace_detail)
+                        + "</details>"
+                    )
+                conf_val = float(
+                    ana.get("confidence") or waa_core["data"]["classification"].get("score") or 0.0
+                )
+                masked_preview = str(ana.get("masked_input") or "")
+                suggested_reply = str(ana.get("suggested_customer_reply") or "")
+                next_steps = [str(s) for s in (ana.get("next_steps") or [])]
+                steps_html = "".join(f"<li>{html.escape(s)}</li>" for s in next_steps)
+                draft_box = (
+                    f'<div class="ai-pending-box" data-pending-action-box="{pa_id}">'
+                    f"<p><strong>Đề xuất bản nháp A1 (chờ nhân viên xác nhận):</strong> "
+                    f"{html.escape(str(pa_preview.get('action') or 'Lưu tóm tắt & câu hỏi làm rõ'))}</p>"
+                    f"<p><small>Mã đề xuất: <code>{pa_id}</code> (Chờ SAL xác nhận) · Gắn vào hệ thống với dấu <code>AI_ASSISTED</code></small></p>"
+                    f'<div style="display:flex;gap:8px;margin-top:6px;">'
+                    f'<button type="button" class="btn btn-sm" data-pending-action-id="{pa_id}" data-pending-decision="CONFIRMED">✅ Phê duyệt bản nháp</button>'
+                    f'<button type="button" class="btn btn-secondary btn-sm" data-pending-action-id="{pa_id}" data-pending-decision="REJECTED">✖ Từ chối</button>'
+                    f"</div></div>"
+                )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
-                    + render_confidence_banner_html(cls_score)
-                    + f"<p><strong>Phân loại (SRI-03):</strong> {html.escape(str(waa['data']['classification']['service_type']))} "
-                    f"({html.escape(str(waa['data']['classification']['priority']))})</p>"
-                    f"<p><strong>Trùng lặp tiềm năng (SRI-02):</strong> {len(waa['data']['duplicates']['candidates'])}</p>"
-                    f"<ul>{q_html}</ul>"
-                    f"<p><small>Bản nháp A1 pending_action: <code>{pa_id}</code> (Chờ SAL xác nhận)</small></p>"
-                    + render_agent_trace_html(trace_detail)
+                    + render_confidence_banner_html(conf_val)
+                    + f"<p><strong>Hồ sơ:</strong> <code>{html.escape(str(req.get('code')))}</code> · "
+                    f"<strong>Phân loại:</strong> {html.escape(str(req.get('service_type')))} "
+                    f"({html.escape(str(ana.get('priority') or 'NORMAL'))})</p>"
+                    + (
+                        f"<p><strong>Dữ liệu đã ẩn thông tin cá nhân trước khi gửi AI:</strong> <code>{html.escape(masked_preview)}</code></p>"
+                        if masked_preview
+                        else ""
+                    )
+                    + (
+                        f"<p><strong>Trường bắt buộc còn thiếu (D-17):</strong> <code>{html.escape(', '.join(missing_fields))}</code></p>"
+                        if missing_fields
+                        else "<p><strong>Độ đầy đủ hồ sơ (D-17):</strong> Đã đủ thông tin để lập báo giá.</p>"
+                    )
+                    + (f"<ul>{q_html}</ul>" if q_html else "")
+                    + (
+                        f"<p><strong>Cảnh báo hồ sơ trùng tiềm năng:</strong></p><ul>{dup_html}</ul>"
+                        if dup_html
+                        else ""
+                    )
+                    + (
+                        f"<p><strong>Gợi ý trả lời khách hàng:</strong> <em>{html.escape(suggested_reply)}</em></p>"
+                        if suggested_reply
+                        else ""
+                    )
+                    + (
+                        f"<p><strong>Bước tiếp theo theo quy trình:</strong></p><ul>{steps_html}</ul>"
+                        if steps_html
+                        else ""
+                    )
+                    + draft_box
+                    + trace_html
                 )
             elif slot == "request.list.badges":
                 reqs_list = app.state.phase1_client.list_requests(
@@ -322,7 +412,76 @@ def create_ai_gateway_app(
                         run_id=run_id,
                         user_id=delegation.user_id,
                     )
-                    body_html = f"<p>{html.escape(ctx['explanation'])}</p>"
+                    if etype == "order":
+                        try:
+                            surcharges = app.state.phase1_client.list_order_surcharges(
+                                eid, delegation_token=delegation.raw_token
+                            )
+                        except Phase1ClientError:
+                            surcharges = []
+                        try:
+                            payments = app.state.phase1_client.list_order_payments(
+                                eid, delegation_token=delegation.raw_token
+                            )
+                        except Phase1ClientError:
+                            payments = []
+
+                        ocode = html.escape(str(rec.get("code") or f"ORD-{eid:06d}"))
+                        ostatus = html.escape(str(rec.get("status") or "?"))
+                        osrv = html.escape(str(rec.get("service_type") or "?"))
+                        quoted = int(rec.get("quoted_amount") or 0)
+                        app_sur = int(rec.get("approved_surcharge_total") or 0)
+                        pend_sur = sum(1 for s in surcharges if s.get("status") == "PENDING")
+                        rec_vnd = int(rec.get("receivable") or (quoted + app_sur))
+                        col_vnd = int(rec.get("collected_total") or 0)
+                        out_vnd = int(rec.get("outstanding") or max(0, rec_vnd - col_vnd))
+                        due_d = html.escape(str(rec.get("due_date") or "—"))
+                        overdue_flag = bool(rec.get("is_overdue"))
+                        op_code = html.escape(str(rec.get("operational_record_code") or "—"))
+                        op_stat = html.escape(str(rec.get("operational_status") or "—"))
+                        allowed_acts = [str(a) for a in (rec.get("allowed_actions") or [])]
+
+                        if ostatus == "COMPLETED" and overdue_flag:
+                            risk_note = (
+                                "⚠️ Đơn đã COMPLETED nhưng quá hạn thu tiền. "
+                                "Luật BR-15 khóa sửa báo giá/hủy đơn; ưu tiên FIN thu tiền (PAY-02) hoặc MGR gia hạn due_date."
+                            )
+                        elif ostatus == "COMPLETED" and out_vnd == 0:
+                            risk_note = "✅ Đơn đã hoàn thành dịch vụ và thanh toán đủ công nợ. Không phát hiện rủi ro."
+                        elif ostatus == "CANCELLED":
+                            risk_note = (
+                                "ℹ️ Đơn đã hủy theo quy trình; phải thu bằng 0 VND (BR-15/I-6)."
+                            )
+                        else:
+                            risk_note = (
+                                f"🕒 Đơn đang ở trạng thái {ostatus} ({op_code}: {op_stat}). "
+                                "Theo dõi phụ phí phát sinh (SAL-08) và tiến độ thu cước trước hạn."
+                            )
+
+                        body_html = (
+                            f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
+                            f"<p><strong>1. Thông tin &amp; Tài chính đơn <code>{ocode}</code> ({osrv} · {ostatus}):</strong></p>"
+                            f"<ul>"
+                            f"<li><strong>Báo giá gốc:</strong> {quoted:,} đ · <strong>Phụ phí đã duyệt:</strong> {app_sur:,} đ"
+                            + (f" ({pend_sur} chờ duyệt)" if pend_sur else "")
+                            + "</li>"
+                            f"<li><strong>Tổng phải thu:</strong> {rec_vnd:,} đ · <strong>Đã thu:</strong> {col_vnd:,} đ ({len(payments)} giao dịch) · "
+                            f"<strong>Còn nợ:</strong> {out_vnd:,} đ</li>"
+                            f"<li><strong>Hạn thanh toán:</strong> {due_d}"
+                            + (
+                                ' <span class="trace-chip trace-deny">QUÁ HẠN</span>'
+                                if overdue_flag
+                                else ""
+                            )
+                            + "</li>"
+                            f"</ul>"
+                            f"<p><strong>2. Tiến độ vận hành thực tế:</strong> Hồ sơ <code>{op_code}</code> · Trạng thái <code>{op_stat}</code></p>"
+                            f"<p><strong>3. Phân tích rủi ro &amp; Luật áp dụng:</strong> {html.escape(risk_note)}</p>"
+                            f"<p><strong>4. Thao tác hợp lệ tiếp theo:</strong> <code>{html.escape(', '.join(allowed_acts) if allowed_acts else 'Chỉ xem (Completed/Cancelled)')}</code></p>"
+                            f"<p><strong>5. Đối chiếu chính sách:</strong> {html.escape(ctx['explanation'])}</p>"
+                        )
+                    else:
+                        body_html = f"<p>{html.escape(ctx['explanation'])}</p>"
                 else:
                     sop = find_sop_and_templates(
                         situation="quy trình tiếp nhận báo giá và xử lý đơn",
@@ -399,13 +558,6 @@ def create_ai_gateway_app(
                             trip_attachments.extend(ms_atts)
                         except Phase1ClientError:
                             continue
-                waa2 = run_waa02_incident_assistant(
-                    trip_detail=trip,
-                    roles=caller_roles,
-                    user_id=delegation.user_id,
-                    session=db,
-                    run_id=run_id,
-                )
                 chk = check_document_consistency(
                     entity_type="TRIP",
                     record=trip,
@@ -413,16 +565,16 @@ def create_ai_gateway_app(
                     session=db,
                     run_id=run_id,
                 )
-                trace_detail = get_agent_run_detail(
-                    db,
-                    run_id=run_id,
-                    requester_user_id=delegation.user_id,
-                    requester_roles=caller_roles,
-                )
                 att_names = [
-                    str(a.get("original_filename") or f"ATT-{a.get('id')}")
+                    str(a.get("original_filename") or a.get("file_name") or f"ATT-{a.get('id')}")
                     for a in trip_attachments
                 ]
+                t_code = str(trip.get("code") or f"TRP-{entity_id}")
+                t_status = str(trip.get("status") or "").upper()
+                open_incs = [
+                    inc for inc in (trip.get("incidents") or []) if inc.get("status") == "OPEN"
+                ]
+
                 if chk["consistent"]:
                     idp_status = (
                         f"Đạt (đủ chứng từ: {', '.join(att_names)})"
@@ -438,12 +590,64 @@ def create_ai_gateway_app(
                         for iss in chk.get("issues", [])
                     )
                     issues_html = f"<ul>{issue_items}</ul>"
+
+                needs_incident_assist = bool(open_incs) or (not chk["consistent"])
+                waa2_html = ""
+                trace_html = ""
+                if needs_incident_assist:
+                    waa2 = run_waa02_incident_assistant(
+                        trip_detail=trip,
+                        roles=caller_roles,
+                        user_id=delegation.user_id,
+                        session=db,
+                        run_id=run_id,
+                    )
+                    waa2_html = f"<p><strong>Trợ lý sự cố (WAA-02):</strong> đề xuất <code>{html.escape(str(waa2.get('pending_action_id') or ''))}</code> đang chờ xác nhận.</p>"
+                    if {"MGR", "ADM"} & set(caller_roles):
+                        trace_detail = get_agent_run_detail(
+                            db,
+                            run_id=run_id,
+                            requester_user_id=delegation.user_id,
+                            requester_roles=caller_roles,
+                        )
+                        trace_html = (
+                            '<details class="trace-collapsible"><summary>🔍 Xem nhật ký thực thi Agent (Manager / Admin)</summary>'
+                            + render_agent_trace_html(trace_detail)
+                            + "</details>"
+                        )
+
+                if needs_incident_assist:
+                    conclusion = (
+                        f"⚠️ Kết luận nhanh: Chuyến xe {t_code} ({t_status}) đang có cảnh báo chứng từ "
+                        f"hoặc {len(open_incs)} sự cố mở. Đề nghị điều phối viên rà soát và xác nhận xử lý."
+                    )
+                elif t_status == "COMPLETED":
+                    conclusion = (
+                        f"✅ Kết luận nhanh: Chuyến xe {t_code} đã hoàn thành đúng quy trình"
+                        + (
+                            f" và có đủ chứng từ giao nhận ({', '.join(att_names)})."
+                            if att_names
+                            else "."
+                        )
+                        + " Không phát hiện vấn đề."
+                    )
+                elif t_status == "CANCELLED":
+                    conclusion = f"ℹ️ Kết luận nhanh: Chuyến xe {t_code} đã được hủy đúng quy trình. Không phát hiện bất thường."
+                elif t_status == "DELIVERED":
+                    conclusion = f"✅ Kết luận nhanh: Chuyến xe {t_code} đã giao hàng tại điểm nhận đúng tiến độ. Không phát hiện sự cố; chờ xác nhận hoàn tất."
+                else:
+                    conclusion = (
+                        f"🕒 Kết luận nhanh: Chuyến xe {t_code} đang ở trạng thái {t_status}, vận hành bình thường, "
+                        "không phát hiện vấn đề. Trạng thái hiện tại: chờ điều phối viên cập nhật mốc tiếp theo."
+                    )
+
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
+                    f'<p style="padding:8px 12px;background:#f8fafc;border-left:4px solid #ff5a1f;border-radius:6px;"><strong>{html.escape(conclusion)}</strong></p>'
                     f"<p><strong>Kiểm tra chứng từ (IDP-02):</strong> {html.escape(idp_status)}</p>"
                     + issues_html
-                    + f"<p><strong>Trợ lý sự cố (WAA-02):</strong> pending_action=<code>{html.escape(str(waa2.get('pending_action_id') or ''))}</code></p>"
-                    + render_agent_trace_html(trace_detail)
+                    + waa2_html
+                    + trace_html
                 )
             elif slot == "payments.list.risk":
                 ords = app.state.phase1_client.list_orders(
@@ -554,11 +758,7 @@ def create_ai_gateway_app(
             f'<div class="ai-card" data-ai-slot="{safe_slot}" data-ai-run-id="{safe_run}">'
             f"<h4>{html.escape(title)}</h4>"
             f"{body_html}"
-            f'<div class="ai-actions">'
-            f'<button type="button" data-ai-action="ACCEPTED">Áp dụng</button>'
-            f'<button type="button" data-ai-action="EDITED">Chỉnh sửa</button>'
-            f'<button type="button" data-ai-action="DISMISSED">Bỏ qua</button>'
-            f"</div></div>"
+            f"</div>"
         )
         return HTMLResponse(content=fragment, status_code=200)
 
@@ -612,6 +812,7 @@ def create_ai_gateway_app(
                 action_id=action_id,
                 decision=payload.decision,
                 acting_user_id=delegation.user_id,
+                acting_roles=delegation.roles,
             )
         except KeyError as exc:
             raise GatewayError(

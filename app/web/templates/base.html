@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>{{ title | default("Logistics Operations System") }}</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261208a">
+  <title>{{ title | default("Logistics Operations - Vận tải, Thuê xe & Kho bãi") }}</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261210r1">
 </head>
 <body>
   <header class="site-header">
@@ -13,16 +13,25 @@
       <a class="brand" href="/">
         <span class="brand-mark">LO</span>
         <span>
-          Logistics Operations System
-          <span class="brand-sub">Vận tải · Cho thuê xe · Kho trung chuyển</span>
+          Logistics Operations
+          <span class="brand-sub">Vận tải · Thuê xe · Kho trung chuyển</span>
         </span>
       </a>
       <nav class="top-nav" aria-label="Điều hướng chính">
         <a href="/">Trang chủ</a>
         <a href="/request">Gửi yêu cầu</a>
         <a href="/track">Tra cứu hồ sơ</a>
-        <a href="/api/v1/docs" target="_blank">API Docs</a>
+        {% if ai_public_policy_enabled %}
+        <a href="/policies">Tra cứu chính sách</a>
+        {% endif %}
+        {% if is_logged_in and nav_ai_enabled %}
+        <a class="nav-ai-tab" href="/internal/ai">✨ Trợ lý AI</a>
+        {% endif %}
+        {% if is_logged_in %}
         <a class="nav-cta" href="/internal/">Cổng nội bộ</a>
+        {% else %}
+        <a class="nav-cta" href="/internal/login">Đăng nhập</a>
+        {% endif %}
       </nav>
     </div>
   </header>
@@ -35,11 +44,11 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span><strong>Logistics Operations System</strong> · Phase 1 Core + Stage 2 AI Enhancement</span>
-      <span>Múi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND</span>
+      <span><strong>Logistics Operations</strong> · Dịch vụ Vận tải, Cho thuê xe &amp; Kho bãi nội địa</span>
+      <span>Múi giờ: Asia/Ho_Chi_Minh · Đơn vị tiền tệ: VND</span>
     </div>
   </footer>
 
-  <script src="/static/app.js?v=20261208a" defer></script>
+  <script src="/static/app.js?v=20261210r1" defer></script>
 </body>
 </html>

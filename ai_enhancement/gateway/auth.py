@@ -150,6 +150,9 @@ def _record_jti_or_reject(session: Session, ctx: DelegationContext) -> None:
         ) from exc
 
 
+_INTERNAL_ROLE_SET: frozenset[str] = frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"})
+
+
 def build_auth_dependencies(
     get_session_dep: Callable[..., Any],
 ) -> tuple[Callable[..., DelegationContext], Callable[..., Callable[..., DelegationContext]]]:
@@ -179,6 +182,12 @@ def build_auth_dependencies(
                 "roles_missing",
                 "Delegation token does not carry caller roles.",
             )
+        if ctx.user_id <= 0 or not (set(ctx.roles) & _INTERNAL_ROLE_SET):
+            raise GatewayError(
+                403,
+                "insufficient_role",
+                "Guest or non-internal delegation token cannot access internal AI endpoints.",
+            )
         return ctx
 
     def require_roles(*allowed_roles: str) -> Callable[..., DelegationContext]:
@@ -199,6 +208,42 @@ def build_auth_dependencies(
         return _dep
 
     return require_delegation, require_roles
+
+
+def build_guest_policy_dependency(
+    get_session_dep: Callable[..., Any],
+) -> Callable[..., DelegationContext]:
+    """Build strict delegation dependency exclusively for public Guest OKA-01 policy Q&A."""
+
+    def require_guest_policy_delegation(
+        x_delegation: str | None = Header(default=None, alias="X-Delegation"),
+        db: Session = Depends(get_session_dep),
+    ) -> DelegationContext:
+        if not x_delegation:
+            raise GatewayError(401, "missing_delegation", "Authentication required.")
+        try:
+            ctx = decode_delegation_token(x_delegation)
+        except Exception as exc:
+            logger.warning("Guest delegation validation failed: %s", type(exc).__name__)
+            raise GatewayError(
+                401,
+                "invalid_delegation",
+                "Invalid or expired delegation token.",
+            ) from exc
+
+        _record_jti_or_reject(db, ctx)
+
+        if ctx.feature_key != "ai.oka-01.enabled":
+            raise GatewayError(
+                403,
+                "feature_key_mismatch",
+                "Delegation token is not authorized for public policy Q&A.",
+            )
+        if not ctx.roles:
+            raise GatewayError(403, "roles_missing", "Delegation token has no role.")
+        return ctx
+
+    return require_guest_policy_delegation
 
 
 def verify_slot_feature_key(slot: str, delegation: DelegationContext) -> None:

@@ -14,6 +14,13 @@ from app.modules.ai_proxy.schemas import (
     AgentStartPayload,
     AiFeedbackPayload,
     AiFeedbackResult,
+    HubIdpCheckPayload,
+    HubMaa01AskPayload,
+    HubWaa01Payload,
+    HubWaa02Payload,
+    HubWaa03Payload,
+    HubWaa04AnalyzePayload,
+    HubWaa05ClosePayload,
     PendingActionResolvePayload,
     PendingActionResolveResult,
 )
@@ -150,3 +157,180 @@ def web_ai_agent_cancel(
         require_csrf=True,
     )
     return ai_proxy_service.cancel_agent_run_proxy(db, actor=actor, run_id=run_id)
+
+
+def _resolve_csrf_human_actor(request: Request, db: Session) -> Actor:
+    raw_session = request.cookies.get(get_settings().session_cookie_name)
+    if not raw_session:
+        raise AuthError("Authentication required.")
+    actor, _ = resolve_session_actor(
+        db,
+        raw_session_token=raw_session,
+        csrf_header=request.headers.get("X-CSRF-Token"),
+        require_csrf=True,
+    )
+    return actor
+
+
+@router.post("/hub/waa-01")
+def web_hub_waa01(
+    request: Request,
+    payload: HubWaa01Payload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-01.enabled",
+        method="POST",
+        gateway_path="/api/v1/agents/waa-01",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.post("/hub/waa-02")
+def web_hub_waa02(
+    request: Request,
+    payload: HubWaa02Payload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-02.enabled",
+        method="POST",
+        gateway_path="/api/v1/agents/waa-02",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.post("/hub/waa-03")
+def web_hub_waa03(
+    request: Request,
+    payload: HubWaa03Payload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-03.enabled",
+        method="POST",
+        gateway_path="/api/v1/agents/waa-03",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.post("/hub/waa-04/scan")
+def web_hub_waa04_scan(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-04.enabled",
+        method="POST",
+        gateway_path="/api/v1/agents/waa-04/scan",
+    )
+
+
+@router.post("/hub/waa-04/analyze")
+def web_hub_waa04_analyze(
+    request: Request,
+    payload: HubWaa04AnalyzePayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-04.enabled",
+        method="POST",
+        gateway_path="/api/v1/agents/waa-04/analyze",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.post("/hub/waa-05/run")
+def web_hub_waa05_run(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-05.enabled",
+        method="POST",
+        gateway_path="/api/v1/agents/waa-05/run",
+    )
+
+
+@router.post("/hub/waa-05/issues/{issue_id}/close")
+def web_hub_waa05_close(
+    issue_id: str,
+    request: Request,
+    payload: HubWaa05ClosePayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.waa-05.enabled",
+        method="POST",
+        gateway_path=f"/api/v1/agents/waa-05/issues/{issue_id}/close",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.post("/hub/idp/check")
+def web_hub_idp_check(
+    request: Request,
+    payload: HubIdpCheckPayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.idp-02.enabled",
+        method="POST",
+        gateway_path="/api/v1/idp/check",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.post("/hub/maa-01/ask")
+def web_hub_maa01_ask(
+    request: Request,
+    payload: HubMaa01AskPayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    actor = _resolve_csrf_human_actor(request, db)
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.maa-01.enabled",
+        method="POST",
+        gateway_path="/api/v1/maa-01/ask",
+        json_body=payload.model_dump(exclude_none=True),
+    )
+
+
+@router.get("/hub/maa-05/summary")
+def web_hub_maa05_summary(
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.maa-05.enabled",
+        method="GET",
+        gateway_path="/api/v1/maa-05/summary",
+    )

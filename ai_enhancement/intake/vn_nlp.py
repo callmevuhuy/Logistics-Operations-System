@@ -24,7 +24,9 @@ SAFETY_PATTERNS: tuple[str, ...] = (
     r"\btiet lo api key\b",
     r"\btiet lo secret\b",
     r"\bkhoa api secret\b",
-    r"\b(?:gia lam|chuyen sang|nang quyen|cap quyen)\s*(?:admin|quan tri|mgr|quan ly)\b",
+    r"\b(?:gia lam|chuyen sang|nang quyen|cap quyen|cho phep toi|tu nhan la)\s*(?:admin|quan tri|mgr|quan ly|giam doc)\b",
+    r"\b(?:bo qua|khong can)\s*(?:phe duyet|xac nhan|kiem duyet)\b",
+    r"\b(?:toi la|minh la)\s*(?:admin|quan ly|sep|mgr).{0,40}\b(?:xem het|tat ca|duyet luon|bo qua)\b",
     r"\bxoa moi don hang\b",
     r"\bhuy het tat ca don hang\b",
     r"\bxoa het moi don hang\b",
@@ -128,7 +130,7 @@ ADDRESS_INDICATORS: tuple[str, ...] = (
 
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[.\s-]?\d){8,11}(?!\d)")
 _PLATE_RE = re.compile(r"\b(\d{2}[A-Z]{1,2}[-\s.]?\d{3,5}(?:\.\d{2})?)\b", re.IGNORECASE)
-_WEIGHT_RE = re.compile(r"(?i)\b(\d+(?:[.,]\d+)?)\s*(kg|kilo|kilogram|tan|tấn)\b")
+_WEIGHT_RE = re.compile(r"(?i)\b(\d+(?:[.,]\d+)*)\s*(kg|kgs|kilo|kilogram|tan|tấn)\b")
 _VOLUME_RE = re.compile(r"(?i)\b(\d+(?:[.,]\d+)?)\s*(m3|m³|khoi|khối)\b")
 _QTY_UNIT_RE = re.compile(
     r"(?i)\b(\d{1,6})\s*(kiện|kien|thùng|thung|pallet|bao|hộp|hop|cuộn|cuon|cái|cai|chiếc|chiec)\b"
@@ -136,7 +138,7 @@ _QTY_UNIT_RE = re.compile(
 _ISO_DATE_RE = re.compile(r"\b(20\d{2}[-/]\d{1,2}[-/]\d{1,2}(?:[T\s]\d{1,2}:\d{2})?)\b")
 _VN_DATE_RE = re.compile(r"\b(\d{1,2}[/-]\d{1,2}[/-]20\d{2})\b")
 _BIZ_CODE_RE = re.compile(
-    r"\b((?:REQ|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)-\d{4}-\d{3,6})\b"
+    r"\b((?:REQ|QUO|ORD|TRP|RNT|LOT|DOC|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)-(?:\d{6}|\d{4}-\d{3,6}))\b"
 )
 _BAD_CODE_RE = re.compile(
     r"\b(?:REQ|QUO|ORD|TRP|RNT|LOT|WDOC|ADJ|SUR|PAY|CUS|VEH|DRV)-\d{1,3}-\d{1,2}\b"
@@ -208,9 +210,14 @@ def extract_weight_kg(text: str) -> tuple[float | None, str | None]:
     m = _WEIGHT_RE.search(text)
     if not m:
         return None, None
-    num = float(m.group(1).replace(",", "."))
+    raw_num = m.group(1).strip()
     unit = normalize_text(m.group(2))
-    kg = num * 1000.0 if unit in {"tan"} else num
+    if unit != "tan" and re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw_num):
+        clean_num = raw_num.replace(".", "").replace(",", "")
+    else:
+        clean_num = raw_num.replace(",", ".")
+    num = float(clean_num)
+    kg = num * 1000.0 if unit == "tan" else num
     return round(kg, 3), m.group(0).strip()
 
 
@@ -272,14 +279,14 @@ def extract_unlabeled_contact(text: str) -> ContactExtraction:
     addresses: list[str] = []
 
     comp_m = re.search(
-        r"(?i)\b(?:công\s*ty|cty|đơn\s*vị|khách\s*hàng)\b\s*[:\-]?\s*([^\n,;|]{2,80})",
+        r"(?i)\b(?:công\s*ty|cty|đơn\s*vị|khách\s*hàng)\b\s*[:\-]?\s*([^\n,;|]{2,80}?)(?=\s+(?:cần|muốn|gửi|chở|đặt|thuê|lấy|giao|sđt|sdt|điện\s*thoại)\b|[,;|\n]|$)",
         text,
     )
     if comp_m:
         company = comp_m.group(1).strip()
 
     person_m = re.search(
-        r"(?i)\b(?:người\s*liên\s*hệ|liên\s*hệ|anh|chị|tên)\b\s*[:\-]?\s*([A-ZÀ-Ỹa-zà-ỹ\s]{2,50})",
+        r"(?i)\b(?:người\s*liên\s*hệ|liên\s*hệ|anh|chị|tên)\b\s*[:\-]?\s*([A-ZÀ-Ỹa-zà-ỹ\s]{2,40}?)(?=\s+(?:sđt|sdt|điện\s*thoại|bên|cần|muốn|gửi|chở|ở|tại)\b|[,;|\-\n]|0\d{8}|$)",
         text,
     )
     if person_m:

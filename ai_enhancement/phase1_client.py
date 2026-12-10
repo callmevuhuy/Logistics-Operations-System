@@ -245,13 +245,32 @@ class Phase1ApiClient:
     def get_trip(self, trip_id: int, *, delegation_token: str | None = None) -> dict[str, Any]:
         return dict(self.get_json(f"/api/v1/trips/{trip_id}", delegation_token=delegation_token))
 
+    def list_trips(
+        self, *, params: dict[str, Any] | None = None, delegation_token: str | None = None
+    ) -> dict[str, Any]:
+        return dict(
+            self.get_json("/api/v1/trips", params=params, delegation_token=delegation_token)
+        )
+
     def get_rental(self, rental_id: int, *, delegation_token: str | None = None) -> dict[str, Any]:
         return dict(
             self.get_json(f"/api/v1/rentals/{rental_id}", delegation_token=delegation_token)
         )
 
+    def list_rentals(
+        self, *, params: dict[str, Any] | None = None, delegation_token: str | None = None
+    ) -> dict[str, Any]:
+        return dict(
+            self.get_json("/api/v1/rentals", params=params, delegation_token=delegation_token)
+        )
+
     def get_lot(self, lot_id: int, *, delegation_token: str | None = None) -> dict[str, Any]:
         return dict(self.get_json(f"/api/v1/lots/{lot_id}", delegation_token=delegation_token))
+
+    def list_lots(
+        self, *, params: dict[str, Any] | None = None, delegation_token: str | None = None
+    ) -> dict[str, Any]:
+        return dict(self.get_json("/api/v1/lots", params=params, delegation_token=delegation_token))
 
     def list_bookings(
         self, *, params: dict[str, Any] | None = None, delegation_token: str | None = None

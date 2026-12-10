@@ -18,8 +18,10 @@
   "fleet.in_use_count": "Xe đang sử dụng (IN_USE)",
   "fleet.maintenance_count": "Xe đang bảo trì",
   "warehouse.active_lots_count": "Lô kho đang lưu trữ",
-  "finance.total_outstanding_vnd": "Tổng công nợ phải thu",
-  "finance.overdue_orders_count": "Đơn quá hạn thanh toán",
+  "finance.total_receivable_vnd": "Tổng phải thu",
+  "finance.total_collected_vnd": "Tổng đã thu",
+  "finance.total_outstanding_vnd": "Tổng còn phải thu",
+  "finance.overdue_orders_count": "Số lượng đơn quá hạn",
   "admin.users_count": "Tổng tài khoản hệ thống",
   "admin.active_flags_count": "Cờ tính năng đang bật"
 } %}
@@ -43,35 +45,39 @@
   <div class="mode-banner {% if ai_enabled or ai_global_enabled %}mode-banner-stage2{% else %}mode-banner-phase1{% endif %}">
     <div>
       {% if ai_enabled %}
-      <span class="badge badge-ai">✨ GIAI ĐOẠN 2: AI ĐANG HOẠT ĐỘNG</span>
-      <strong style="margin-left:8px;">Trợ lý AI Stage 2 đã kết nối qua Phase 1 Proxy (chỉ-đọc, có người duyệt)</strong>
+      <span class="badge badge-ai">✨ TRỢ LÝ AI ĐANG BẬT</span>
+      <strong style="margin-left:8px;">Mở tab Trợ lý AI trên thanh điều hướng để sử dụng 5 Agent nghiệp vụ (WAA-01 → WAA-05).</strong>
       {% elif ai_global_enabled %}
-      <span class="badge badge-ai">✨ GIAI ĐOẠN 2: AI ĐANG BẬT (GIỚI HẠN VAI TRÒ)</span>
-      <strong style="margin-left:8px;">Cờ <code>ai.enabled</code> đang BẬT toàn hệ thống nhưng chưa mở cho vai trò hiện tại</strong>
+      <span class="badge badge-ai">✨ AI ĐANG BẬT (GIỚI HẠN VAI TRÒ)</span>
+      <strong style="margin-left:8px;">Hệ thống AI đang bật nhưng chưa mở cho vai trò hiện tại.</strong>
       {% else %}
-      <span class="badge badge-neutral">GIAI ĐOẠN 1: PHẦN MỀM LÕI ĐỘC LẬP</span>
-      <strong style="margin-left:8px;">Cờ <code>ai.enabled</code> đang TẮT — vận hành thuần quy tắc PostgreSQL</strong>
+      <span class="badge badge-neutral">CHẾ ĐỘ VẬN HÀNH TIÊU CHUẨN</span>
+      <strong style="margin-left:8px;">Trợ lý AI đang tắt — toàn bộ thao tác xử lý trực tiếp theo quy trình nội bộ.</strong>
       {% endif %}
     </div>
-    {% if "ADM" in roles %}
-    <a class="btn {% if ai_enabled or ai_global_enabled %}btn-secondary{% else %}btn-ai{% endif %} btn-sm" href="/internal/admin/feature-flags">
-      {% if ai_enabled or ai_global_enabled %}Quản lý / Tắt Kill Switch AI{% else %}Bật công tắc AI (Feature Flags){% endif %}
-    </a>
-    {% endif %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if ai_enabled %}
+      <a class="btn btn-ai btn-sm" href="/internal/ai">✨ Mở Trợ lý AI</a>
+      {% endif %}
+      {% if "ADM" in roles %}
+      <a class="btn btn-secondary btn-sm" href="/internal/admin/feature-flags">
+        {% if ai_enabled or ai_global_enabled %}Quản lý / Tắt AI{% else %}Bật Trợ lý AI{% endif %}
+      </a>
+      {% endif %}
+    </div>
   </div>
 
   <nav class="sub-nav" aria-label="Chức năng quản trị">
     {% if "ADM" in roles %}
     <a href="/internal/admin/users">👤 Quản lý tài khoản</a>
-    <a href="/internal/admin/feature-flags">🎛️ Cờ tính năng (Feature Flags)</a>
+    <a href="/internal/admin/feature-flags">🎛️ Cờ tính năng &amp; Kill Switch</a>
     {% endif %}
     {% if "MGR" in roles or "ADM" in roles %}
     <a href="/internal/admin/audit">📜 Nhật ký kiểm toán (Audit)</a>
     {% endif %}
     {% if "MGR" in roles or "FIN" in roles or "SAL" in roles %}
-    <a href="/api/v1/exports/orders.csv">📥 Xuất CSV Đơn hàng (An toàn)</a>
+    <a href="/api/v1/exports/orders.csv">📥 Xuất CSV Đơn hàng</a>
     {% endif %}
-    <a href="/api/v1/docs" target="_blank">⚙️ Swagger REST API</a>
     <a href="/internal/change-password">🔑 Đổi mật khẩu</a>
   </nav>
 
@@ -79,19 +85,12 @@
   <h2 style="margin-bottom:12px;">Tổng quan vận hành theo vai trò</h2>
   <div class="kpi-grid">
     {% for metric_key, metric_val in summary.metrics.items() %}
-    <div class="kpi-card {% if 'finance' in metric_key %}kpi-finance{% elif 'overdue' in metric_key or 'maintenance' in metric_key %}kpi-alert{% endif %}">
+    <div class="kpi-card {% if 'finance' in metric_key and 'overdue' not in metric_key %}kpi-finance{% elif 'overdue' in metric_key or 'maintenance' in metric_key %}kpi-alert{% endif %}">
       <div class="kpi-label">{{ metric_labels.get(metric_key, metric_key) }}</div>
       <div class="kpi-value" data-kpi-format="{{ metric_key }}" data-raw-value="{{ metric_val }}">{{ metric_val }}</div>
-      <div class="kpi-key">{{ metric_key }}</div>
     </div>
     {% endfor %}
   </div>
-  {% endif %}
-
-  {% if ai_enabled %}
-  {% set slot_name = "dashboard.brief" %}
-  {% set entity_id = "" %}
-  {% include "_ai_slot.html" %}
   {% endif %}
 </section>
 
@@ -100,12 +99,12 @@
 {% set can_dispatch = ("DSP" in roles or "MGR" in roles) %}
 {% set can_warehouse = ("WHS" in roles or "MGR" in roles) %}
 
-{% if can_requests or can_orders or can_dispatch or can_warehouse or ai_enabled %}
+{% if can_requests or can_orders or can_dispatch or can_warehouse %}
 <section class="card" id="ops-workspace" data-ai-enabled="{{ 'true' if ai_enabled else 'false' }}" data-roles="{{ roles | join(',') }}">
   <div class="card-header">
     <div>
-      <h2>Không gian nghiệp vụ trực tiếp</h2>
-      <p class="text-subtle" style="margin:0;">Hiển thị đúng các phân hệ và thao tác được cấp quyền cho vai trò của bạn{% if ai_enabled %} · kết hợp Trợ lý AI Giai đoạn 2{% endif %}.</p>
+      <h2>Tra cứu &amp; Xử lý Nghiệp vụ Chi tiết</h2>
+      <p class="text-subtle" style="margin:0;">Bấm vào từng nút phân hệ bên dưới khi cần mở danh sách chi tiết để thao tác.</p>
     </div>
   </div>
 
@@ -122,9 +121,6 @@
     {% if can_warehouse %}
     <button type="button" class="tab-btn" data-tab="warehouse">📦 Kho Sổ cái</button>
     {% endif %}
-    {% if ai_enabled %}
-    <button type="button" class="tab-btn tab-ai" data-tab="ai-ask">✨ Hỏi đáp AI</button>
-    {% endif %}
   </div>
 
   {% if can_requests %}
@@ -138,8 +134,9 @@
         <option value="QUOTING">Trạng thái: QUOTING</option>
         <option value="CONFIRMED">Trạng thái: CONFIRMED</option>
       </select>
-      <button type="button" id="btn-check-req1" class="btn btn-secondary btn-sm">⚠️ Rà soát nhanh REQ-000001 (D-17)</button>
+      <button type="button" id="btn-scan-all-requests" class="btn btn-sm">🔍 Rà soát toàn bộ yêu cầu</button>
     </div>
+    <div id="requests-scan-box" class="detail-drawer" style="display:none;margin-bottom:14px;"></div>
     <div class="table-wrap">
       <table class="data-table">
         <thead>
@@ -163,16 +160,15 @@
   {% if can_orders %}
   <div class="tab-panel" data-panel="orders">
     <div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button type="button" id="btn-scan-all-orders" class="btn btn-sm">🔍 Rà soát toàn bộ đơn hàng</button>
       {% if "FIN" in roles or "MGR" in roles %}
       <button type="button" id="btn-view-debt" class="btn btn-secondary btn-sm">💰 Xem danh sách Công nợ &amp; Quá hạn</button>
       {% endif %}
       {% if "FIN" in roles %}
-      <button type="button" id="btn-test-overcollect" class="btn btn-danger btn-sm">🛡️ Thử thu vượt 2.000.000 đ trên ORD-000003 (Test khóa DB 409)</button>
-      {% endif %}
-      {% if ai_enabled %}
-      <button type="button" id="btn-run-payment-risk" class="btn btn-ai btn-sm">✨ Quét rủi ro &amp; Đối soát I-1..I-6 (PAD-05 / WAA-05)</button>
+      <button type="button" id="btn-test-overcollect" class="btn btn-danger btn-sm">🛡️ Thử thu vượt trên ORD-000003 (Test khóa DB 409)</button>
       {% endif %}
     </div>
+    <div id="orders-scan-box" class="detail-drawer" style="display:none;margin-bottom:14px;"></div>
     <div class="table-wrap">
       <table class="data-table">
         <thead>
@@ -183,7 +179,7 @@
             <th class="text-right">Phải thu</th>
             <th class="text-right">Đã thu</th>
             <th class="text-right">Còn nợ</th>
-            <th>Chứng từ / Lịch sử / AI</th>
+            <th>Chứng từ &amp; Lịch sử</th>
           </tr>
         </thead>
         <tbody id="orders-tbody"></tbody>
@@ -196,6 +192,10 @@
 
   {% if can_dispatch %}
   <div class="tab-panel" data-panel="dispatch">
+    <div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button type="button" id="btn-scan-all-dispatch" class="btn btn-sm">🔍 Rà soát toàn bộ đội xe &amp; chuyến</button>
+    </div>
+    <div id="dispatch-scan-box" class="detail-drawer" style="display:none;margin-bottom:14px;"></div>
     <div class="grid-2" style="margin-bottom:18px;">
       <div>
         <h3>Lịch điều phối dùng chung (Vận tải + Thuê xe)</h3>
@@ -230,7 +230,7 @@
       </div>
     </div>
 
-    <h3 style="margin-bottom:8px;">Hợp đồng cho thuê xe (Rentals — Kiểm tra xe hợp lệ &amp; Khóa đội xe)</h3>
+    <h3 style="margin-bottom:8px;">Hợp đồng cho thuê xe (Rentals)</h3>
     <div class="table-wrap" style="margin-bottom:18px;">
       <table class="data-table">
         <thead>
@@ -254,7 +254,7 @@
             <th>Mã chuyến</th>
             <th>Tuyến đường</th>
             <th>Trạng thái</th>
-            <th>Thao tác AI</th>
+            <th>Phân tích</th>
           </tr>
         </thead>
         <tbody id="trips-tbody"></tbody>
@@ -267,7 +267,11 @@
 
   {% if can_warehouse %}
   <div class="tab-panel" data-panel="warehouse">
-    <p class="text-subtle">Tồn kho được tính theo từng đơn vị tính từ sổ cái bất biến (<code>trg_whs_post</code>), tuyệt đối không cộng gộp khác ĐVT.</p>
+    <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <p class="text-subtle" style="margin:0;">Tồn kho được tính theo từng đơn vị tính từ sổ cái bất biến, không cộng gộp khác ĐVT.</p>
+      <button type="button" id="btn-scan-all-warehouse" class="btn btn-sm">🔍 Rà soát toàn bộ kho</button>
+    </div>
+    <div id="warehouse-scan-box" class="detail-drawer" style="display:none;margin-bottom:14px;"></div>
     <div class="table-wrap">
       <table class="data-table">
         <thead>
@@ -284,74 +288,6 @@
     </div>
     <div id="warehouse-detail-box" class="detail-drawer" style="display:none;"></div>
     <div id="warehouse-ai-box" class="ai-drawer" style="display:none;"></div>
-  </div>
-  {% endif %}
-
-  {% if ai_enabled %}
-  <div class="tab-panel" data-panel="ai-ask">
-    <div class="card-muted" style="margin-bottom:16px;border-color:var(--ai-border);background:var(--ai-soft);">
-      <h3 style="color:#312e81;margin-bottom:8px;">✨ Bảng Trình diễn Chức năng AI Giai đoạn 2 (Academic Prototype · 100% trên Web)</h3>
-      <p class="text-subtle" style="margin-bottom:12px;">Bấm từng nút dưới đây để kiểm chứng Dual-Backend (<code>rule</code> / <code>gemini-3.5-flash-lite</code> đã kiểm chứng), che PII (<code>D-35</code>), RAG loại bản cũ, chống hứa bồi thường, phát hiện bất thường, tường lửa Prompt Injection, <strong>Agent Execution Trace &amp; Guard</strong>, Telemetry <code>MAA-05</code> và báo cáo kiểm định định lượng (<strong>hand-written holdout</strong>).</p>
-      <div class="prompt-chips">
-        <button type="button" class="prompt-chip" data-demo-scenario="llm_status">🔌 2.1 Dual-Backend &amp; Gemini 3.5 Flash Lite</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="sri_intake">📨 2.2 Tiếp nhận SRI-01..05 + Che PII (Mô phỏng)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="oka_rbac">📚 2.3 RAG OKA-01 (Loại v1.0 &amp; Chặn PUBLIC)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="idp_incident">🧾 2.4 Chứng từ IDP-02 &amp; Chống bồi thường IDP-04 (Mô phỏng)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="pad_anomalies">🚨 2.5 Bất thường Kho PAD-04 &amp; Liên module PAD-05 (Mô phỏng)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="prompt_injection">🛡️ 2.6 Chặn Prompt Injection Tiếng Việt</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="agent_guard_rbac">🔒 2.7 Agent Guard: Chặn Tool RBAC (Trace)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="agent_guard_budget">⏱️ 2.8 Agent Guard: Chặn Step Budget (Trace)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="maa05_telemetry">📈 2.9 Telemetry Giám sát AI (MAA-05)</button>
-        <button type="button" class="prompt-chip" data-demo-scenario="eval_holdout">🏆 2.10 Báo cáo Kiểm định Holdout (rule vs gemini)</button>
-      </div>
-      <div class="inline-form" style="margin-top:8px;">
-        <input id="ai-sri-sample" type="text" value="cty minh phat can gui GẤP 2.5 tấn thiết bị từ KCN Tân Bình đi Cảng Cát Lái, xe 51D-100.01, liên hệ Anh Minh 0909100001" placeholder="Nhập tin nhắn khách tùy ý để thử SRI-01..05 + Che PII...">
-        <button type="button" id="btn-run-sri-custom" class="btn btn-ai btn-sm">✨ Phân tích tin nhắn này</button>
-      </div>
-    </div>
-
-    <h3 style="margin-bottom:8px;">Hỏi đáp Trực tiếp (OKA-01 Tri thức SOP &amp; MAA-01 Số liệu SQL thật)</h3>
-    <div class="prompt-chips">
-      <button type="button" class="prompt-chip" data-preset-slot="request.detail.knowledge" data-preset-q="Quy trình xử lý sự cố vận tải và mẫu biên bản chuẩn là gì?">📚 Hỏi quy trình sự cố vận tải (OKA-01)</button>
-      <button type="button" class="prompt-chip" data-preset-slot="dashboard.ask" data-preset-q="Hiện có bao nhiêu yêu cầu mới và tổng công nợ còn phải thu là bao nhiêu?">📊 Hỏi Công nợ &amp; Yêu cầu mới (MAA-01)</button>
-    </div>
-    <form id="ai-ask-form" class="inline-form">
-      <select id="ai-ask-slot" style="width:auto;min-width:210px;">
-        <option value="request.detail.knowledge">Tra cứu SOP / Quy định (OKA-01)</option>
-        <option value="dashboard.ask">Hỏi đáp số liệu SQL (MAA-01)</option>
-      </select>
-      <input id="ai-ask-question" type="text" placeholder="Nhập câu hỏi tiếng Việt của bạn..." required>
-      <button type="submit" class="btn-ai">✨ Hỏi AI</button>
-    </form>
-    <div id="ai-ask-result" class="ai-drawer" style="display:none;"></div>
-
-    {% if 'SAL' in roles or 'FIN' in roles or 'MGR' in roles %}
-    <div class="card-muted" style="margin-top:18px;border-color:var(--ai-border);background:#f8fafc;">
-      <h3 style="color:#1e3a8a;margin-bottom:6px;">🤖 Trợ lý Điều tra Đa bước (WAA-06 Dynamic Bounded ReAct Agent)</h3>
-      <p class="text-subtle" style="margin-bottom:10px;">
-        Chạy theo từng bước (<code>D-53</code>, cấp JWT mới ≤ 60 giây mỗi bước, chỉ đọc A0 + đề xuất A1).
-        Hỗ trợ <strong>Gemini</strong> (tự động chọn công cụ qua API), <strong>Heuristic</strong> (offline fallback) và <strong>Replay</strong> (demo ổn định).
-      </p>
-      <div class="prompt-chips" style="margin-bottom:8px;">
-        <button type="button" class="prompt-chip" data-waa06-preset="Kiểm tra đơn ORD-000003, đối chiếu quy định phụ phí liên quan và quét luôn cảnh báo rủi ro công nợ">🔎 Kiểm tra ORD-000003 + Phụ phí + Công nợ</button>
-        <button type="button" class="prompt-chip" data-waa06-preset="Kiểm tra đơn ORD-000001, xem công nợ và đề xuất nháp nhắc thanh toán nếu còn nợ">📝 Kiểm tra ORD-000001 + Đề xuất A1</button>
-        <button type="button" class="prompt-chip" data-waa06-preset="Tổng quan công nợ toàn hệ thống và quy định xử lý phụ phí POL-FIN-001">📊 Tổng quan Dashboard + Quy định</button>
-      </div>
-      <div class="inline-form">
-        <select id="waa06-mode" style="width:auto;min-width:190px;">
-          <option value="auto">Tự động (Gemini / Heuristic)</option>
-          <option value="heuristic">Heuristic (Offline)</option>
-          <option value="replay">Replay (Demo ổn định)</option>
-        </select>
-        <input id="waa06-goal" type="text" value="Kiểm tra đơn ORD-000003, đối chiếu quy định phụ phí liên quan và quét luôn cảnh báo rủi ro công nợ" placeholder="Nhập yêu cầu điều tra nhiều vế...">
-        <button type="button" id="btn-waa06-start" class="btn-ai">▶ Bắt đầu Điều tra</button>
-        <button type="button" id="btn-waa06-stop" class="btn btn-sm" style="display:none;">⏹ Dừng</button>
-      </div>
-      <div id="waa06-status-bar" class="text-subtle" style="margin-top:8px;display:none;"></div>
-      <div id="waa06-trace-box" style="margin-top:8px;"></div>
-      <div id="waa06-answer-box" class="ai-drawer" style="display:none;margin-top:8px;"></div>
-    </div>
-    {% endif %}
   </div>
   {% endif %}
 </section>

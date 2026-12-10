@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.security import parse_client_ip
+from app.modules.ai_proxy import service as ai_proxy_service
 from app.modules.auth.deps import get_optional_actor
 from app.modules.auth.service import login_user, logout_session
 
@@ -24,7 +25,14 @@ def web_login_page(request: Request, db: Session = Depends(get_db)) -> Response:
     actor = get_optional_actor(request, db)
     if actor.user_id is not None:
         return RedirectResponse(url="/internal/", status_code=303)
-    return templates.TemplateResponse(request=request, name="login.html", context={"error": None})
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={
+            "error": None,
+            "ai_public_policy_enabled": ai_proxy_service.is_public_policy_ai_enabled(db),
+        },
+    )
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -47,7 +55,10 @@ def web_login_submit(
         return templates.TemplateResponse(
             request=request,
             name="login.html",
-            context={"error": exc.message},
+            context={
+                "error": exc.message,
+                "ai_public_policy_enabled": ai_proxy_service.is_public_policy_ai_enabled(db),
+            },
             status_code=exc.http_status,
         )
 

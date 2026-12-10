@@ -2,7 +2,7 @@
 
 > **Ngữ cảnh dự án:** Dự án học thuật xây dựng hệ thống quản lý vận hành nội bộ kết hợp cổng thông tin công khai cho một doanh nghiệp Logistics (đơn vị tiền tệ **VNĐ nguyên**, múi giờ **Asia/Ho_Chi_Minh**), chia làm 2 giai đoạn tách biệt:
 > - **Giai đoạn 1 (Phase 1 + Phase 1.1 — Nền tảng đã hoàn thành, tag `phase1-v1.0.0`):** Phần mềm vận hành lõi độc lập (System of Record), không chứa thư viện AI/LLM, nhưng cung cấp đầy đủ các cổng tích hợp (`H-01..H-09`) cho Giai đoạn 2.
-> - **Giai đoạn 2 (Stage 2 — ĐÃ HOÀN THÀNH + OVERHAUL `overhaul-v1.0.0`):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`, `.venv` riêng) gồm **19 năng lực AI (18 chức năng lõi + `WAA-06` Dynamic Bounded ReAct Agent)** ở trạng thái **Academic Prototype (`D-52`)**, hoạt động theo mô hình **Dual-Backend (`gemini` + `rule` offline)**, giới hạn ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
+> - **Giai đoạn 2 (Stage 2 — ĐÃ HOÀN THÀNH + OVERHAUL & REDO `WAA-01..05`):** Dịch vụ tăng cường AI độc lập (`ai_enhancement/`, `.venv` riêng) gồm **21 năng lực AI (20 chức năng lõi gồm đầy đủ `WAA-01..05` + Guest Policy RAG `/policies` + `WAA-06` Dynamic Bounded ReAct Agent)** ở trạng thái **Academic Prototype (`D-52`)**, hoạt động theo mô hình **Dual-Backend (`gemini` + `rule` offline)**, giới hạn ở mức tự động hóa **A0/A1** (không bao giờ ghi trực tiếp vào CSDL Phase 1).
 
 ---
 
@@ -49,13 +49,13 @@ Hệ thống quản lý trọn vòng đời **Yêu cầu dịch vụ → Báo gi
 │   └── web/             # templates Jinja2 + static assets
 ├── ai_enhancement/      # Dịch vụ Stage 2 độc lập (.venv riêng): gateway, llm/, rag, intake, agents/react, documents, anomaly, analytics, demo, eval, tests
 ├── migrations/          # Alembic revisions (0001..0012) + migrations/sql/ (functions, triggers, views, grants)
-├── scripts/             # run_demo.py (khởi động 1 lệnh), seed_uat.py, seed_perf.py, backup.sh, restore_check.py
+├── scripts/             # run_demo.py (khởi động 1 lệnh), generate_demo_excel.py, seed_uat.py, seed_perf.py, backup.sh, restore_check.py
 ├── tests/               # unit/, integration/, db/, concurrency/, e2e/, negative/, security/, perf/
+├── demo/                # Toàn bộ tài liệu demo thống nhất: DEMO_SCRIPT.md, DEMO_SCENARIOS_AI.xlsx, WAA_01_05_DEMO_SCENARIOS.md
 ├── presentation/        # Slide thuyết trình (.pptx) & ghi chú người thuyết trình (SPEAKER_NOTES_v2.md)
 ├── docs/                # Toàn bộ tài liệu phân tích, SRS, ERD, quyết định (D-01..D-55), lộ trình Phase 1/Stage 2 & báo cáo overhaul P0..P5
-├── PROJECT_REPORT.md    # Báo cáo tổng kết đồ án tập trung Giai đoạn 2 (19 năng lực AI + Overhaul v1.0.0)
-├── DEMO_SCRIPT.md       # Kịch bản tái lập & demo Stage 2 chi tiết >35 phút (100% trên Web UI + Agent WAA-06)
-├── DEFERRED_AI_FEATURES_REPORT.md  # Báo cáo tổng hợp 10 chức năng AI bị hoãn (DEFERRED) & lý do
+├── PROJECT_REPORT.md    # Báo cáo tổng kết đồ án tập trung Giai đoạn 2 (WAA-01..05 Redo + Overhaul v1.0.0)
+├── DEFERRED_AI_FEATURES_REPORT.md  # Báo cáo tổng hợp các chức năng AI bị hoãn (DEFERRED) & lý do
 ├── Dockerfile           # Container chạy ứng dụng Phase 1
 ├── docker-compose.yml   # Chạy nhanh PostgreSQL 16 + App
 └── HANDOFF.md           # Trạng thái ngắn gọn nhất của dự án (≤1 trang)
@@ -240,7 +240,7 @@ python -m venv ai_enhancement\.venv
 # (Hoặc chạy lẻ AI Gateway bằng entrypoint loopback-only)
 .\ai_enhancement\.venv\Scripts\python.exe -m ai_enhancement.gateway.server
 
-# 3. Kiểm tra lint, type strict, và toàn bộ 35 bộ test Stage 2 (unit/contract/security/P0..P5)
+# 3. Kiểm tra lint, type strict, và toàn bộ bộ test Stage 2 (unit/contract/security/P0..P5/WAA-01..05)
 .\ai_enhancement\.venv\Scripts\ruff check --config ai_enhancement\pyproject.toml ai_enhancement
 .\ai_enhancement\.venv\Scripts\ruff format --check --config ai_enhancement\pyproject.toml ai_enhancement
 .\ai_enhancement\.venv\Scripts\mypy --config-file ai_enhancement\pyproject.toml ai_enhancement
@@ -258,8 +258,10 @@ python -m venv ai_enhancement\.venv
 
 | Tài liệu | Nội dung chính |
 |---|---|
-| [PROJECT_REPORT.md](PROJECT_REPORT.md) | Báo cáo tổng kết đồ án tập trung Giai đoạn 2 (19 năng lực AI, kiến trúc, Overhaul `P0..P5` & kết quả eval trung thực) |
-| [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Hướng dẫn tái lập 1 lệnh & kịch bản demo Stage 2 chi tiết >35 phút (100% Web UI + `WAA-06` ReAct Agent) |
+| [PROJECT_REPORT.md](PROJECT_REPORT.md) | Báo cáo tổng kết đồ án tập trung Giai đoạn 2 (`WAA-01..05` Redo, Guest Policy RAG, Overhaul `P0..P5` & kết quả eval trung thực) |
+| [demo/DEMO_SCRIPT.md](demo/DEMO_SCRIPT.md) | Kịch bản demo Stage 2 chi tiết (`SC-01 → SC-14`, 100% Web UI: `/policies`, `/internal/`, `/internal/ai`, Audit Log & Kill Switch) |
+| [demo/DEMO_SCENARIOS_AI.xlsx](demo/DEMO_SCENARIOS_AI.xlsx) | Bảng Excel tổng hợp & chi tiết 14 kịch bản demo AI (`SC-01 → SC-14`) |
+| [demo/WAA_01_05_DEMO_SCENARIOS.md](demo/WAA_01_05_DEMO_SCENARIOS.md) | Đặc tả chi tiết từng kịch bản nghiệp vụ & dữ liệu mẫu cho 5 Agent `WAA-01 → WAA-05` |
 | [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) | Báo cáo phân tích chi tiết 10/28 chức năng AI bị hoãn (`DEFERRED`) & điều kiện mở khóa |
 | [presentation/Logistics_Operations_AI_Presentation_v2.pptx](presentation/Logistics_Operations_AI_Presentation_v2.pptx) | Bộ slide thuyết trình v2 tập trung Stage 2 AI |
 | [presentation/SPEAKER_NOTES_v2.md](presentation/SPEAKER_NOTES_v2.md) | Ghi chú lời thoại thuyết trình v2 đồng bộ `overhaul-v1.0.0` + bộ Q&A hội đồng |

@@ -1,8 +1,10 @@
 """Pure HTTP proxy logic for Stage 2 AI slots and feedback (docs/12 §7, H-09)."""
 
 import html
+import threading
 import time
 import uuid
+from collections import deque
 
 import httpx
 import nh3
@@ -88,6 +90,8 @@ _SLOT_ALLOWED_TAGS: set[str] = {
     "div",
     "section",
     "article",
+    "details",
+    "summary",
     "span",
     "p",
     "br",
@@ -120,6 +124,7 @@ _SLOT_ALLOWED_ATTRS: dict[str, set[str]] = {
         "data-ai-status",
         "data-pending-action-box",
     },
+    "details": {"open"},
     "a": {"href", "title"},
     "button": {"type", "name", "value", "data-pending-action-id", "data-pending-decision"},
     "td": {"colspan"},
@@ -299,6 +304,19 @@ def forward_ai_feedback(
         return AiFeedbackResult(recorded=False, ai_run_id=run_id_str, reason="ai_unavailable")
 
     if 200 <= resp.status_code < 300:
+        record_audit(
+            session,
+            actor=actor,
+            object_type="ai_feedback",
+            object_id=None,
+            object_code=payload.slot[:32],
+            action=f"AI_FEEDBACK_{payload.action.upper()}"[:64],
+            after_data={"slot": payload.slot, "action": payload.action},
+            reason=payload.note or f"Phản hồi người dùng trên slot {payload.slot}",
+            entry_source="AI_ASSISTED",
+            ai_run_id=run_id_str,
+        )
+        session.commit()
         return AiFeedbackResult(recorded=True, ai_run_id=run_id_str)
     return AiFeedbackResult(recorded=False, ai_run_id=run_id_str, reason="ai_unavailable")
 
@@ -389,6 +407,17 @@ def resolve_pending_action_proxy(
             id=action_id, status="UNAVAILABLE", reason="ai_unavailable"
         )
     if resp.status_code == 403:
+        record_audit(
+            session,
+            actor=actor,
+            object_type="ai_pending_action",
+            object_id=None,
+            object_code=action_id[:32],
+            action="AI_ACTION_FORBIDDEN",
+            after_data={"decision": payload.decision, "status": "FORBIDDEN"},
+            reason=f"Từ chối thẩm quyền khi xử lý đề xuất AI {action_id[:16]}",
+        )
+        session.commit()
         raise ForbiddenError("Not permitted to resolve this pending action.")
     if resp.status_code == 404:
         raise NotFoundError("Pending action not found.")
@@ -397,10 +426,35 @@ def resolve_pending_action_proxy(
             id=action_id, status="UNAVAILABLE", reason="ai_unavailable"
         )
     body = resp.json()
+    resolved_status = str(body.get("status") or "UNKNOWN")
+    replay = bool(body.get("idempotent_replay"))
+    audit_act = (
+        "AI_ACTION_APPROVE" if payload.decision.upper() == "CONFIRMED" else "AI_ACTION_REJECT"
+    )
+    record_audit(
+        session,
+        actor=actor,
+        object_type="ai_pending_action",
+        object_id=None,
+        object_code=action_id[:32],
+        action=audit_act,
+        after_data={
+            "action_id": action_id,
+            "decision": payload.decision,
+            "status": resolved_status,
+            "idempotent_replay": replay,
+        },
+        reason=(
+            f"Quyết định {payload.decision} đề xuất AI ({resolved_status}"
+            + (", idempotency replay" if replay else "")
+            + ")"
+        ),
+    )
+    session.commit()
     return PendingActionResolveResult(
         id=str(body.get("id") or action_id),
-        status=str(body.get("status") or "UNKNOWN"),
-        idempotent_replay=bool(body.get("idempotent_replay")),
+        status=resolved_status,
+        idempotent_replay=replay,
         commit_instruction=body.get("commit_instruction"),
     )
 
@@ -636,4 +690,205 @@ def update_llm_runtime_config(
         reason=reason or "Admin cập nhật backend/model Gemini từ giao diện Feature Flags",
     )
     session.commit()
+    return data
+
+
+_PUBLIC_QA_LOCK = threading.Lock()
+_PUBLIC_QA_HITS: dict[str, deque[float]] = {}
+_PUBLIC_QA_MAX_PER_MIN = 20
+
+
+def _check_public_qa_rate_limit(client_ip: str) -> bool:
+    now_mono = time.monotonic()
+    cutoff = now_mono - 60.0
+    key = client_ip.strip() or "127.0.0.1"
+    with _PUBLIC_QA_LOCK:
+        bucket = _PUBLIC_QA_HITS.setdefault(key, deque())
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= _PUBLIC_QA_MAX_PER_MIN:
+            return False
+        bucket.append(now_mono)
+        return True
+
+
+def is_public_policy_ai_enabled(session: Session) -> bool:
+    """Return True when global AI and OKA-01 policy RAG flags are enabled for Guest Q&A."""
+    return admin_service.is_feature_globally_enabled(
+        session, key="ai.enabled"
+    ) and admin_service.is_feature_globally_enabled(session, key="ai.oka-01.enabled")
+
+
+def ask_public_policy_proxy(
+    session: Session,
+    *,
+    question: str,
+    client_ip: str,
+) -> dict[str, object]:
+    """Proxy Guest policy Q&A via short-lived Guest Delegation JWT (roles=['GST'], BR-18 safe)."""
+    if not is_public_policy_ai_enabled(session):
+        return {
+            "available": False,
+            "answer": "Trợ lý tra cứu chính sách hiện đang tắt.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    if not _check_public_qa_rate_limit(client_ip):
+        return {
+            "available": False,
+            "rate_limited": True,
+            "answer": "Bạn đang hỏi quá nhanh. Vui lòng thử lại sau ít phút.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    settings = get_settings()
+    gateway_url = settings.ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        return {
+            "available": False,
+            "answer": "Trợ lý AI hiện chưa kết nối.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    run_id = str(uuid.uuid4())
+    token = mint_delegation_token(
+        secret=settings.delegation_jwt_secret,
+        user_id=0,
+        ctx={"slot": "public.policy_qa", "entity_id": client_ip[:48]},
+        run_id=run_id,
+        ttl_seconds=60,
+        roles=["GST"],
+        feature_key="ai.oka-01.enabled",
+    )
+    try:
+        resp = httpx.post(
+            f"{gateway_url}/api/v1/public/policy-qa",
+            json={"question": question},
+            headers={"X-Delegation": token, "X-AI-Run-ID": run_id, "Accept": "application/json"},
+            timeout=20.0,
+        )
+    except httpx.HTTPError:
+        return {
+            "available": False,
+            "answer": "Trợ lý AI hiện không phản hồi.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    if resp.status_code == 429:
+        return {
+            "available": False,
+            "rate_limited": True,
+            "answer": "Hệ thống đang giới hạn tần suất tra cứu, vui lòng thử lại sau.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    if resp.status_code != 200:
+        return {
+            "available": False,
+            "answer": "Không thể xử lý câu hỏi lúc này.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    return {"available": True, **dict(resp.json())}
+
+
+def proxy_ai_hub_request(
+    session: Session,
+    *,
+    actor: Actor,
+    feature_key: str,
+    method: str,
+    gateway_path: str,
+    json_body: dict[str, object] | None = None,
+) -> dict[str, object]:
+    """Authenticated proxy for the Stage 2 Agent Hub (/internal/ai)."""
+    if actor.actor_type != ActorType.HUMAN or actor.user_id is None:
+        raise ForbiddenError("AI Hub requires an authenticated human session.")
+    if not admin_service.is_feature_enabled_for_actor(session, key="ai.enabled", actor=actor):
+        raise ForbiddenError("Trợ lý AI đang tắt cho vai trò hiện tại.", code="feature_disabled")
+    if feature_key != "ai.enabled" and not admin_service.is_feature_enabled_for_actor(
+        session, key=feature_key, actor=actor
+    ):
+        raise ForbiddenError(
+            f"Tính năng {feature_key} chưa được bật cho vai trò của bạn.",
+            code="feature_disabled",
+        )
+    settings = get_settings()
+    gateway_url = settings.ai_gateway_url.strip().rstrip("/")
+    if not gateway_url:
+        return {"status": "UNAVAILABLE", "reason": "ai_gateway_not_configured"}
+
+    token, _, run_id = admin_service.issue_delegation_token_for_human(
+        session,
+        actor=actor,
+        ai_feature_key=feature_key,
+        run_id=None,
+        ttl_seconds=60,
+        ctx={"slot": "ai.hub"},
+    )
+    clean_path = gateway_path if gateway_path.startswith("/") else f"/{gateway_path}"
+    headers = {"X-Delegation": token, "X-AI-Run-ID": run_id, "Accept": "application/json"}
+    try:
+        if method.upper() == "GET":
+            resp = httpx.get(f"{gateway_url}{clean_path}", headers=headers, timeout=25.0)
+        else:
+            resp = httpx.post(
+                f"{gateway_url}{clean_path}",
+                json=json_body or {},
+                headers=headers,
+                timeout=35.0,
+            )
+    except httpx.HTTPError:
+        return {"status": "UNAVAILABLE", "reason": "ai_gateway_unavailable"}
+
+    if resp.status_code == 403:
+        msg = "Bạn không có quyền thực hiện thao tác AI này."
+        try:
+            msg = str(resp.json().get("message") or msg)
+        except Exception:
+            pass
+        raise ForbiddenError(msg)
+    if resp.status_code == 404:
+        msg = "Không tìm thấy đối tượng yêu cầu."
+        try:
+            msg = str(resp.json().get("message") or msg)
+        except Exception:
+            pass
+        raise NotFoundError(msg)
+    if resp.status_code >= 400:
+        err_msg = f"Lỗi Gateway HTTP {resp.status_code}"
+        try:
+            err_msg = str(resp.json().get("message") or err_msg)
+        except Exception:
+            pass
+        return {"status": "ERROR", "message": err_msg, "http_status": resp.status_code}
+
+    data = dict(resp.json())
+    if clean_path.startswith("/api/v1/agents/waa-05/issues/") and clean_path.endswith("/close"):
+        parts = [p for p in clean_path.split("/") if p]
+        issue_id_part = parts[-2] if len(parts) >= 2 else "eod"
+        close_reason = str((json_body or {}).get("reason") or "").strip()[:500]
+        record_audit(
+            session,
+            actor=actor,
+            object_type="ai_eod_issue",
+            object_id=None,
+            object_code=str(data.get("issue_key") or issue_id_part)[:32],
+            action="EOD_ISSUE_CLOSE",
+            after_data={
+                "issue_id": issue_id_part,
+                "status": data.get("status"),
+                "closed_by_label": data.get("closed_by_label"),
+            },
+            reason=close_reason or "Đóng ngoại lệ đối soát cuối ngày (WAA-05)",
+        )
+        session.commit()
+    if isinstance(data.get("trace_html"), str):
+        data["trace_html"] = sanitize_ai_fragment(str(data["trace_html"]))
     return data

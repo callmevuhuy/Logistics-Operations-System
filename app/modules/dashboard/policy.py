@@ -16,6 +16,8 @@ METRIC_ALLOWED_ROLES: dict[str, frozenset[RoleCode]] = {
     "fleet.in_use_count": frozenset({RoleCode.DSP, RoleCode.MGR}),
     "fleet.maintenance_count": frozenset({RoleCode.DSP, RoleCode.MGR}),
     "warehouse.active_lots_count": frozenset({RoleCode.WHS, RoleCode.MGR}),
+    "finance.total_receivable_vnd": frozenset({RoleCode.FIN, RoleCode.MGR}),
+    "finance.total_collected_vnd": frozenset({RoleCode.FIN, RoleCode.MGR}),
     "finance.total_outstanding_vnd": frozenset({RoleCode.FIN, RoleCode.MGR}),
     "finance.overdue_orders_count": frozenset({RoleCode.FIN, RoleCode.MGR}),
     "admin.users_count": frozenset({RoleCode.ADM, RoleCode.MGR}),

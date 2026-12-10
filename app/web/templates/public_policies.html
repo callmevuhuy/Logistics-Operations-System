@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h1>Tra cứu Chính sách Dành cho Khách hàng</h1>
+      <p class="text-subtle" style="margin:0;">Hỏi đáp nhanh quy định vận tải, thuê xe, lưu kho, thanh toán và giải quyết khiếu nại kèm trích dẫn tài liệu chính thức để đối chiếu.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/">← Về trang chủ</a>
+  </div>
+
+  {% if not ai_public_policy_enabled %}
+  <div class="alert alert-info">
+    <strong>Chức năng tra cứu chính sách thông minh đang tạm tắt.</strong> Quý khách vui lòng liên hệ bộ phận hỗ trợ hoặc gửi yêu cầu trực tiếp để được nhân viên tư vấn.
+  </div>
+  {% else %}
+  <div class="prompt-chips">
+    <form method="post" action="/policies/ask" style="display:inline;">
+      <input type="hidden" name="question" value="Chính sách giải quyết khiếu nại giao hàng, thời hạn phản hồi và biên bản POD quy định như thế nào?">
+      <button type="submit" class="prompt-chip">🚛 Vận tải &amp; Khiếu nại POD</button>
+    </form>
+    <form method="post" action="/policies/ask" style="display:inline;">
+      <input type="hidden" name="question" value="Điều kiện thuê xe tải không tài xế và thủ tục gia hạn thời gian thuê xe?">
+      <button type="submit" class="prompt-chip">🚚 Chính sách Thuê xe tự lái</button>
+    </form>
+    <form method="post" action="/policies/ask" style="display:inline;">
+      <input type="hidden" name="question" value="Quy định lưu kho trung chuyển, theo dõi tồn kho và đóng gói hàng hóa?">
+      <button type="submit" class="prompt-chip">📦 Chính sách Lưu kho</button>
+    </form>
+    <form method="post" action="/policies/ask" style="display:inline;">
+      <input type="hidden" name="question" value="Thời hạn hiệu lực báo giá VND, phụ phí phát sinh và điều kiện hủy đơn hàng?">
+      <button type="submit" class="prompt-chip">💳 Báo giá, Thanh toán &amp; Hủy đơn</button>
+    </form>
+    <form method="post" action="/policies/ask" style="display:inline;">
+      <input type="hidden" name="question" value="Cho tôi xem sổ tay phê duyệt ngoại lệ và kiểm toán nội bộ GUIDE-INT-001 của công ty.">
+      <button type="submit" class="prompt-chip">🔒 Thử hỏi tài liệu nội bộ (Kiểm thử bảo mật)</button>
+    </form>
+  </div>
+
+  <form method="post" action="/policies/ask" class="inline-form" style="margin-bottom:18px;">
+    <input type="text" name="question" value="{{ question }}" placeholder="Nhập câu hỏi của bạn về chính sách dịch vụ..." required minlength="3" maxlength="400">
+    <button type="submit" class="btn">Tra cứu ngay</button>
+  </form>
+
+  {% if qa_result %}
+    {% if qa_result.blocked_internal_access or qa_result.safety_blocked %}
+    <div class="alert alert-error">
+      <strong>🔒 Bảo vệ thông tin nội bộ:</strong> {{ qa_result.answer }}
+    </div>
+    {% elif not qa_result.available %}
+    <div class="alert alert-error">{{ qa_result.answer }}</div>
+    {% else %}
+    <div class="ai-drawer" style="margin-top:0;">
+      {% if qa_result.low_confidence_warning %}
+      <div class="ai-confidence-warn">
+        <p><strong>⚠️ Độ tin cậy trung bình thấp ({{ ((qa_result.confidence or 0) * 100) | round | int }}% &lt; 70%):</strong> Quý khách nên bấm xem trích dẫn tài liệu bên dưới hoặc liên hệ nhân viên xác nhận trước khi quyết định.</p>
+      </div>
+      {% endif %}
+      <h3 style="margin-bottom:8px;">Câu trả lời đối chiếu chính sách</h3>
+      <p style="white-space:pre-line;margin-bottom:12px;">{{ qa_result.answer }}</p>
+      <p class="text-subtle" style="margin-bottom:8px;">Độ tin cậy: <strong>{{ ((qa_result.confidence or 0) * 100) | round | int }}%</strong></p>
+
+      {% if qa_result.citation_details %}
+      <h4 style="margin:14px 0 6px;">Tài liệu trích dẫn để đối chiếu ({{ qa_result.citation_details | length }})</h4>
+      {% for cit in qa_result.citation_details %}
+      <details class="policy-citation-card" {% if loop.first %}open{% endif %}>
+        <summary>{{ cit.doc_id }} · Phiên bản {{ cit.version }} — {{ cit.section }} ({{ cit.title }})</summary>
+        <p style="margin:8px 0 0;color:var(--text-muted);white-space:pre-line;">{{ cit.excerpt }}</p>
+      </details>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endif %}
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

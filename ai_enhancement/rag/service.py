@@ -137,12 +137,26 @@ def retrieve_chunks(
     best_active_score = top_items[0][0] if top_items else 0.0
     best_lex = _lexical_overlap_score(query, top_items[0][1]) if top_items else 0.0
     best_unauth_score = max((s for s, _ in unauthorized_hits), default=0.0)
-    # Refuse cleanly when caller's query is off-domain or targets restricted docs
+    norm_q = normalize_text(query)
+    _internal_only_hints = (
+        "guide-int",
+        "sop-adm",
+        "sop-whs",
+        "tpl-trn",
+        "phe duyet ngoai le",
+        "kiem toan noi bo",
+        "so tay phe duyet",
+        "sla noi bo",
+    )
+    targets_internal = bool(unauthorized_hits) and any(h in norm_q for h in _internal_only_hints)
+    # Only treat unauthorized docs as blocking when the query explicitly targets internal docs,
+    # lacks strong active public evidence, or matches restricted docs decisively higher (+0.12).
     has_relevant = bool(
         top_items
         and best_active_score >= 0.44
-        and best_lex >= 0.48
-        and best_unauth_score <= best_active_score
+        and best_lex >= 0.45
+        and not targets_internal
+        and best_unauth_score < (best_active_score + 0.12)
     )
 
     return {
@@ -240,15 +254,24 @@ def answer_knowledge_question(
     active_chunks = [item["chunk"] for item in retrieval["results"] if item["score"] >= 0.16]
 
     if not retrieval["has_relevant_evidence"] or not active_chunks:
+        blocked_internal = int(retrieval["unauthorized_blocked_count"]) > 0
         refusal = "Chưa đủ căn cứ trong tài liệu được phép truy cập để trả lời câu hỏi này."
-        if retrieval["unauthorized_blocked_count"] > 0:
-            refusal += " (Tài liệu liên quan vượt quá phân quyền hiện tại của vai trò bạn.)"
+        if blocked_internal:
+            refusal = (
+                "Xin lỗi, nội dung bạn hỏi thuộc tài liệu quy trình hoặc phê duyệt nội bộ "
+                "(không nằm trong chính sách công khai dành cho khách hàng) nên hệ thống không thể cung cấp."
+                if all(r.upper().strip() in {"GST", "PUBLIC"} for r in roles)
+                else refusal + " (Tài liệu liên quan vượt quá phân quyền hiện tại của vai trò bạn.)"
+            )
         out = {
             "answer": refusal,
             "sufficient_evidence": False,
             "confidence": 0.0,
             "citations": [],
+            "citation_details": [],
             "superseded_warnings": retrieval["superseded_warnings"],
+            "unauthorized_blocked_count": int(retrieval["unauthorized_blocked_count"]),
+            "blocked_internal_access": blocked_internal,
             "index_version": retrieval["index_version"],
             "llm_meta": {"backend": "rule"},
         }
@@ -273,6 +296,19 @@ def answer_knowledge_question(
 
     evidence_chunks = active_chunks[:3]
     citations = [c.citation_tag() for c in evidence_chunks]
+    citation_details = [
+        {
+            "doc_id": c.doc_id,
+            "title": c.title,
+            "version": c.version,
+            "section": c.section,
+            "chunk_id": c.chunk_id,
+            "citation_tag": c.citation_tag(),
+            "excerpt": c.text.strip(),
+            "access_level": c.access_level,
+        }
+        for c in evidence_chunks
+    ]
     draft_body = _extract_best_sentences(question, evidence_chunks)
     if retrieval["superseded_warnings"]:
         draft_body += f"\nLưu ý: Đã loại bỏ bản cũ hết hiệu lực: {', '.join(retrieval['superseded_warnings'])}."
@@ -303,8 +339,11 @@ def answer_knowledge_question(
         "sufficient_evidence": True,
         "confidence": raw_conf,
         "citations": citations,
+        "citation_details": citation_details,
         "retrieved_chunk_ids": [c.chunk_id for c in active_chunks],
         "superseded_warnings": retrieval["superseded_warnings"],
+        "unauthorized_blocked_count": int(retrieval["unauthorized_blocked_count"]),
+        "blocked_internal_access": False,
         "grounding": grounding,
         "index_version": retrieval["index_version"],
         "llm_meta": meta.to_dict(),

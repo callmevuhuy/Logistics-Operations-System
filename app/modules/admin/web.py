@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.errors import AppError, AuthError, ForbiddenError
 from app.core.pagination import PageParams
-from app.core.permissions import RoleCode
+from app.core.permissions import Actor, RoleCode
 from app.modules.admin import policy as admin_policy
 from app.modules.admin import service as admin_service
 from app.modules.ai_proxy import service as ai_proxy_service
@@ -22,6 +22,16 @@ from app.modules.dashboard.service import get_dashboard_summary
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "web" / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 router = APIRouter(prefix="/internal", tags=["web-admin"])
+
+
+def _internal_nav_ctx(db: Session, actor: Actor) -> dict[str, object]:
+    return {
+        "is_logged_in": True,
+        "nav_ai_enabled": admin_service.is_feature_enabled_for_actor(
+            db, key="ai.enabled", actor=actor
+        ),
+        "ai_public_policy_enabled": ai_proxy_service.is_public_policy_ai_enabled(db),
+    }
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -46,6 +56,35 @@ def web_internal_home(request: Request, db: Session = Depends(get_db)) -> Respon
             "summary": summary,
             "ai_enabled": ai_enabled,
             "ai_global_enabled": ai_global_enabled,
+            "is_logged_in": True,
+            "nav_ai_enabled": ai_enabled,
+            "ai_public_policy_enabled": ai_proxy_service.is_public_policy_ai_enabled(db),
+        },
+    )
+
+
+@router.get("/ai", response_class=HTMLResponse)
+def web_internal_ai_hub(request: Request, db: Session = Depends(get_db)) -> Response:
+    try:
+        actor = get_current_actor(request, db)
+    except AuthError:
+        return RedirectResponse(url="/internal/login", status_code=303)
+    except ForbiddenError as exc:
+        if exc.code == "must_change_password":
+            return RedirectResponse(url="/internal/change-password", status_code=303)
+        raise
+    ai_enabled = admin_service.is_feature_enabled_for_actor(db, key="ai.enabled", actor=actor)
+    return templates.TemplateResponse(
+        request=request,
+        name="internal_ai_hub.html",
+        context={
+            "actor": actor,
+            "roles": sorted(r.value for r in actor.roles),
+            "ai_enabled": ai_enabled,
+            "is_logged_in": True,
+            "nav_ai_enabled": ai_enabled,
+            "ai_public_policy_enabled": ai_proxy_service.is_public_policy_ai_enabled(db),
+            "title": "Trợ lý AI Vận hành (Stage 2)",
         },
     )
 
@@ -59,7 +98,7 @@ def web_change_password_page(request: Request, db: Session = Depends(get_db)) ->
     return templates.TemplateResponse(
         request=request,
         name="change_password.html",
-        context={"actor": actor, "error": None},
+        context={**_internal_nav_ctx(db, actor), "actor": actor, "error": None},
     )
 
 
@@ -111,6 +150,7 @@ def web_admin_users(
         request=request,
         name="admin_users.html",
         context={
+            **_internal_nav_ctx(db, actor),
             "actor": actor,
             "users": result.items,
             "result": result,
@@ -150,6 +190,7 @@ def web_admin_audit(
         request=request,
         name="admin_audit.html",
         context={
+            **_internal_nav_ctx(db, actor),
             "actor": actor,
             "logs": result.items,
             "result": result,
@@ -180,6 +221,7 @@ def web_admin_feature_flags(
         request=request,
         name="admin_flags.html",
         context={
+            **_internal_nav_ctx(db, actor),
             "actor": actor,
             "flags": flags,
             "llm_config": llm_config,
@@ -259,12 +301,11 @@ _STAGE2_DEMO_FLAG_KEYS: tuple[str, ...] = (
     "ai.oka-04.enabled",
     "ai.idp-02.enabled",
     "ai.idp-04.enabled",
-    "ai.pad-04.enabled",
-    "ai.pad-05.enabled",
     "ai.waa-01.enabled",
     "ai.waa-02.enabled",
+    "ai.waa-03.enabled",
+    "ai.waa-04.enabled",
     "ai.waa-05.enabled",
-    "ai.waa-06.enabled",
     "ai.maa-01.enabled",
     "ai.maa-02.enabled",
     "ai.maa-05.enabled",
@@ -272,9 +313,10 @@ _STAGE2_DEMO_FLAG_KEYS: tuple[str, ...] = (
 _STAGE2_ALL_ROLES: list[str] = ["SAL", "DSP", "WHS", "FIN", "MGR"]
 _STAGE2_FLAG_ROLE_OVERRIDES: dict[str, list[str] | None] = {
     "ai.enabled": None,
+    "ai.maa-01.enabled": ["ADM", "DSP", "FIN", "MGR", "SAL", "WHS"],
     "ai.oka-01.enabled": ["ADM", "DSP", "FIN", "MGR", "SAL", "WHS"],
     "ai.maa-05.enabled": ["ADM", "DSP", "FIN", "MGR", "SAL", "WHS"],
-    "ai.waa-06.enabled": ["SAL", "FIN", "MGR"],
+    "ai.waa-05.enabled": ["ADM", "DSP", "FIN", "MGR", "SAL", "WHS"],
 }
 
 

@@ -37,6 +37,28 @@ WORKFLOW_ALLOWLISTS: dict[str, frozenset[str]] = {
             "propose_pending_action",
         }
     ),
+    "WAA-03": frozenset(
+        {
+            "classify_complaint",
+            "get_order_and_pod_bundle",
+            "get_lot_bundle",
+            "lookup_policy_rag",
+            "draft_complaint_reply",
+            "propose_pending_action",
+        }
+    ),
+    "WAA-04": frozenset(
+        {
+            "scan_order_portfolio",
+            "find_order_by_code",
+            "get_order_balance",
+            "list_bookings",
+            "evaluate_change_rules",
+            "calculate_surcharge_by_rule",
+            "check_schedule_conflict",
+            "propose_pending_action",
+        }
+    ),
     "WAA-05": frozenset(
         {
             "get_dashboard_snapshot",
@@ -279,6 +301,101 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
                 "vehicle_id": {"type": "integer", "minimum": 1},
                 "page_size": {"type": "integer", "minimum": 1, "maximum": 50},
             },
+            "additionalProperties": False,
+        },
+    ),
+    "classify_complaint": ToolSpec(
+        name="classify_complaint",
+        description="Classify complaint topic, service type, urgency, sentiment and escalation flags.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"raw_text": {"type": "string", "minLength": 1}},
+            "required": ["raw_text"],
+            "additionalProperties": False,
+        },
+    ),
+    "get_order_and_pod_bundle": ToolSpec(
+        name="get_order_and_pod_bundle",
+        description="Read order, trip timeline and POD attachments from Phase 1.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"order_code": {"type": "string"}},
+            "additionalProperties": False,
+        },
+    ),
+    "get_lot_bundle": ToolSpec(
+        name="get_lot_bundle",
+        description="Read warehouse lot balance and movement documents from Phase 1.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "WHS", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"lot_code": {"type": "string"}},
+            "additionalProperties": False,
+        },
+    ),
+    "draft_complaint_reply": ToolSpec(
+        name="draft_complaint_reply",
+        description="Draft neutral polite Vietnamese complaint reply grounded in verified facts.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"verdict": {"type": "string"}},
+            "required": ["verdict"],
+            "additionalProperties": False,
+        },
+    ),
+    "scan_order_portfolio": ToolSpec(
+        name="scan_order_portfolio",
+        description="Scan live orders, balances, trips and bookings to surface operational risks.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
+    ),
+    "evaluate_change_rules": ToolSpec(
+        name="evaluate_change_rules",
+        description="Check BR-15 immutability, cancellation and due-date rules deterministically.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {
+                "order_code": {"type": "string"},
+                "change_text": {"type": "string"},
+            },
+            "required": ["order_code", "change_text"],
+            "additionalProperties": False,
+        },
+    ),
+    "calculate_surcharge_by_rule": ToolSpec(
+        name="calculate_surcharge_by_rule",
+        description="Compute integer VND surcharge strictly from company rate rules (never LLM math).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"change_text": {"type": "string"}},
+            "required": ["change_text"],
+            "additionalProperties": False,
+        },
+    ),
+    "check_schedule_conflict": ToolSpec(
+        name="check_schedule_conflict",
+        description="Verify vehicle/driver schedule interval [start, end) against active bookings (BR-07/09).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {
+                "order_code": {"type": "string"},
+                "change_text": {"type": "string"},
+            },
+            "required": ["order_code", "change_text"],
             "additionalProperties": False,
         },
     ),

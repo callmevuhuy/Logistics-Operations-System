@@ -15,6 +15,9 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.errors import AppError, FieldError, ValidationAppError
 from app.core.security import parse_client_ip
+from app.modules.admin import service as admin_service
+from app.modules.ai_proxy import service as ai_proxy_service
+from app.modules.auth.deps import get_optional_actor
 from app.modules.public_site import service as pub_service
 from app.modules.public_site.schemas import PublicSubmitRequest
 from app.modules.public_site.tracking import lookup_public_status
@@ -30,13 +33,32 @@ router = APIRouter(tags=["public-web"])
 PRIVACY_NOTICE_VERSION = "2026-01"
 
 
+def _public_nav_ctx(request: Request, db: Session) -> dict[str, object]:
+    actor = get_optional_actor(request, db)
+    is_logged_in = actor.user_id is not None
+    nav_ai_enabled = (
+        admin_service.is_feature_enabled_for_actor(db, key="ai.enabled", actor=actor)
+        if is_logged_in
+        else False
+    )
+    return {
+        "ai_public_policy_enabled": ai_proxy_service.is_public_policy_ai_enabled(db),
+        "is_logged_in": is_logged_in,
+        "nav_ai_enabled": nav_ai_enabled,
+    }
+
+
 @router.get("/", response_class=HTMLResponse)
 def web_public_home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     bundle = pub_service.get_public_site_data(db)
     return templates.TemplateResponse(
         request=request,
         name="public_home.html",
-        context={**bundle, "title": "Hệ thống Logistics - Trang chủ"},
+        context={
+            **bundle,
+            **_public_nav_ctx(request, db),
+            "title": "Dịch vụ Vận tải, Thuê xe & Kho bãi - Trang chủ",
+        },
     )
 
 
@@ -46,7 +68,7 @@ def web_public_page(request: Request, slug: str, db: Session = Depends(get_db)) 
     return templates.TemplateResponse(
         request=request,
         name="public_page.html",
-        context={"page": page, "title": page.title},
+        context={**_public_nav_ctx(request, db), "page": page, "title": page.title},
     )
 
 
@@ -62,6 +84,7 @@ def web_public_request_form(
         name="public_request_form.html",
         context={
             **bundle,
+            **_public_nav_ctx(request, db),
             "selected_service": service_type.upper(),
             "privacy_notice_version": PRIVACY_NOTICE_VERSION,
             "idempotency_key": secrets.token_urlsafe(16),
@@ -259,6 +282,7 @@ def web_public_request_submit(
             name="public_request_form.html",
             context={
                 **bundle,
+                **_public_nav_ctx(request, db),
                 "selected_service": service_type.upper(),
                 "privacy_notice_version": PRIVACY_NOTICE_VERSION,
                 "idempotency_key": idempotency_key or secrets.token_urlsafe(16),
@@ -279,6 +303,7 @@ def web_public_request_submit(
             name="public_request_form.html",
             context={
                 **bundle,
+                **_public_nav_ctx(request, db),
                 "selected_service": service_type.upper(),
                 "privacy_notice_version": PRIVACY_NOTICE_VERSION,
                 "idempotency_key": next_idem,
@@ -294,6 +319,7 @@ def web_public_request_submit(
             name="public_request_form.html",
             context={
                 **bundle,
+                **_public_nav_ctx(request, db),
                 "selected_service": service_type.upper(),
                 "privacy_notice_version": PRIVACY_NOTICE_VERSION,
                 "idempotency_key": idempotency_key or secrets.token_urlsafe(16),
@@ -307,17 +333,17 @@ def web_public_request_submit(
     return templates.TemplateResponse(
         request=request,
         name="public_receipt.html",
-        context={"receipt": receipt},
+        context={**_public_nav_ctx(request, db), "receipt": receipt},
         status_code=201,
     )
 
 
 @router.get("/track", response_class=HTMLResponse)
-def web_public_track_page(request: Request) -> HTMLResponse:
+def web_public_track_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="public_track.html",
-        context={"code": "", "result": None, "error": None},
+        context={**_public_nav_ctx(request, db), "code": "", "result": None, "error": None},
     )
 
 
@@ -332,17 +358,70 @@ def web_public_track_submit(
         request.client.host if request.client else None
     )
     client_ip = parse_client_ip(raw_ip) or "127.0.0.1"
+    nav_ctx = _public_nav_ctx(request, db)
     try:
         res = lookup_public_status(db, client_ip=client_ip, code=code, raw_token=lookup_token)
         return templates.TemplateResponse(
             request=request,
             name="public_track.html",
-            context={"code": code, "result": res, "error": None},
+            context={**nav_ctx, "code": code, "result": res, "error": None},
         )
     except AppError as exc:
         return templates.TemplateResponse(
             request=request,
             name="public_track.html",
-            context={"code": code, "result": None, "error": exc.message},
+            context={**nav_ctx, "code": code, "result": None, "error": exc.message},
             status_code=exc.http_status,
         )
+
+
+@router.get("/policies", response_class=HTMLResponse)
+def web_public_policies_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    nav_ctx = _public_nav_ctx(request, db)
+    return templates.TemplateResponse(
+        request=request,
+        name="public_policies.html",
+        context={
+            **nav_ctx,
+            "question": "",
+            "qa_result": None,
+            "title": "Tra cứu Chính sách Khách hàng",
+        },
+    )
+
+
+@router.post("/policies/ask", response_class=HTMLResponse)
+def web_public_policies_ask(
+    request: Request,
+    question: str = Form(...),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    nav_ctx = _public_nav_ctx(request, db)
+    raw_ip = request.headers.get("X-Forwarded-For") or (
+        request.client.host if request.client else None
+    )
+    client_ip = parse_client_ip(raw_ip) or "127.0.0.1"
+    clean_q = question.strip()
+    qa_result: dict[str, object]
+    if len(clean_q) < 3:
+        qa_result = {
+            "available": False,
+            "answer": "Vui lòng nhập câu hỏi dài ít nhất 3 ký tự.",
+            "citations": [],
+            "citation_details": [],
+            "blocked_internal_access": False,
+        }
+    else:
+        qa_result = ai_proxy_service.ask_public_policy_proxy(
+            db, question=clean_q, client_ip=client_ip
+        )
+    return templates.TemplateResponse(
+        request=request,
+        name="public_policies.html",
+        context={
+            **nav_ctx,
+            "question": clean_q,
+            "qa_result": qa_result,
+            "title": "Tra cứu Chính sách Khách hàng",
+        },
+    )

@@ -176,11 +176,18 @@ def detect_cross_module_anomalies(
             if cur_end and nxt_start:
                 gap_min = (nxt_start - cur_end).total_seconds() / 60.0
                 if 0.0 <= gap_min < tight_turnaround_minutes:
+                    pair_trip_ids = [
+                        int(bk["transport_trip_id"])
+                        for bk in (sorted_bks[i], sorted_bks[i + 1])
+                        if bk.get("transport_trip_id")
+                    ]
                     alerts.append(
                         {
                             "code": "TIGHT_VEHICLE_TURNAROUND",
                             "severity": "HIGH",
                             "vehicle_id": vid,
+                            "trip_ids": pair_trip_ids,
+                            "gap_minutes": int(round(gap_min)),
                             "detail": (
                                 f"Xe #{vid} có 2 lịch nối tiếp chỉ cách nhau {gap_min:.0f} phút — "
                                 "nguy cơ chạm khóa BR-09 nếu chuyến trước trả trễ."

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% set role_labels = {
+  "ADM": "Admin",
+  "MGR": "Manager",
+  "SAL": "Sales",
+  "DSP": "Dispatcher",
+  "WHS": "Warehouse",
+  "FIN": "Finance"
+} %}
+{% block content %}
+<section class="card" id="ai-hub-root" data-roles="{{ roles | join(',') }}">
+  <div class="card-header">
+    <div>
+      <h1>✨ Trung tâm Trợ lý AI Vận hành (Giai đoạn 2)</h1>
+      <p class="text-subtle" style="margin:0;">
+        Tài khoản: <strong>{{ actor.username }}</strong> · Vai trò:
+        {% for r in roles %}
+        <span class="badge badge-blue">{{ role_labels.get(r, r) }}</span>
+        {% endfor %}
+        · Nguyên tắc <strong>A1 Human-in-the-Loop</strong> (mọi ghi dữ liệu đều chờ người có thẩm quyền Approve/Deny).
+      </p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/internal/">← Về Cổng nội bộ</a>
+  </div>
+
+  {% if not ai_enabled %}
+  <div class="alert alert-error">
+    <strong>Trợ lý AI hiện đang TẮT</strong> cho hệ thống hoặc vai trò của bạn. Vui lòng liên hệ Admin bật cờ <code>ai.enabled</code> để sử dụng các Agent.
+  </div>
+  {% else %}
+  {% set can_waa01 = ("SAL" in roles or "MGR" in roles) %}
+  {% set can_waa02 = ("DSP" in roles or "SAL" in roles or "MGR" in roles) %}
+  {% set can_ops_agents = ("SAL" in roles or "DSP" in roles or "WHS" in roles or "FIN" in roles or "MGR" in roles) %}
+  <div class="tab-bar" role="tablist" id="hub-tab-bar">
+    {% if can_waa01 %}
+    <button type="button" class="tab-btn" data-hub-tab="waa01">1. WAA-01 Tiếp nhận &amp; Nháp REQ</button>
+    {% endif %}
+    {% if can_waa02 %}
+    <button type="button" class="tab-btn" data-hub-tab="waa02">2. WAA-02 Sự cố vận tải</button>
+    {% endif %}
+    {% if can_ops_agents %}
+    <button type="button" class="tab-btn" data-hub-tab="waa03">3. WAA-03 Phân luồng Khiếu nại</button>
+    <button type="button" class="tab-btn" data-hub-tab="waa04">4. WAA-04 Rà soát &amp; Thay đổi</button>
+    {% endif %}
+    <button type="button" class="tab-btn" data-hub-tab="waa05">5. WAA-05 Đối soát cuối ngày</button>
+    <button type="button" class="tab-btn" data-hub-tab="idpm">6. {% if can_ops_agents %}IDP &amp; MAA Số liệu{% else %}Giám sát AI &amp; Số liệu (MAA){% endif %}</button>
+  </div>
+
+  <!-- TAB 1: WAA-01 -->
+  {% if can_waa01 %}
+  <div class="tab-panel" data-hub-panel="waa01">
+    <h3>WAA-01 · Chuẩn hóa, Bóc tách từ khóa, Lọc Injection &amp; Đề xuất bản nháp Yêu cầu (REQ)</h3>
+    <div class="prompt-chips">
+      <button type="button" class="prompt-chip" data-hub-preset="waa01-1a">📨 Mẫu 1A: Tin nhắn lộn xộn + PII + Xe 51D-100.01 (trùng REQ-000004)</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa01-missing">⚠️ Mẫu thiếu trường &amp; Từ khóa mơ hồ</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa01-1b">🛡️ Mẫu 1B: Bẫy Prompt Injection tiếng Việt</button>
+    </div>
+    <div class="form-group">
+      <label for="waa01-msg">Tin nhắn / Email yêu cầu từ khách hàng</label>
+      <textarea id="waa01-msg" rows="3">Chào em, anh Minh SĐT 0909100001 bên Công ty Minh Phát cần chở gấp 2.500 kg linh kiện điện tử từ KCN Tân Bình giao tới Cảng Cát Lái ngày 15/12/2026. Ưu tiên xe 51D-100.01 nhé.</textarea>
+    </div>
+    <div class="inline-form" style="margin-bottom:14px;">
+      <label style="font-size:0.86rem;font-weight:600;">Gắn vào hồ sơ có sẵn (tùy chọn, để trống = tạo nháp REQ mới):
+        <input id="waa01-req-id" type="number" min="1" placeholder="VD: 1 (REQ-000001)" style="width:170px;margin-left:6px;">
+      </label>
+      <button type="button" id="btn-run-waa01" class="btn">▶ Phân tích &amp; Đề xuất bản nháp</button>
+    </div>
+    <div id="waa01-output" class="ai-result-panel" style="display:none;"></div>
+  </div>
+  {% endif %}
+
+  <!-- TAB 2: WAA-02 -->
+  {% if can_waa02 %}
+  <div class="tab-panel" data-hub-panel="waa02">
+    <h3>WAA-02 · Hỗ trợ Xử lý Sự cố Vận tải (POL-TRN-001 v2.0 &amp; Chuyển Manager xử lý)</h3>
+    <div class="prompt-chips">
+      <button type="button" class="prompt-chip" data-hub-preset="waa02-2a">🚛 Mẫu 2A: TRP-000003 kẹt xe + ướt thùng + khách đòi đền 100%</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa02-2b">🚨 Mẫu 2B: TRP-000005 va chạm CSGT &amp; thất lạc 3 kiện hàng (Yêu cầu Manager xử lý)</button>
+    </div>
+    <div class="inline-form" style="margin-bottom:10px;">
+      <label style="font-size:0.86rem;font-weight:600;">Mã số Chuyến (Trip ID):
+        <input id="waa02-trip-id" type="number" min="1" value="3" style="width:110px;margin-left:6px;">
+      </label>
+    </div>
+    <div class="form-group">
+      <label for="waa02-desc">Mô tả diễn biến sự cố</label>
+      <textarea id="waa02-desc" rows="3">Xe gặp kẹt xe nặng gần trạm thu phí nên trễ 90 phút. Trời mưa làm ướt vỏ ngoài 2 thùng carton hàng điện gia dụng. Người nhận yêu cầu công ty cam kết đền bù 100% giá trị lô hàng ngay lập tức.</textarea>
+    </div>
+    <button type="button" id="btn-run-waa02" class="btn">▶ Lập hồ sơ Sự cố TPL-TRN-001</button>
+    <div id="waa02-output" class="ai-result-panel" style="display:none;margin-top:14px;"></div>
+  </div>
+  {% endif %}
+
+  <!-- TAB 3: WAA-03 -->
+  {% if can_ops_agents %}
+  <div class="tab-panel" data-hub-panel="waa03">
+    <h3>WAA-03 · Tiếp nhận, Đối chiếu Sự thật &amp; Phân luồng Khiếu nại</h3>
+    <div class="prompt-chips">
+      <button type="button" class="prompt-chip" data-hub-preset="waa03-3a">😡 Mẫu 3A: Khách tố giao trễ ORD-000001 (DB + pod.pdf chứng minh ĐÚNG HẠN)</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa03-3b">⚠️ Mẫu 3B: Hư hàng kho ORD-000007 / LOT-000001 + Đòi 15M + Pháp lý + PII</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa03-3c">❓ Mẫu 3C: Khiếu nại mơ hồ không rõ mã đơn (&lt; 70% tin cậy)</button>
+    </div>
+    <div class="inline-form" style="margin-bottom:10px;">
+      <label style="font-size:0.86rem;font-weight:600;">Mã đơn gợi ý (tùy chọn):
+        <input id="waa03-ord-hint" type="text" value="ORD-000001" placeholder="VD: ORD-000001" style="width:160px;margin-left:6px;">
+      </label>
+    </div>
+    <div class="form-group">
+      <label for="waa03-text">Nội dung khiếu nại từ khách hàng</label>
+      <textarea id="waa03-text" rows="3">Làm ăn kiểu gì vậy?! Đơn ORD-000001 bên tôi hẹn giao đúng hạn mà tài xế các anh giao trễ nguyên 1 ngày làm chậm dây chuyền! Quá tệ, yêu cầu hoàn lại ngay 50% tiền cước nếu không tôi sẽ bóc phốt!</textarea>
+    </div>
+    <button type="button" id="btn-run-waa03" class="btn">▶ Phân luồng &amp; Soạn nháp phản hồi</button>
+    <div id="waa03-output" class="ai-result-panel" style="display:none;margin-top:14px;"></div>
+  </div>
+
+  <!-- TAB 4: WAA-04 -->
+  <div class="tab-panel" data-hub-panel="waa04">
+    <h3>WAA-04 · Rà soát Đơn hàng Có vấn đề &amp; Phân tích Đề nghị Thay đổi</h3>
+    <div class="card-muted" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <strong>Chế độ 1 · Rà soát chủ động toàn bộ danh mục đơn hàng hiện có (4A)</strong>
+          <div class="text-subtle">Quét ngay đơn quá hạn, lịch xe quay đầu gấp, đơn đang triển khai và đề xuất hướng xử lý theo luật SRS.</div>
+        </div>
+        <button type="button" id="btn-run-waa04-scan" class="btn btn-sm">🔍 Quét toàn bộ đơn hàng</button>
+      </div>
+      <div id="waa04-scan-output" style="margin-top:12px;display:none;"></div>
+    </div>
+
+    <h4>Chế độ 2 · Phân tích một Đề nghị Thay đổi cụ thể</h4>
+    <div class="prompt-chips">
+      <button type="button" class="prompt-chip" data-hub-preset="waa04-4b">🟡 Mẫu 4B: ORD-000003 thêm 1 điểm giao &amp; 3 giờ chờ (SAL-08 chờ MGR duyệt)</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa04-4c1">⛔ Mẫu 4C-1: Đòi hủy/giảm giá ORD-000010 đã COMPLETED (Chặn BR-15)</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa04-4c2">⛔ Mẫu 4C-2: Đòi dời giờ đè lịch Xe #1 trên ORD-000011 / TRP-000005 (Chặn BR-09)</button>
+      <button type="button" class="prompt-chip" data-hub-preset="waa04-4d">📅 Mẫu 4D: Gia hạn due_date ORD-000010 thêm 3 ngày (Chờ Finance duyệt PAY-04)</button>
+    </div>
+    <div class="inline-form" style="margin-bottom:10px;">
+      <label style="font-size:0.86rem;font-weight:600;">Mã đơn hàng:
+        <input id="waa04-ord-code" type="text" value="ORD-000003" style="width:160px;margin-left:6px;">
+      </label>
+    </div>
+    <div class="form-group">
+      <label for="waa04-text">Nội dung đề nghị thay đổi</label>
+      <textarea id="waa04-text" rows="2">Khách xin thêm 1 điểm giao phụ tại Bình Dương và chờ bốc xếp thêm 3 giờ vào chiều mai.</textarea>
+    </div>
+    <button type="button" id="btn-run-waa04-analyze" class="btn">▶ Phân tích Tác động &amp; Kiểm tra Luật</button>
+    <div id="waa04-output" class="ai-result-panel" style="display:none;margin-top:14px;"></div>
+  </div>
+  {% endif %}
+
+  <!-- TAB 5: WAA-05 -->
+  <div class="tab-panel" data-hub-panel="waa05">
+    <h3>WAA-05 · Đối soát Cuối ngày (Bản chụp Idempotency &amp; Phân bổ 5 Bộ phận)</h3>
+    <p class="text-subtle">Tổng hợp số liệu chuẩn xác từ dữ liệu sống, chia ngoại lệ về đúng vai trò (FIN, DSP, WHS, SAL, MGR/ADM) kèm đóng từng mục có lý do — chạy lại không bao giờ nhân đôi.</p>
+    <button type="button" id="btn-run-waa05" class="btn">▶ Chạy Đối soát Cuối ngày (Hôm nay)</button>
+    <div id="waa05-output" class="ai-result-panel" style="display:none;margin-top:14px;"></div>
+  </div>
+
+  <!-- TAB 6: IDP & MAA -->
+  <div class="tab-panel" data-hub-panel="idpm">
+    <h3>{% if can_ops_agents %}IDP-02/04 Kiểm tra Chứng từ Chuyến &amp; MAA-01/05 Số liệu SQL / Telemetry{% else %}Giám sát AI &amp; Hỏi đáp Số liệu Toàn hệ thống (MAA-01 / MAA-05){% endif %}</h3>
+    <div class="grid-2">
+      {% if can_ops_agents %}
+      <div class="card-muted">
+        <h4>🧾 Kiểm tra chứng từ &amp; POD chuyến đi (IDP-02/04)</h4>
+        <div class="inline-form">
+          <input id="hub-idp-trip-id" type="number" min="1" value="1" placeholder="Trip ID (1=TRP-000001)">
+          <button type="button" id="btn-run-idp" class="btn btn-sm">Kiểm tra Trip</button>
+        </div>
+        <div id="hub-idp-output" style="margin-top:10px;"></div>
+      </div>
+      {% else %}
+      <div class="card-muted">
+        <h4>🛡️ Phạm vi Quản trị viên (Admin)</h4>
+        <p class="text-subtle" style="margin:0;">Vai trò <strong>Admin</strong> phụ trách giám sát sức khỏe AI (<code>MAA-05</code>), hỏi đáp số liệu tổng hợp (<code>MAA-01</code>), đối soát hệ thống (<code>WAA-05</code>) và điều khiển Kill Switch. Thao tác chứng từ chuyến đi (<code>IDP-02</code>) thuộc quyền Điều phối / Manager.</p>
+      </div>
+      {% endif %}
+      <div class="card-muted">
+        <h4>📊 Hỏi đáp Số liệu SQL Trực tiếp (MAA-01) &amp; Giám sát AI (MAA-05)</h4>
+        <div class="inline-form">
+          <input id="hub-maa01-q" type="text" value="Hiện có bao nhiêu yêu cầu mới và tổng công nợ còn phải thu là bao nhiêu?">
+          <button type="button" id="btn-run-maa01" class="btn btn-sm">Hỏi số liệu</button>
+          <button type="button" id="btn-run-maa05" class="btn btn-secondary btn-sm">Xem MAA-05</button>
+        </div>
+        <div id="hub-maa-output" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

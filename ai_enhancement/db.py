@@ -16,6 +16,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     create_engine,
     event,
 )
@@ -191,6 +192,102 @@ class AiAgentStep(AiBase):
     rationale: Mapped[str | None] = mapped_column(String(240), nullable=True)
     safety_event: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AiComplaintCase(AiBase):
+    """Persisted WAA-03 complaint triage record & policy/fact-check trace."""
+
+    __tablename__ = "ai_complaint_cases"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    order_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    entity_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    topic: Mapped[str] = mapped_column(String(48), nullable=False)
+    service_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    urgency: Mapped[str] = mapped_column(String(24), nullable=False)
+    sentiment: Mapped[str] = mapped_column(String(32), nullable=False)
+    routed_role: Mapped[str] = mapped_column(String(16), nullable=False)
+    requires_mgr_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    escalation_reasons_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    low_confidence_warning: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    factual_verdict: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    timeline_summary_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    citations_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    draft_reply: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    pending_action_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="OPEN")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AiChangeAnalysis(AiBase):
+    """Persisted WAA-04 proactive portfolio scan or change-request impact analysis."""
+
+    __tablename__ = "ai_change_analyses"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    mode: Mapped[str] = mapped_column(String(32), nullable=False, default="CHANGE_REQUEST")
+    order_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    classification: Mapped[str] = mapped_column(String(32), nullable=False)
+    violated_rules_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    required_approvals_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    financial_impact_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    schedule_conflict: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    impacts_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    findings_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    summary_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    pending_action_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AiEodReconciliation(AiBase):
+    """Daily snapshot header for WAA-05 End-of-Day Reconciliation."""
+
+    __tablename__ = "ai_eod_reconciliations"
+
+    reconciliation_date: Mapped[str] = mapped_column(String(16), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_version: Mapped[str] = mapped_column(String(32), nullable=False, default="EOD-RULE-v2.0")
+    snapshot_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    invariants_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    summary_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    total_issues: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    open_issues: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    closed_issues: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AiEodIssue(AiBase):
+    """Idempotent per-owner exception item for WAA-05 End-of-Day Reconciliation."""
+
+    __tablename__ = "ai_eod_issues"
+    __table_args__ = (
+        UniqueConstraint("reconciliation_date", "issue_key", name="uq_eod_date_issue"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    reconciliation_date: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    issue_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    owner_role: Mapped[str] = mapped_column(String(16), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    entity_code: Mapped[str] = mapped_column(String(48), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    target_link: Mapped[str] = mapped_column(String(200), nullable=False, default="/internal/")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="OPEN")
+    closed_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    closed_by_role: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    close_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 def build_ai_engine(url: str | None = None) -> Engine:

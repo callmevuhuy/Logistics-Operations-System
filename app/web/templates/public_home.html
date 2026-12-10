@@ -3,31 +3,65 @@
   {
     "code": "TRANSPORT",
     "name": "Vận tải hàng hóa nội địa",
-    "badge": "Giao nhận đúng giờ",
-    "description": "Điều phối xe tải & tài xế chuyên tuyến, theo dõi mốc nhận – vận chuyển – giao hàng kèm chứng từ POD và quản lý sự cố minh bạch."
+    "description": "Giao nhận hàng hóa theo tuyến cố định và theo chuyến linh hoạt, theo dõi tiến độ theo thời gian thực kèm biên bản bàn giao đầy đủ."
   },
   {
     "code": "RENTAL",
     "name": "Cho thuê xe tải không tài xế",
-    "badge": "Lịch xe không trùng lặp",
-    "description": "Đặt giữ xe theo khung giờ chính xác với khóa chống trùng lịch PostgreSQL, biên bản giao/nhận công-tơ-mét và gia hạn linh hoạt."
+    "description": "Cung cấp đa dạng tải trọng xe tải thương mại cho doanh nghiệp tự vận hành, lịch xe minh bạch và thủ tục giao nhận nhanh chóng."
   },
   {
     "code": "WAREHOUSE",
-    "name": "Kho trung chuyển & Sổ cái tồn",
-    "badge": "Sổ cái bất biến",
-    "description": "Lưu trữ theo từng lô & từng đơn vị tính riêng biệt, chứng từ nhập/xuất bất biến chống âm kho và liên kết trực tiếp với chuyến vận tải."
+    "name": "Kho bãi & Trung chuyển hàng hóa",
+    "description": "Lưu trữ ngắn hạn và trung chuyển hàng hóa theo từng lô riêng biệt, kiểm soát xuất nhập chặt chẽ và kết nối giao hàng tận nơi."
   }
 ] %}
+{% set service_images = {
+  "TRANSPORT": "/static/img/service-transport.jpg",
+  "RENTAL": "/static/img/service-rental.jpg",
+  "WAREHOUSE": "/static/img/service-warehouse.jpg"
+} %}
 {% block content %}
-<section class="hero card">
-  <span class="hero-eyebrow">Nền tảng Logistics Nội địa · Phase 1 Core + Stage 2 AI</span>
+<section class="hero-lala">
+  <span class="hero-tag">GIẢI PHÁP GIAO NHẬN &amp; KHO BÃI DOANH NGHIỆP</span>
   <h1>Dịch vụ Vận tải, Thuê xe &amp; Kho bãi Trung chuyển</h1>
-  <p>Giải pháp quản trị vận hành minh bạch từ tiếp nhận yêu cầu, báo giá PDF, điều phối đội xe dùng chung lịch cho đến sổ cái kho bất biến và theo dõi công nợ.</p>
+  <p>Đặt xe chở hàng nhanh chóng, thuê xe tải tự lái linh hoạt và quản lý lưu kho minh bạch trên một nền tảng duy nhất — rõ ràng chi phí, chuẩn xác từng mốc bàn giao.</p>
   <div class="hero-actions">
     <a class="btn" href="/request">＋ Gửi yêu cầu dịch vụ</a>
-    <a class="btn btn-hero-outline" href="/track">🔍 Tra cứu mã hồ sơ</a>
-    <a class="btn btn-hero-outline" href="/internal/login">🔐 Cổng nhân viên nội bộ</a>
+    <a class="btn btn-hero-dark" href="/track">🔍 Tra cứu mã đơn / hồ sơ</a>
+    {% if ai_public_policy_enabled %}
+    <a class="btn btn-hero-dark" href="/policies">📘 Tra cứu chính sách</a>
+    {% endif %}
+    <a class="btn btn-hero-dark" href="/internal/login">Đăng nhập</a>
+  </div>
+</section>
+
+<section style="margin-bottom:28px;">
+  <div class="card-header" style="border-bottom:none;padding-bottom:0;margin-bottom:16px;">
+    <div>
+      <h2>Dịch vụ cốt lõi</h2>
+      <p class="text-subtle" style="margin:0;">Lựa chọn dịch vụ phù hợp với nhu cầu vận chuyển và lưu trữ của doanh nghiệp bạn</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/request">Đặt dịch vụ ngay →</a>
+  </div>
+  <div class="grid-cards">
+    {% set display_services = services if services else fallback_services %}
+    {% for svc in display_services %}
+    <article class="card service-photo-card">
+      <div class="service-img-wrap">
+        <img src="{{ service_images.get(svc.code, '/static/img/service-transport.jpg') }}" alt="{{ svc.name }}">
+      </div>
+      <div class="service-photo-body">
+        <div>
+          <h3>{{ svc.name }}</h3>
+          <p>{{ svc.description or "Dịch vụ tiêu chuẩn với lịch trình minh bạch và báo giá rõ ràng bằng đồng Việt Nam." }}</p>
+        </div>
+        <div style="margin-top:12px;">
+          <a class="btn btn-sm" href="/request?service_type={{ svc.code }}">Đặt dịch vụ →</a>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
   </div>
 </section>
 
@@ -36,98 +70,41 @@
     <span class="step-num">1</span>
     <div>
       <strong>Gửi yêu cầu trực tuyến</strong>
-      <div class="text-subtle">Nhận mã hồ sơ &amp; token tra cứu bảo mật 1 lần</div>
+      <div class="text-subtle">Nhận mã hồ sơ và mã tra cứu bảo mật ngay sau khi gửi</div>
     </div>
   </div>
   <div class="step-item">
     <span class="step-num">2</span>
     <div>
-      <strong>Báo giá PDF &amp; Chốt đơn</strong>
-      <div class="text-subtle">Đơn giá VND nguyên, xác nhận sinh đơn tự động</div>
+      <strong>Nhận báo giá chính thức</strong>
+      <div class="text-subtle">Báo giá rõ ràng bằng VND kèm file PDF đối chiếu chi tiết</div>
     </div>
   </div>
   <div class="step-item">
     <span class="step-num">3</span>
     <div>
-      <strong>Thực thi &amp; Theo dõi tiến độ</strong>
-      <div class="text-subtle">Tra cứu công khai an toàn theo chuẩn BR-18</div>
+      <strong>Theo dõi tiến độ giao nhận</strong>
+      <div class="text-subtle">Cập nhật trạng thái chuyến hàng và lịch sử thực thi mọi lúc</div>
     </div>
   </div>
 </section>
 
-<section style="margin-bottom:24px;">
-  <div class="card-header" style="border-bottom:none;padding-bottom:0;margin-bottom:14px;">
-    <div>
-      <h2>Dịch vụ cốt lõi</h2>
-      <p class="text-subtle" style="margin:0;">3 phân hệ vận hành đồng bộ trên cùng một cơ sở dữ liệu toàn vẹn</p>
-    </div>
-    <a class="btn btn-secondary btn-sm" href="/request">Đặt dịch vụ ngay →</a>
+<section class="card">
+  <div class="card-header">
+    <h2>Liên hệ &amp; Hỗ trợ khách hàng</h2>
+    <span class="badge badge-green">Sẵn sàng hỗ trợ</span>
   </div>
-  <div class="grid-cards">
-    {% set display_services = services if services else fallback_services %}
-    {% for svc in display_services %}
-    <article class="card service-card">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <div class="service-icon" style="margin-bottom:0;">
-            {% if svc.code == 'TRANSPORT' %}🚛{% elif svc.code == 'RENTAL' %}🚚{% else %}📦{% endif %}
-          </div>
-          <span class="badge badge-blue">{{ svc.code }}</span>
-        </div>
-        <h3>{{ svc.name }}</h3>
-        <p class="text-muted">{{ svc.description or "Dịch vụ tiêu chuẩn theo quy trình vận hành và cam kết tiến độ." }}</p>
-      </div>
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-        <a class="btn btn-sm" href="/request?service_type={{ svc.code }}">Đặt {{ svc.name }} →</a>
-      </div>
-    </article>
+  {% if contacts %}
+  <ul class="list-clean">
+    {% for c in contacts %}
+    <li>
+      <span class="text-muted">{{ c.label }}</span>
+      <strong>{{ c.value }}</strong>
+    </li>
     {% endfor %}
-  </div>
-</section>
-
-<div class="grid-2">
-  {% if pages %}
-  <section class="card">
-    <div class="card-header">
-      <h2>Thông tin dịch vụ &amp; Câu hỏi thường gặp</h2>
-      <span class="badge badge-blue">CMS Công khai</span>
-    </div>
-    <ul class="list-clean">
-      {% for p in pages %}
-      <li>
-        <a href="/pages/{{ p.slug }}"><strong>{{ p.title }}</strong></a>
-        <a class="btn btn-secondary btn-sm" href="/pages/{{ p.slug }}">Xem chi tiết →</a>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
+  </ul>
+  {% else %}
+  <p class="text-subtle" style="margin:0;">Quý khách cần hỗ trợ báo giá hoặc điều chỉnh yêu cầu vui lòng liên hệ tổng đài điều hành hoặc sử dụng mục Tra cứu hồ sơ.</p>
   {% endif %}
-
-  <section class="card">
-    <div class="card-header">
-      <h2>Liên hệ &amp; Hỗ trợ khách hàng</h2>
-      <span class="badge badge-green">Đang hoạt động</span>
-    </div>
-    {% if contacts %}
-    <ul class="list-clean">
-      {% for c in contacts %}
-      <li>
-        <span class="text-muted">{{ c.label }}</span>
-        <strong>{{ c.value }}</strong>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <ul class="list-clean">
-      <li><span class="text-muted">Tổng đài điều phối</span><strong>1900 6868 (07:30 – 20:00)</strong></li>
-      <li><span class="text-muted">Email tiếp nhận báo giá</span><strong>sales@logistics-ops.local</strong></li>
-      <li><span class="text-muted">Kho trung chuyển chính</span><strong>KCN Tân Bình, TP. Hồ Chí Minh</strong></li>
-    </ul>
-    {% endif %}
-    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
-      <a class="btn btn-sm" href="/request">Tạo yêu cầu mới</a>
-      <a class="btn btn-secondary btn-sm" href="/track">Tra cứu mã hồ sơ</a>
-    </div>
-  </section>
-</div>
+</section>
 {% endblock %}

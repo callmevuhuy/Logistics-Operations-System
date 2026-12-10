@@ -1,7 +1,7 @@
 # BÁO CÁO DỰ ÁN GIAI ĐOẠN 2: HỆ THỐNG TĂNG CƯỜNG AI & DYNAMIC REACT AGENT CHO VẬN HÀNH LOGISTICS (`STAGE 2 — OVERHAUL v1.0.0`)
 
-> **Phạm vi báo cáo:** Tài liệu này báo cáo **chuyên biệt cho Giai đoạn 2 (`ai_enhancement/` — 19 năng lực AI gồm 18 chức năng lõi + `WAA-06` Dynamic Bounded ReAct Agent, trạng thái `Academic Prototype` theo `D-52`)**. Hệ thống vận hành lõi **Giai đoạn 1 (Phase 1 Core)** được coi là **nền tảng có sẵn (System of Record)** cung cấp dữ liệu và cổng tích hợp chuẩn.  
-> **Kho mã nguồn:** `https://github.com/callmevuhuy/Logistics-Operations-System` · Phiên bản gắn thẻ: `stage2-v1.0.0`, **`overhaul-v1.0.0`** (kèm bản hoàn thiện ổn định hóa & kiểm toán `AI_KILL_SWITCH`).
+> **Phạm vi báo cáo:** Tài liệu này báo cáo **chuyên biệt cho Giai đoạn 2 (`ai_enhancement/` — 21 năng lực AI gồm 20 chức năng lõi đã triển khai đầy đủ `WAA-01..05` + Guest Policy RAG `/policies` + `WAA-06` Dynamic Bounded ReAct Agent, trạng thái `Academic Prototype` theo `D-52`)**. Hệ thống vận hành lõi **Giai đoạn 1 (Phase 1 Core)** được coi là **nền tảng có sẵn (System of Record)** cung cấp dữ liệu và cổng tích hợp chuẩn.  
+> **Kho mã nguồn:** `https://github.com/callmevuhuy/Logistics-Operations-System` · Phiên bản gắn thẻ: `stage2-v1.0.0`, **`overhaul-v1.0.0`** (kèm bản Redo UI + `WAA-03`/`WAA-04`, Guest RAG `/policies` & Audit Log toàn diện).
 
 ---
 
@@ -22,9 +22,9 @@ Giai đoạn 2 (`ai_enhancement/`, chạy **chỉ trên loopback nội bộ `127
 
 ---
 
-## 2. Danh mục đầy đủ 19 Yêu cầu chức năng Stage 2 đã triển khai (`18 lõi + WAA-06`)
+## 2. Danh mục đầy đủ 21 Yêu cầu chức năng Stage 2 đã triển khai (`20 lõi + WAA-06`)
 
-Từ 28 yêu cầu AI đề xuất ban đầu trong SRS Giai đoạn 2, dự án chọn triển khai **18 chức năng có tính khả thi cao nhất (`D-45`)** và bổ sung thêm **`WAA-06` (`D-50`)** để hoàn thiện năng lực **Dynamic Bounded ReAct Agent**:
+Từ 28 yêu cầu AI đề xuất ban đầu trong SRS Giai đoạn 2, dự án đã triển khai **20 chức năng lõi** (sau đợt Redo đã mở rộng triển khai đầy đủ cả **`WAA-03` Phân luồng Khiếu nại** và **`WAA-04` Rà soát & Phân tích Thay đổi đơn** trên nền `communication_logs` / `orders` / `due-date` hiện có) cùng **`WAA-06` (`D-50`)** cho năng lực **Dynamic Bounded ReAct Agent**:
 
 | # | Mã yêu cầu | Tên chức năng AI | Vai trò mục tiêu | Mức độ | Điểm tích hợp / Slot UI | Cơ chế bảo vệ & Ràng buộc chính | Kiểm định định lượng |
 |---|---|---|---|---|---|---|---|
@@ -41,12 +41,14 @@ Từ 28 yêu cầu AI đề xuất ban đầu trong SRS Giai đoạn 2, dự án
 | 11 | **`PAD-04`** | Phát hiện bất thường sổ cái Kho trung chuyển | `Warehouse`, `Manager` | `A0` | `lot.detail.alerts` · `demo.workbench` | Cảnh báo `blocking_mode=False`: ghi lùi > 48h, điều chỉnh > 25%, lệch `I-1` | Synthetic holdout `1.0` (**PASS**) |
 | 12 | **`PAD-05`** | Phát hiện bất thường & điểm nghẽn liên module | `Dispatcher`, `Finance`, `Manager` | `A0` | `payments.list.risk` · `demo.workbench` | Ca quay đầu xe < 60 phút (`BR-09`), đơn `COMPLETED` còn nợ quá hạn | Synthetic holdout `1.0` (**PASS**) |
 | 13 | **`WAA-01`** | Workflow Agent hoàn thiện tiếp nhận | `Sales`, `Manager` | `A1` | `request.detail.assist` + Trace UI | Orchestrator 8 bước + lưu `ai_agent_steps` + dừng tại `pending_action` | Synthetic holdout `1.0` (**PASS**) |
-| 14 | **`WAA-02`** | Workflow Agent trợ lý xử lý sự cố vận tải | `Dispatcher`, `Manager` | `A1` | `trip.detail.risk` + Trace UI | Kết hợp `POL-TRN-001 v2.0` + `TPL-TRN-001` + chống hứa bồi thường | Synthetic holdout `1.0` (**PASS**) |
-| 15 | **`WAA-05`** | Workflow Agent đối soát cuối ngày `I-1..I-6` | `Finance`, `Manager` | `A0` | `payments.list.risk` + Trace UI | Quét đồng bộ đơn hàng, lịch xe & sổ cái kho, phát hiện lệch `I-1..I-6` | Synthetic holdout `1.0` (**PASS**) |
-| 16 | **`WAA-06`** ⭐ | **Dynamic Bounded ReAct Investigation Agent** | `Sales`, `Finance`, `Manager` | `A0/A1` | `/ui/ai/agent/*` · Panel Điều tra Đa bước | **3 Planner (`Gemini` Function Calling, `Heuristic`, `Replay`)**, step-driven fresh JWT (`D-53`), tường lửa Indirect Injection `20/20`, deterministic claim-check | **10/10 ACs PASS** (`tool_f1 0.934–0.938` vs baseline `0.25`) |
-| 17 | **`MAA-01`** | Hỏi đáp số liệu điều hành bằng tiếng Việt | 5 vai trò nội bộ | `A0` | `dashboard.ask` | **Zero-LLM-Math:** ánh xạ sang `/api/v1/metrics/{id}` lấy 100% số SQL thật | Synthetic holdout `1.0` (**PASS**) |
-| 18 | **`MAA-02`** | Bản tin điều hành đầu ngày theo vai trò | 5 vai trò nội bộ | `A0` | `dashboard.brief` | Tự nạp trên `/internal/`, chỉ tổng hợp KPI đúng phạm vi vai trò | Synthetic holdout `1.0` (**PASS**) |
-| 19 | **`MAA-05`** | Giám sát chất lượng, độ trễ, phản hồi & an toàn AI | `Manager`, `Admin` | `A0` | `/api/v1/maa-05/summary` · `demo.workbench` | Theo dõi `ai_runs`, `ai_feedback`, `ai_registry`, p95, token & chặn injection | Synthetic holdout `1.0` (**PASS**) |
+| 14 | **`WAA-02`** | Workflow Agent trợ lý xử lý sự cố vận tải | `Dispatcher`, `Manager` | `A1` | `/internal/ai` Tab 2 · `trip.detail.risk` | Kết hợp `POL-TRN-001 v2.0` + `TPL-TRN-001` + chống hứa bồi thường + yêu cầu Manager xử lý ca CRITICAL | Unit + E2E (**PASS**) |
+| 15 | **`WAA-03`** ⭐ | **Workflow Agent tiếp nhận & phân luồng khiếu nại** | `Sales`, `Dispatcher`, `Warehouse`, `Finance`, `Manager` | `A1` | `/internal/ai` Tab 3 | Cảm xúc ≠ đúng/sai; đối chiếu DB & `pod.pdf`; che CCCD/SĐT; yêu cầu Manager duyệt ca đòi bồi thường/pháp lý/PII; phản hồi nhã nhặn lưu `communication_logs` (0 tự gửi ngoài) | Unit + E2E (**PASS**) |
+| 16 | **`WAA-04`** ⭐ | **Workflow Agent quét đơn rủi ro & phân tích thay đổi** | `Sales`, `Dispatcher`, `Warehouse`, `Finance`, `Manager` | `A1` | `/internal/ai` Tab 4 | Quét chủ động 4A (4 đơn thật) + khuyến nghị xử lý cho Staff; tính phụ phí 100% bằng rule VND (`SAL-08` MGR duyệt); gia hạn `due_date` (`PAY-04` FIN duyệt); chặn cứng `BR-15`/`BR-09` | Unit + E2E (**PASS**) |
+| 17 | **`WAA-05`** | Workflow Agent đối soát cuối ngày Idempotency `I-1..I-6` | 6 vai trò nội bộ | `A0` | `/internal/ai` Tab 5 | Bản chụp idempotency chia 5 phòng ban, deep-link highlight dòng, đóng ngoại lệ ghi rõ người xử lý + Audit Log `EOD_ISSUE_CLOSE` | Unit + E2E (**PASS**) |
+| 18 | **`WAA-06`** ⭐ | **Dynamic Bounded ReAct Investigation Agent** | `Sales`, `Finance`, `Manager` | `A0/A1` | `/ui/ai/agent/*` *(ẩn khỏi UI demo chính)* | **3 Planner (`Gemini` Function Calling, `Heuristic`, `Replay`)**, step-driven fresh JWT (`D-53`), tường lửa Indirect Injection `20/20`, deterministic claim-check | **10/10 ACs PASS** (`tool_f1 0.934–0.938` vs baseline `0.25`) |
+| 19 | **`MAA-01`** | Hỏi đáp số liệu điều hành bằng tiếng Việt | 6 vai trò nội bộ | `A0` | `/internal/ai` Tab 6 · `dashboard.ask` | **Zero-LLM-Math:** ánh xạ sang `/api/v1/metrics/{id}` lấy 100% số SQL thật | Synthetic holdout `1.0` (**PASS**) |
+| 20 | **`MAA-02`** | Bản tin điều hành đầu ngày theo vai trò | 5 vai trò nội bộ | `A0` | `dashboard.brief` | Tự nạp trên `/internal/`, chỉ tổng hợp KPI đúng phạm vi vai trò | Synthetic holdout `1.0` (**PASS**) |
+| 21 | **`MAA-05`** | Giám sát chất lượng, độ trễ, phản hồi & an toàn AI | `Manager`, `Admin` | `A0` | `/internal/ai` Tab 6 · `/api/v1/maa-05/summary` | Theo dõi `ai_runs`, `ai_feedback`, `ai_registry`, p95, token & chặn injection | Synthetic holdout `1.0` (**PASS**) |
 
 ---
 
@@ -141,9 +143,9 @@ Thay vì chọn mô hình LLM theo cảm tính hoặc tên phiên bản quảng 
 
 ---
 
-## 5. Điểm qua 10/28 chức năng bị lược bỏ / hoãn (`DEFERRED`) & Lý do ngắn gọn
+## 5. Điểm qua 8/28 chức năng còn lại bị lược bỏ / hoãn (`DEFERRED`) & Lý do ngắn gọn
 
-Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa được lưu tại [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md):
+*(Ghi chú: Trong đợt Redo gần nhất, **`WAA-03`** và **`WAA-04`** đã được thiết kế lại và triển khai đầy đủ trên nền bảng `communication_logs` / `service_orders` / `due-date` hiện có mà không phá vỡ bất biến Phase 1; còn lại **8/28** chức năng `DEFERRED` do thiếu dữ liệu lịch sử/ảnh OCR thật — chi tiết lưu tại [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md)):*
 
 | Nhóm nguyên nhân chính | Mã chức năng | Tên chức năng bị hoãn | Lý do lược bỏ ngắn gọn (Brief Reasoning) |
 |---|---|---|---|
@@ -154,8 +156,7 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 | | **`MAA-04`** | Tóm tắt xu hướng chất lượng dịch vụ định kỳ | Phụ thuộc chuỗi dữ liệu vận hành/sự cố nhiều chu kỳ thực tế (tuần/tháng/quý) |
 | **Thiếu tập ảnh scan/OCR đa dạng** | **`IDP-01`** | OCR đọc chứng từ giao nhận (POD) ảnh chụp | Ảnh biên bản viết tay/con dấu rất nhiễu; chưa có bộ ảnh tiếng Việt thật để đo tỷ lệ sai OCR |
 | | **`IDP-03`** | OCR hóa đơn / biên lai phụ phí | Sai 1 chữ số VNĐ từ OCR ảnh mờ gây sai lệch công nợ trực tiếp, vượt mức tin cậy cho phép |
-| **Thiếu thực thể / quy trình ở nền Stage 1** | **`WAA-03`** | Trợ lý xử lý khiếu nại khách hàng | Nền Stage 1 chưa có phân hệ/bảng quản lý ticket khiếu nại và quy trình bồi thường độc lập |
-| | **`WAA-04`** | Trợ lý yêu cầu thay đổi đơn sau xác nhận | Nền Stage 1 khóa đơn sau xác nhận (chỉ cho phụ phí/hủy/gia hạn), chưa có thực thể Change Order tổng quát |
+| **Đã triển khai lại trong đợt Redo** | ~~`WAA-03`~~ / ~~`WAA-04`~~ | Phân luồng khiếu nại & Phân tích thay đổi đơn | **Đã chuyển sang ĐANG TRIỂN KHAI** trên `/internal/ai` (Tab 3 & Tab 4) bằng lưu nháp `communication_logs` (`AI_ASSISTED`), tính phụ phí bằng rule (`SAL-08`), gia hạn `due_date` (`PAY-04` FIN) và chặn cứng `BR-15`/`BR-09` |
 | **Phụ thuộc nhật ký vận hành dài hạn** | **`OKA-03`** | Gợi ý cập nhật SOP từ lỗ hổng tri thức | Cần khối lượng lớn câu hỏi thực tế chưa trả lời được tích lũy qua nhiều tháng sử dụng |
 
 ---
@@ -179,10 +180,10 @@ Chi tiết đầy đủ, đánh giá rủi ro và điều kiện mở khóa đư
 ### 7.1 Cổng kiểm định tự động toàn hệ thống
 | Hạng mục kiểm định | Kết quả thực tế |
 |---|---|
-| Stage 2 `ruff check` & `ruff format --check` | **PASS (83 files, 0 lỗi)** |
-| Stage 2 `mypy --strict ai_enhancement` | **PASS (67 source files, 0 lỗi)** |
-| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox) | **36 passed** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, 4 luồng JTI concurrency, ADM `/api/llm/config`, `15/15` auth route, POD `trip.detail.risk` & `FIN 403`, chặn injection tự nhiên & cảnh báo `< 70%` |
-| Phase 1 `ruff` + `mypy app scripts` + `pytest` (`unit/int/neg/db/concurrency`) | **0 lỗi (137 files)** · **`62 + 23 + 8 = 93` passed** · Alembic `upgrade→downgrade→upgrade` & `restore_check.py` (6/6 `I-1..I-6`) PASS |
+| Stage 2 `ruff check` & `ruff format --check` | **PASS (90 files, 0 lỗi)** |
+| Stage 2 `mypy --strict ai_enhancement` | **PASS (60 source files, 0 lỗi)** |
+| Stage 2 `pytest` (Unit + Contract + Security + PG Outbox + Redo `WAA-01..05`) | **39 passed** — gồm test đua 8 luồng `pending_action`, 6 luồng CAS `WAA-06`, 4 luồng JTI concurrency, Guest RAG `/policies` & BR-18, `WAA-01..05` end-to-end, `4D` FIN PAY-04, `4C` BR-15/BR-09, che CCCD/SĐT sạch không lỗi `[ADDR]` |
+| Phase 1 `ruff` + `mypy app` + `pytest` (`unit/int/neg/db/concurrency`) | **0 lỗi (133 files)** · **`63 + 23 + 8 = 94` passed** · Alembic `upgrade→downgrade→upgrade` PASS · Audit Log ghi đủ `AI_ACTION_APPROVE/REJECT/FORBIDDEN`, `EOD_ISSUE_CLOSE`, `AI_FEEDBACK_*`, `AI_KILL_SWITCH` |
 
 ### 7.2 Kết quả trên Bộ Holdout Viết tay Khóa SHA-256 (`192 mẫu`, `HOLDOUT_LOCK.json` intact)
 *(So sánh Baseline thực thi thật vs `rule` offline vs Live `gemini-3.5-flash-lite`, kèm 95% Wilson CI — xem chi tiết [evaluation_report_handwritten_gemini.md](ai_enhancement/artifacts/evaluation_report_handwritten_gemini.md)):*

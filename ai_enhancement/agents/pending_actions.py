@@ -56,12 +56,22 @@ def resolve_pending_action(
     action_id: str,
     decision: str,
     acting_user_id: int,
+    acting_roles: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Atomically resolve pending_action -> CONFIRMED / REJECTED / EXPIRED (D-51, P0.1b)."""
     action = session.get(AiPendingAction, action_id)
     if action is None:
         raise KeyError("pending_action not found")
-    if action.user_id != acting_user_id:
+
+    required_role_raw = (action.preview or {}).get("required_role")
+    required_role = str(required_role_raw).strip().upper() if required_role_raw else ""
+    caller_roles = {str(r).strip().upper() for r in (acting_roles or []) if str(r).strip()}
+    if required_role:
+        if not (caller_roles & {required_role}):
+            raise PermissionError(
+                f"Role '{required_role}' is required to resolve this pending_action."
+            )
+    elif action.user_id != acting_user_id:
         raise PermissionError("Only the proposing user session may resolve this pending_action.")
 
     norm_dec = decision.strip().upper()
@@ -69,16 +79,18 @@ def resolve_pending_action(
         raise ValueError("Decision must be CONFIRMED or REJECTED.")
 
     current = ai_now()
+    where_clauses = [
+        AiPendingAction.id == action_id,
+        AiPendingAction.status == "PENDING",
+        AiPendingAction.expires_at >= current,
+    ]
+    if not required_role:
+        where_clauses.append(AiPendingAction.user_id == acting_user_id)
     res = cast(
         CursorResult[Any],
         session.execute(
             update(AiPendingAction)
-            .where(
-                AiPendingAction.id == action_id,
-                AiPendingAction.user_id == acting_user_id,
-                AiPendingAction.status == "PENDING",
-                AiPendingAction.expires_at >= current,
-            )
+            .where(*where_clauses)
             .values(status=norm_dec, resolved_at=current)
             .execution_options(synchronize_session=False)
         ),
@@ -109,16 +121,18 @@ def resolve_pending_action(
         }
 
     # Not transitioned: check atomic expiry transition before returning terminal replay status
+    exp_clauses = [
+        AiPendingAction.id == action_id,
+        AiPendingAction.status == "PENDING",
+        AiPendingAction.expires_at < current,
+    ]
+    if not required_role:
+        exp_clauses.append(AiPendingAction.user_id == acting_user_id)
     exp_res = cast(
         CursorResult[Any],
         session.execute(
             update(AiPendingAction)
-            .where(
-                AiPendingAction.id == action_id,
-                AiPendingAction.user_id == acting_user_id,
-                AiPendingAction.status == "PENDING",
-                AiPendingAction.expires_at < current,
-            )
+            .where(*exp_clauses)
             .values(status="EXPIRED", resolved_at=current)
             .execution_options(synchronize_session=False)
         ),

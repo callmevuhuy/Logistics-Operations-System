@@ -34,6 +34,8 @@ METRIC_UNITS: dict[str, str] = {
     "fleet.in_use_count": "count",
     "fleet.maintenance_count": "count",
     "warehouse.active_lots_count": "count",
+    "finance.total_receivable_vnd": "VND",
+    "finance.total_collected_vnd": "VND",
     "finance.total_outstanding_vnd": "VND",
     "finance.overdue_orders_count": "count",
     "admin.users_count": "count",
@@ -151,6 +153,29 @@ def _compute_single_metric(
             )
             or 0
         )
+
+    if metric_id == "finance.total_receivable_vnd":
+        q = select(
+            func.coalesce(
+                func.sum(ServiceOrder.quoted_amount + ServiceOrder.approved_surcharge_total),
+                0,
+            )
+        ).where(ServiceOrder.status != "CANCELLED")
+        if date_from is not None:
+            q = q.where(ServiceOrder.created_at >= date_from)
+        if date_to is not None:
+            q = q.where(ServiceOrder.created_at <= date_to)
+        return int(session.scalar(q) or 0)
+
+    if metric_id == "finance.total_collected_vnd":
+        q = select(func.coalesce(func.sum(ServiceOrder.collected_total), 0)).where(
+            ServiceOrder.status != "CANCELLED"
+        )
+        if date_from is not None:
+            q = q.where(ServiceOrder.created_at >= date_from)
+        if date_to is not None:
+            q = q.where(ServiceOrder.created_at <= date_to)
+        return int(session.scalar(q) or 0)
 
     if metric_id == "finance.total_outstanding_vnd":
         q = select(

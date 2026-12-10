@@ -25,6 +25,7 @@
         <tr>
           <th>Thời gian</th>
           <th>Tác nhân</th>
+          <th>Nguồn</th>
           <th>Hành động</th>
           <th>Đối tượng</th>
           <th>Mã</th>
@@ -34,8 +35,9 @@
       <tbody>
         {% for row in logs %}
         <tr>
-          <td class="mono">{{ row.occurred_at }}</td>
+          <td class="mono">{{ row.occurred_at.strftime("%Y-%m-%d %H:%M:%S") if row.occurred_at else "" }}</td>
           <td><strong>{{ row.actor_username or row.actor_type }}</strong></td>
+          <td><span class="badge {{ 'badge-amber' if row.entry_source == 'AI_ASSISTED' else 'badge-neutral' }}">{{ row.entry_source }}</span></td>
           <td><span class="badge badge-blue">{{ row.action }}</span></td>
           <td class="mono">{{ row.object_type }}</td>
           <td class="mono">{{ row.object_code or row.object_id or "" }}</td>

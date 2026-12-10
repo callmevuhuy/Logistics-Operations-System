@@ -39,3 +39,39 @@ class AgentStartPayload(BaseModel):
 
 class AgentAdvancePayload(BaseModel):
     expected_step_no: int = Field(ge=1, le=30)
+
+
+class PublicPolicyQuestionPayload(BaseModel):
+    question: str = Field(min_length=3, max_length=400)
+
+
+class HubWaa01Payload(BaseModel):
+    raw_message: str = Field(min_length=3, max_length=2500)
+    request_id: int | None = Field(default=None, ge=1)
+
+
+class HubWaa02Payload(BaseModel):
+    trip_id: int = Field(ge=1)
+    incident_description: str | None = Field(default=None, max_length=2500)
+
+
+class HubWaa03Payload(BaseModel):
+    complaint_text: str = Field(min_length=3, max_length=3000)
+    order_code_hint: str | None = Field(default=None, max_length=32)
+
+
+class HubWaa04AnalyzePayload(BaseModel):
+    order_code: str = Field(min_length=3, max_length=32)
+    change_request_text: str = Field(min_length=3, max_length=2500)
+
+
+class HubWaa05ClosePayload(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class HubIdpCheckPayload(BaseModel):
+    trip_id: int = Field(ge=1)
+
+
+class HubMaa01AskPayload(BaseModel):
+    question: str = Field(min_length=3, max_length=400)
