@@ -1,112 +1,114 @@
 # BÁO CÁO TỔNG HỢP CÁC CHỨC NĂNG AI BỊ HOÃN / LƯỢC BỎ (STAGE 2 — `DEFERRED`)
 
 > **Dự án:** Hệ thống Quản lý Vận hành Logistics & Tăng cường Trí tuệ Nhân tạo (`Logistics Operations System`)  
-> **Quyết định tham chiếu:** [`D-40`](docs/06_DECISIONS.md), [`D-45`](docs/06_DECISIONS.md), [`Q-18`](docs/06_DECISIONS.md)  
-> **Nguồn đối chiếu:** [`docs/10_STAGE2_AI_ANALYSIS.md`](docs/10_STAGE2_AI_ANALYSIS.md) · [`docs/14_AI_REQUIREMENT_CARDS.md`](docs/14_AI_REQUIREMENT_CARDS.md)
+> **Cập nhật trạng thái:** 2026-12-10 *(Đồng bộ sau đợt Overhaul `P-1 → P5` & Redo `WAA-01..05`)*  
+> **Quyết định tham chiếu:** [`D-40`](docs/06_DECISIONS.md), [`D-45`](docs/06_DECISIONS.md), [`D-50`](docs/06_DECISIONS.md), [`D-52`](docs/06_DECISIONS.md), [`Q-18`](docs/06_DECISIONS.md)  
+> **Nguồn đối chiếu:** [`docs/10_STAGE2_AI_ANALYSIS.md`](docs/10_STAGE2_AI_ANALYSIS.md) · [`docs/14_AI_REQUIREMENT_CARDS.md`](docs/14_AI_REQUIREMENT_CARDS.md) · [`PROJECT_REPORT.md`](PROJECT_REPORT.md)
 
 ---
 
-## 1. Tổng quan quyết định phạm vi (`D-45`)
+## 1. Tổng quan quyết định phạm vi hiện tại (20/28 + `WAA-06` vs. 8/28 `DEFERRED`)
 
-Trong tài liệu phân tích Stage 2, có tổng cộng **28 yêu cầu AI** thuộc 6 nhóm (`SRI`, `OKA`, `IDP`, `PAD`, `WAA`, `MAA`). Theo quyết định [`D-45`](docs/06_DECISIONS.md), dự án chốt triển khai **18/28 chức năng (~64%)** ở trạng thái `APPROVED` và chủ động xếp **10/28 chức năng (~36%)** vào trạng thái **`DEFERRED`** (tạm hoãn / lược bỏ khỏi phạm vi thực thi Stage 2 hiện tại).
+Trong tài liệu phân tích SRS Giai đoạn 2 ban đầu, có tổng cộng **28 yêu cầu AI** thuộc 6 nhóm (`SRI`, `OKA`, `IDP`, `PAD`, `WAA`, `MAA`). Sau 2 mốc triển khai chính:
+1. **Mốc `D-45` (Đợt đầu):** Chốt triển khai **18/28** chức năng lõi và tạm hoãn **10/28** chức năng (`DEFERRED`).
+2. **Đợt Overhaul & Redo (`D-50` + Redo `WAA-01..05`):**
+   - Bổ sung **`WAA-06`** (Dynamic Bounded ReAct Investigation Agent) nhằm chứng minh năng lực Agent lập kế hoạch đa bước thật.
+   - **Mở khóa và triển khai đầy đủ lại `WAA-03` (Phân luồng Khiếu nại) và `WAA-04` (Rà soát & Phân tích Đề nghị Thay đổi đơn)** bằng cách tận dụng an toàn các bảng/API sẵn có của Phase 1 (`communication_logs`, `service_orders`, `due-date`, `resource_bookings`) kết hợp lưu trạng thái phân tích tại AI DB — không phá vỡ bất biến CSDL Phase 1.
 
-Nguyên tắc cốt lõi theo [`AGENTS_STAGE2.md`](AGENTS_STAGE2.md):
-- Chỉ xây dựng các chức năng có đủ dữ liệu đầu vào rõ ràng, đo lường được một cách trung thực và mang lại giá trị thực tế cao.
-- Không triển khai các bài toán ML dự báo/nhân quả hoặc OCR phức tạp khi chưa có dữ liệu lịch sử thực tế hay tập ảnh scan thật — tránh tình trạng "AI ảo" hoặc đánh giá sai lệch trên dữ liệu giả lập.
-- Không xây agent thao tác trên những thực thể/quy trình chưa tồn tại ở Phase 1.
+**Tổng kết trạng thái hiện tại:**
+- **Đã triển khai:** **20/28 (~71%)** yêu cầu từ SRS gốc **+ `WAA-06`** = **21 năng lực AI** (đang ở trạng thái `Academic Prototype` theo `D-52`).
+- **Còn tạm hoãn / lược bỏ (`DEFERRED`):** **8/28 (~29%)** yêu cầu thuộc 3 nhóm nguyên nhân không thể "giả lập cho có" trong khuôn khổ đồ án học thuật.
+
+Nguyên tắc giữ vững theo [`AGENTS_STAGE2.md`](AGENTS_STAGE2.md):
+- Chỉ xây dựng các chức năng có dữ liệu đầu vào rõ ràng, kiểm chứng được trung thực và mang lại giá trị nghiệp vụ thật.
+- **Không triển khai ML dự báo chuỗi thời gian hoặc OCR ảnh chụp thực tế** khi chưa có dữ liệu vận hành nhiều tháng hay kho ảnh scan thật — tránh tạo ra "AI ảo" với độ chính xác không đáng tin cậy.
 
 ---
 
-## 2. Bảng tổng hợp nhanh 10 chức năng `DEFERRED`
+## 2. Chức năng đã được MỞ KHÓA từ `DEFERRED` sang `ĐANG TRIỂN KHAI`
+
+| Mã | Tên chức năng | Lý do từng hoãn (`D-45`) | Cách mở khóa & triển khai an toàn trong đợt Redo |
+|---|---|---|---|
+| **`WAA-03`** | Agent tiếp nhận & phân luồng khiếu nại | Phase 1 chưa có bảng ticket `complaints` riêng | Lưu hồ sơ phân loại ở AI DB (`ai_complaint_cases`), đối chiếu sự thật trực tiếp với `service_orders`, `transport_trips`, `warehouse_lots`, `pod.pdf` từ Phase 1; soạn phản hồi nhã nhặn (không hứa tiền, không tự gửi ngoài) và ghi nháp vào `communication_logs` (`entry_source=AI_ASSISTED`) sau khi nhân viên / Manager bấm Phê duyệt A1. |
+| **`WAA-04`** | Agent quét đơn rủi ro & phân tích đề nghị thay đổi | Phase 1 khóa đơn sau xác nhận, chưa có thực thể `OrderChangeRequest` tổng quát | Kết hợp **Quét chủ động 4A** (phát hiện 4 đơn rủi ro thật trong DB) + **Phân tích tác động 4B/4C/4D**: tính phụ phí **100% bằng rule VND** (`SAL-08` chờ Manager duyệt), gia hạn `due_date` (`PAY-04` chờ **Finance** duyệt cập nhật thẳng Phase 1 DB), và **chặn cứng `BR-15` / `BR-09`** kèm khuyến nghị hướng xử lý cho nhân viên. |
+
+*(Lưu ý về hiển thị UI Demo: **`PAD-04`** và **`PAD-05`** đã triển khai đầy đủ và được gộp trực tiếp kết quả vào **WAA-04** & **WAA-05** thay vì hiển thị rời rạc; **`WAA-06`** giữ nguyên mã nguồn & báo cáo kiểm định `10/10 ACs PASS`, chỉ ẩn khỏi thanh điều hướng demo chính để tập trung luồng `WAA-01 → WAA-05`.)*
+
+---
+
+## 3. Bảng tổng hợp 8/28 chức năng còn lại ở trạng thái `DEFERRED`
 
 | STT | Mã | Tên chức năng | Nhóm | Mức | Điểm sơ bộ (`docs/10`) | Tầng gốc | Nhóm nguyên nhân chính |
 |---|---|---|---|---|---|---|---|
-| 1 | `PAD-01` | Dự báo nguy cơ chuyến trễ | Anomaly | A0 | 27 / 35 | T3 | Thiếu dữ liệu lịch sử thực tế (`Q-18`) |
-| 2 | `PAD-02` | Dự báo nhu cầu xe | Anomaly | A0 | 23 / 35 | T4 | Thiếu dữ liệu chuỗi thời gian nhiều mùa (`Q-18`) |
-| 3 | `PAD-03` | Dự báo khoản phải thu quá hạn | Anomaly | A0 | 25 / 35 | T3 | Thiếu lịch sử thanh toán nhiều tháng (`Q-18`) |
-| 4 | `MAA-03` | Tóm tắt hiệu quả và nguyên nhân (causal KPI) | Analytics | A0 | 25 / 35 | T4 | Thiếu dữ liệu nhiều kỳ & rủi ro suy diễn sai (`Q-18`) |
-| 5 | `MAA-04` | Tìm nguyên nhân sự cố lặp lại (NLP clustering) | Analytics | A0 | 22 / 35 | T4 | Thiếu tập dữ liệu sự cố thực tế đủ lớn (`Q-18`) |
-| 6 | `IDP-01` | Phân loại và trích xuất chứng từ scan (OCR) | Documents | A1 | 25 / 35 | T3 | Thiếu bộ ảnh scan chữ viết tay/nghiêng mờ (`Q-18`) |
-| 7 | `IDP-03` | Đối chiếu chéo toàn bộ bộ chứng từ | Documents | A1 | 22 / 35 | T4 | Phụ thuộc trực tiếp vào `IDP-01` |
-| 8 | `WAA-03` | Agent phân luồng khiếu nại | Agent | A1 | 20 / 35 | T4 | Phase 1 chưa có thực thể Khiếu nại (`D-40`) |
-| 9 | `WAA-04` | Agent phân tích đề nghị thay đổi đơn | Agent | A1 | 25 / 35 | T3 | Phase 1 chưa có thực thể Yêu cầu thay đổi (`D-40`) |
-| 10 | `OKA-03` | So sánh phiên bản & phân tích ảnh hưởng chính sách | Knowledge | A0 | 21 / 35 | T4 | Tần suất dùng thấp, thiếu kho nhiều phiên bản |
+| 1 | `PAD-01` | Dự báo nguy cơ chuyến trễ | Anomaly | A0 | 27 / 35 | T3 | Thiếu dữ liệu lịch sử chuyến & GPS thực tế (`Q-18`) |
+| 2 | `PAD-02` | Dự báo nhu cầu đội xe theo mùa | Anomaly | A0 | 23 / 35 | T4 | Thiếu chuỗi dữ liệu thời gian nhiều mùa (`Q-18`) |
+| 3 | `PAD-03` | Dự báo khoản phải thu quá hạn (ML) | Anomaly | A0 | 25 / 35 | T3 | Thiếu lịch sử hành vi thanh toán nhiều tháng (`Q-18`) |
+| 4 | `MAA-03` | Tóm tắt hiệu quả theo kỳ & nguyên nhân (causal KPI) | Analytics | A0 | 25 / 35 | T4 | Thiếu dữ liệu nhiều kỳ & rủi ro ảo giác nhân–quả (`Q-18`) |
+| 5 | `MAA-04` | Phân cụm tìm nguyên nhân sự cố lặp lại (NLP clustering) | Analytics | A0 | 22 / 35 | T4 | Thiếu tập bản ghi sự cố thực tế đủ lớn (`Q-18`) |
+| 6 | `IDP-01` | Phân loại & trích xuất chứng từ ảnh scan (OCR) | Documents | A1 | 25 / 35 | T3 | Thiếu bộ ảnh scan thực tế (viết tay/mờ/con dấu) (`Q-18`) |
+| 7 | `IDP-03` | Đối chiếu chéo toàn bộ bộ chứng từ đa tài liệu | Documents | A1 | 22 / 35 | T4 | Phụ thuộc trực tiếp vào đầu ra OCR của `IDP-01` |
+| 8 | `OKA-03` | So sánh phiên bản (`diff`) & phân tích tác động chính sách | Knowledge | A0 | 21 / 35 | T4 | Tần suất thay đổi chính sách thấp, ít chu kỳ phiên bản |
 
 ---
 
-## 3. Phân tích chi tiết từng nhóm chức năng bị hoãn
+## 4. Phân tích chi tiết từng nhóm chức năng `DEFERRED`
 
-### Nhóm A — Các bài toán Dự báo ML & Phân tích nhân quả thiếu dữ liệu lịch sử thực tế (`Q-18`)
+### Nhóm A — Dự báo ML & Phân tích nhân quả thiếu dữ liệu lịch sử thực tế (`Q-18`)
 *(Gồm 5 chức năng: `PAD-01`, `PAD-02`, `PAD-03`, `MAA-03`, `MAA-04`)*
 
 1. **`PAD-01` — Dự báo nguy cơ chuyến trễ (A0 · 27/35 · T3)**
-   - **Lý do hoãn:** Mô hình dự báo trễ chuyến cần dữ liệu lịch sử chuyến đi thực tế đủ dài, kèm các tín hiệu bối cảnh như GPS, điều kiện giao thông/thời tiết. Phase 1 không có GPS và chưa có dữ liệu vận hành lịch sử thật (`Q-18`).
-   - **Rủi ro nếu cố làm:** Huấn luyện và nghiệm thu mô hình dự báo trên dữ liệu tổng hợp không phản ánh phân phối thực tế, vi phạm quy tắc quản trị dữ liệu của [`docs/11_STAGE2_AI_ROADMAP.md`](docs/11_STAGE2_AI_ROADMAP.md).
-   - **Phương án thay thế hiện có:** Theo dõi trực tiếp cờ quá hạn vận hành `is_operational_overdue`, lịch xe sát giờ (`PAD-05`), và trạng thái sự cố `OPEN` trong Phase 1.
+   - **Lý do hoãn:** Mô hình dự báo trễ chuyến cần dữ liệu hàng nghìn chuyến đi thực tế kèm ngữ cảnh tuyến đường, thời tiết, kẹt xe và tọa độ GPS. Phase 1 không có GPS và chưa có chuỗi dữ liệu lịch sử vận hành dài hạn.
+   - **Rủi ro nếu cố làm:** Huấn luyện trên dữ liệu tổng hợp sẽ tạo độ chính xác "ảo", không có giá trị triển khai thực tế.
+   - **Giải pháp thay thế đang hoạt động:** Hệ thống phát hiện rủi ro dựa trên quy tắc tất định (`is_operational_overdue`, lịch xe quay đầu `< 60 phút` trong `PAD-05` / `WAA-04` / `WAA-05`, và trạng thái sự cố mở).
 
 2. **`PAD-02` — Dự báo nhu cầu xe theo mùa (A0 · 23/35 · T4)**
-   - **Lý do hoãn:** Yêu cầu chuỗi dữ liệu thời gian (time-series) qua nhiều chu kỳ/mùa vụ thực tế mới có thể kiểm chứng hồi cứu (backtest) độ chính xác.
-   - **Rủi ro nếu cố làm:** Độ tin cậy thống kê bằng 0 trên tập UAT ngắn hạn; không thể nghiệm thu khách quan.
+   - **Lý do hoãn:** Đòi hỏi dữ liệu chuỗi thời gian (time-series) qua nhiều tháng/quý thực tế mới có thể backtest độ sai lệch (MAPE/MAE) khách quan.
 
 3. **`PAD-03` — Dự báo khoản phải thu quá hạn bằng ML (A0 · 25/35 · T3)**
-   - **Lý do hoãn:** Cần lịch sử thu tiền và hành vi trả nợ của khách hàng qua nhiều tháng.
-   - **Phương án thay thế hiện có:** Đã được thay thế an toàn bằng cảnh báo theo quy tắc xác định (`is_overdue` từ `v_order_balance`, đơn `COMPLETED` còn nợ quá hạn) trong **`MAA-02`**, **`PAD-05`** và **`WAA-05`**.
+   - **Lý do hoãn:** Cần lịch sử hành vi thanh toán của từng khách hàng qua nhiều kỳ đối soát.
+   - **Giải pháp thay thế đang hoạt động:** Cảnh báo xác định theo `is_overdue` từ view `v_order_balance`, đơn `COMPLETED` còn nợ quá hạn trong **`MAA-02`**, **`WAA-04`** và **`WAA-05`**.
 
 4. **`MAA-03` — Tóm tắt hiệu quả theo kỳ & phân tích nguyên nhân (A0 · 25/35 · T4)**
-   - **Lý do hoãn:** Thiếu dữ liệu so sánh qua nhiều kỳ báo cáo thực tế.
-   - **Rủi ro nếu cố làm:** Rủi ro **ảo giác nhân–quả (causal hallucination)** rất cao — LLM dễ tự suy diễn nguyên nhân tăng/giảm doanh thu hoặc trễ đơn không có căn cứ định lượng.
+   - **Lý do hoãn:** Thiếu dữ liệu nhiều kỳ so sánh và có rủi ro **ảo giác nhân–quả (causal hallucination)** rất cao khi LLM tự suy diễn nguyên nhân tăng/giảm doanh thu mà không có bằng chứng thống kê.
 
 5. **`MAA-04` — Phân cụm tìm nguyên nhân sự cố lặp lại (A0 · 22/35 · T4)**
-   - **Lý do hoãn:** Thuật toán gom cụm NLP cần tập bản ghi sự cố/khiếu nại thực tế đủ lớn và đa dạng để hình thành các cụm vấn đề có ý nghĩa vận hành.
+   - **Lý do hoãn:** Thuật toán gom cụm (clustering) cần tập mẫu sự cố thực tế lớn và đa dạng để cho ra cụm vấn đề có ý nghĩa vận hành.
 
 ---
 
-### Nhóm B — Các bài toán OCR & Đối chiếu bộ chứng từ đa tài liệu (`Q-18`)
+### Nhóm B — OCR ảnh chụp chứng từ & Đối chiếu đa tài liệu (`Q-18`)
 *(Gồm 2 chức năng: `IDP-01`, `IDP-03`)*
 
-6. **`IDP-01` — Phân loại và trích xuất chứng từ scan (A1 · 25/35 · T3)**
-   - **Lý do hoãn:** Việc xử lý ảnh scan hóa đơn, vận đơn, biên bản giao nhận ngoài thực tế (chữ viết tay, ảnh chụp nghiêng, mờ, đóng dấu đè) đòi hỏi bộ ảnh mẫu thực tế đa dạng và pipeline OCR chuyên sâu.
-   - **Phương án thay thế hiện có:** Dự án giữ lại **`IDP-02`** (kiểm tra tính đầy đủ & nhất quán số liệu chứng từ qua API + đọc PDF văn bản bằng `pypdf`) và **`IDP-04`** (tóm tắt văn bản sự cố/chứng từ kèm quy tắc chống nhận lỗi pháp lý).
+6. **`IDP-01` — Phân loại & trích xuất chứng từ scan (A1 · 25/35 · T3)**
+   - **Lý do hoãn:** Ảnh biên bản giao nhận (POD), hóa đơn, phiếu kho ngoài thực tế thường có chữ viết tay, chụp nghiêng, ánh sáng yếu và con dấu đè lên số tiền. Sai 1 chữ số VNĐ sẽ làm sai lệch công nợ trực tiếp.
+   - **Giải pháp thay thế đang hoạt động:** **`IDP-02`** kiểm tra sự đầy đủ & nhất quán chứng từ (đọc PDF văn bản bằng `pypdf`, bắt quá tải, lệch > 25%, thiếu POD, odo giật lùi) và **`IDP-04`** tóm tắt văn bản sự cố kèm Anti-Liability Guard.
 
 7. **`IDP-03` — Đối chiếu chéo toàn bộ bộ chứng từ (A1 · 22/35 · T4)**
-   - **Lý do hoãn:** Phụ thuộc trực tiếp vào đầu ra trích xuất đa tài liệu của `IDP-01`. Khi `IDP-01` chưa triển khai trên ảnh scan thực tế thì `IDP-03` chưa đủ điều kiện đầu vào.
+   - **Lý do hoãn:** Phụ thuộc trực tiếp vào đầu ra trích xuất OCR nhiều loại chứng từ của `IDP-01`.
 
 ---
 
-### Nhóm C — Các Agent phụ thuộc thực thể chưa có ở Phase 1 (`D-40`)
-*(Gồm 2 chức năng: `WAA-03`, `WAA-04`)*
-
-8. **`WAA-03` — Agent phân luồng khiếu nại (A1 · 20/35 · T4)**
-   - **Lý do hoãn:** Theo quyết định [`D-40`](docs/06_DECISIONS.md), Phase 1 chưa định nghĩa thực thể `Complaint` và quy trình xử lý khiếu nại chuẩn trong SRS.
-   - **Ghi chú tích hợp:** Trong `SRI-03` (phân loại tiếp nhận), hệ thống vẫn giữ nhãn `COMPLAINT` ở mức **chỉ gắn nhãn tham khảo (`label-only`)** để hỗ trợ nhân viên nhận biết, không kích hoạt workflow tự động.
-
-9. **`WAA-04` — Agent phân tích đề nghị thay đổi đơn (A1 · 25/35 · T3)**
-   - **Lý do hoãn:** Phase 1 chưa có thực thể `OrderChangeRequest` (các thay đổi sau khi có đơn hiện xử lý qua phụ phí `SAL-08`, hủy đơn `SAL-09`, hoặc gia hạn chuyến/thuê xe). Tương tự `WAA-03`, `SRI-03` vẫn hỗ trợ nhãn tham khảo `CHANGE_REQUEST` theo `D-40`.
-
----
-
-### Nhóm D — Chức năng quản trị tri thức tần suất sử dụng thấp
+### Nhóm C — Quản trị tri thức tần suất sử dụng thấp
 *(Gồm 1 chức năng: `OKA-03`)*
 
-10. **`OKA-03` — So sánh phiên bản (`diff`) & phân tích ảnh hưởng chính sách (A0 · 21/35 · T4)**
-    - **Lý do hoãn:** Tần suất thay đổi chính sách/SOP rất thấp, đồng thời hệ thống chưa có kho lưu trữ lịch sử nhiều phiên bản tài liệu nghiệp vụ thực tế (`Q-01`, `Q-15`).
-    - **Phương án thay thế hiện có:** Module RAG hiện tại đã có sẵn bộ giải xung đột phiên bản (`ACTIVE` vs `SUPERSEDED` trong `ai_enhancement/rag/versioning.py`) phục vụ **`OKA-01`** và **`OKA-02`** để đảm bảo không bao giờ tư vấn nhầm tài liệu hết hiệu lực.
+8. **`OKA-03` — So sánh phiên bản (`diff`) & phân tích tác động chính sách (A0 · 21/35 · T4)**
+   - **Lý do hoãn:** Tần suất ban hành phiên bản chính sách mới rất thấp trong doanh nghiệp vừa và nhỏ; chưa có kho lịch sử nhiều chu kỳ phiên bản để đánh giá tác động.
+   - **Giải pháp thay thế đang hoạt động:** Bộ giải xung đột phiên bản (`ACTIVE` vs `SUPERSEDED` trong `ai_enhancement/rag/versioning.py`) cùng cơ chế `IndexBundle` SHA-256 & **hot-rollback `< 1s`** đã bảo vệ toàn bộ truy vấn `OKA-01` và `OKA-02` không bao giờ trích dẫn nhầm bản cũ (`POL-TRN-001 v1.0`).
 
 ---
 
-## 4. Điều kiện mở khóa nếu triển khai ở các giai đoạn sau
+## 5. Điều kiện mở khóa ở các giai đoạn tiếp theo
 
-| Nhóm bị hoãn | Điều kiện tiên quyết để đưa từ `DEFERRED` sang `APPROVED` |
+| Nhóm còn `DEFERRED` | Điều kiện tiên quyết để chuyển sang `APPROVED` |
 |---|---|
-| `PAD-01`, `PAD-02`, `PAD-03`, `MAA-03`, `MAA-04` | Vận hành thực tế tích lũy tối thiểu 3–6 tháng dữ liệu lịch sử chuẩn hóa (và GPS/telemetry nếu cần `PAD-01`), có tập backtest theo thời gian (time-based split) và xác nhận `privacy_notice_version v2.0` (`Q-20`). |
-| `IDP-01`, `IDP-03` | Thu thập bộ ảnh scan/chụp chứng từ logistics thực tế có gán nhãn từ Process Owner & Data Steward; chọn engine OCR phù hợp và đo F1 trên tập holdout ảnh thật. |
-| `WAA-03`, `WAA-04` | Bổ sung đặc tả SRS và triển khai thực thể `complaints` / `order_change_requests` cùng API tương ứng ở **Phase 1.2**. |
-| `OKA-03` | Doanh nghiệp phát hành nhiều chu kỳ cập nhật `Business_Documents` và có nhu cầu rà soát tác động thay đổi chính sách định kỳ. |
+| `PAD-01`, `PAD-02`, `PAD-03`, `MAA-03`, `MAA-04` | Hệ thống đi vào vận hành thực tế tối thiểu **3–6 tháng** tích lũy dữ liệu lịch sử chuẩn hóa (và GPS/telemetry cho `PAD-01`), thiết lập đánh giá tách theo thời gian (*time-based backtest*) và cập nhật `privacy_notice_version v2.0` (`Q-20`). |
+| `IDP-01`, `IDP-03` | Thu thập bộ ảnh scan/chụp chứng từ logistics thực tế đã gán nhãn; đánh giá mô hình Vision/OCR chuyên dụng trên tập holdout ảnh thật với ngưỡng sai số chữ số tiền VNĐ = 0%. |
+| `OKA-03` | Doanh nghiệp phát hành nhiều chu kỳ cập nhật bộ `Business_Documents` và có nhu cầu tự động đối chiếu tác động quy trình định kỳ. |
 
 ---
 
-## 5. Tài liệu tham chiếu
-- [`docs/06_DECISIONS.md`](docs/06_DECISIONS.md) — Nhật ký quyết định `D-40`, `D-45`, `Q-18`, `Q-20`.
-- [`docs/10_STAGE2_AI_ANALYSIS.md`](docs/10_STAGE2_AI_ANALYSIS.md) — Bảng chấm điểm chi tiết 28 yêu cầu AI theo 7 tiêu chí.
-- [`docs/14_AI_REQUIREMENT_CARDS.md`](docs/14_AI_REQUIREMENT_CARDS.md) — Trạng thái registry chính thức của toàn bộ 28 yêu cầu (`18 PILOT` / `10 DEFERRED`).
-- [`PROJECT_REPORT.md`](PROJECT_REPORT.md) — Báo cáo tổng kết toàn dự án (Phase 1 + Stage 2).
+## 6. Tài liệu tham chiếu
+- [`PROJECT_REPORT.md`](PROJECT_REPORT.md) — Báo cáo tổng kết Stage 2 (21 năng lực AI + đo chọn Gemini + kiểm định).
+- [`demo/DEMO_SCRIPT.md`](demo/DEMO_SCRIPT.md) & [`demo/DEMO_SCENARIOS_AI.xlsx`](demo/DEMO_SCENARIOS_AI.xlsx) — Kịch bản demo 100% Web UI (`SC-01 → SC-14`).
+- [`docs/06_DECISIONS.md`](docs/06_DECISIONS.md) — Nhật ký quyết định `D-40`, `D-45`, `D-50`, `D-52`, `D-55`, `Q-18`, `Q-20`.
+- [`docs/10_STAGE2_AI_ANALYSIS.md`](docs/10_STAGE2_AI_ANALYSIS.md) & [`docs/14_AI_REQUIREMENT_CARDS.md`](docs/14_AI_REQUIREMENT_CARDS.md).

@@ -262,9 +262,9 @@ python -m venv ai_enhancement\.venv
 | [demo/DEMO_SCRIPT.md](demo/DEMO_SCRIPT.md) | Kịch bản demo Stage 2 chi tiết (`SC-01 → SC-14`, 100% Web UI: `/policies`, `/internal/`, `/internal/ai`, Audit Log & Kill Switch) |
 | [demo/DEMO_SCENARIOS_AI.xlsx](demo/DEMO_SCENARIOS_AI.xlsx) | Bảng Excel tổng hợp & chi tiết 14 kịch bản demo AI (`SC-01 → SC-14`) |
 | [demo/WAA_01_05_DEMO_SCENARIOS.md](demo/WAA_01_05_DEMO_SCENARIOS.md) | Đặc tả chi tiết từng kịch bản nghiệp vụ & dữ liệu mẫu cho 5 Agent `WAA-01 → WAA-05` |
-| [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) | Báo cáo phân tích chi tiết 10/28 chức năng AI bị hoãn (`DEFERRED`) & điều kiện mở khóa |
-| [presentation/Logistics_Operations_AI_Presentation_v2.pptx](presentation/Logistics_Operations_AI_Presentation_v2.pptx) | Bộ slide thuyết trình v2 tập trung Stage 2 AI |
-| [presentation/SPEAKER_NOTES_v2.md](presentation/SPEAKER_NOTES_v2.md) | Ghi chú lời thoại thuyết trình v2 đồng bộ `overhaul-v1.0.0` + bộ Q&A hội đồng |
+| [DEFERRED_AI_FEATURES_REPORT.md](DEFERRED_AI_FEATURES_REPORT.md) | Báo cáo cập nhật 8/28 chức năng AI còn hoãn (`DEFERRED`) & cách mở khóa `WAA-03`/`WAA-04` |
+| [presentation/Logistics_Operations_AI_Presentation_v3.pptx](presentation/Logistics_Operations_AI_Presentation_v3.pptx) | Bộ slide thuyết trình v3 (15 slides, phong cách Projector-First, đầy đủ NLP/RAG/WAA-01..06/An toàn/Quản trị) |
+| [presentation/SPEAKER_NOTES_v3.md](presentation/SPEAKER_NOTES_v3.md) | Kịch bản lời thuyết trình v3 viết theo văn nói tự nhiên đọc trực tiếp + 8 câu Q&A phản biện |
 | [HANDOFF.md](HANDOFF.md) | Trạng thái mới nhất của dự án (≤1 trang, tag `overhaul-v1.0.0`) |
 | [AGENTS.md](AGENTS.md) / [AGENTS_STAGE2.md](AGENTS_STAGE2.md) | Quy tắc kỹ thuật bắt buộc cho Phase 1 và Stage 2 |
 | [docs/01_ROADMAP.md](docs/01_ROADMAP.md) | Lộ trình các mốc Phase 1 (`M0 → M10`) |
