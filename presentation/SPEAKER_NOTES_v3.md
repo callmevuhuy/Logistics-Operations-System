@@ -1,7 +1,7 @@
 # KỊCH BẢN LỜI THUYẾT TRÌNH v3 (Đọc trực tiếp tự nhiên · 15 Slides)
 
 > **Bộ slide đi kèm:** [`Logistics_Operations_AI_Presentation_v3.pptx`](Logistics_Operations_AI_Presentation_v3.pptx) *(15 slides, 16:9 — toàn bộ lời nói dưới đây đã được nhúng sẵn vào khung **Speaker Notes** của từng slide trong PowerPoint!)*.  
-> **Kịch bản Live Demo đi kèm:** [`demo/DEMO_SCRIPT.md`](../demo/DEMO_SCRIPT.md) & [`demo/DEMO_SCENARIOS_AI.xlsx`](../demo/DEMO_SCENARIOS_AI.xlsx) (`SC-01 → SC-14`).  
+> **Kịch bản Live Demo đi kèm:** [`demo/DEMO_SCRIPT.md`](../demo/DEMO_SCRIPT.md) & [`demo/DEMO_SCENARIOS_AI.xlsx`](../demo/DEMO_SCENARIOS_AI.xlsx) (`SC-01 → SC-15`).  
 > **Tổng thời lượng trình bày slide:** ~12–13 phút (mỗi slide ~45–60 giây), sau đó chuyển sang **Live Demo 100% trên Web UI**.
 
 ---
@@ -42,11 +42,15 @@
 
 ---
 
-## Slide 4 — Bản đồ 20 Chức năng AI Triển khai & 8 Chức năng Tạm Hoãn (0:55)
+## Slide 4 — Bản đồ 20 Năng lực AI Đã Triển khai Theo 6 Nhóm Nghiệp vụ (0:55)
 
-*"Từ 28 yêu cầu AI đề xuất trong đặc tả ban đầu, hệ thống triển khai trọn vẹn **20 năng lực cốt lõi** — chiếm khoảng 71% — phân bổ rõ cho 3 nhóm người dùng: Khách hàng công khai tra cứu chính sách trên trang `/policies`, nhân viên vận hành dùng trọn bộ 5 Agent nghiệp vụ từ `WAA-01` đến `WAA-05`, và Quản lý cùng Quản trị viên theo dõi số liệu SQL, sức khỏe AI và công tắc ngắt khẩn cấp.*
+*"Hệ thống triển khai trọn vẹn **20 năng lực AI** phủ đều 6 nhóm nghiệp vụ cốt lõi cho cả khách hàng lẫn toàn bộ 6 vai trò nội bộ:*
 
-*Một điểm em muốn nhấn mạnh là tư duy chọn lọc trung thực: em chủ động tạm hoãn **8 trên 28 chức năng** ở cột bên phải — gồm nhóm dự báo bằng Machine Learning như dự báo trễ chuyến, nhu cầu xe, hay OCR ảnh chụp chứng từ viết tay. Lý do là vì trong môi trường học thuật, hệ thống chưa có 3 đến 6 tháng dữ liệu lịch sử thật hay kho ảnh scan thực tế; nếu cố làm sẽ tạo ra con số ảo không đáng tin cậy. Toàn bộ 8 chức năng này đều đã được ghi rõ tiêu chí mở khóa khi doanh nghiệp đi vào vận hành thực tế."*
+- *Nhóm 1 gồm 5 năng lực `SRI-01` đến `SRI-05`: chuẩn hóa tin nhắn tiếng Việt, cảnh báo hồ sơ trùng lặp, phân loại dịch vụ, bóc tách trường tự động và sinh câu hỏi bổ sung trường còn thiếu.*
+- *Nhóm 2 gồm 3 năng lực tri thức `OKA`: cổng tra cứu 5 chính sách công khai cho khách hàng trên trang `/policies` có chặn lộ tài liệu nội bộ, tìm đúng quy trình bản hiệu lực mới nhất và giải thích ngữ cảnh đơn hàng.*
+- *Nhóm 3 gồm 4 năng lực chứng từ và quét rủi ro `IDP-02`, `IDP-04`, `PAD-04` và `PAD-05`: đối chiếu chứng từ giao nhận `pod.pdf`, tóm tắt sự cố chống hứa bồi thường, phát hiện phiếu kho ghi lùi và cảnh báo xe quay đầu gấp dưới 60 phút.*
+- *Nhóm 4 và Nhóm 5 là trọn bộ 5 Workflow Agent từ `WAA-01` đến `WAA-05`: bao quát toàn bộ quy trình tiếp nhận, sự cố, khiếu nại 7 công cụ, thay đổi đơn hàng và đối soát cuối ngày 6 công cụ.*
+- *Cuối cùng là Nhóm 6 gồm `MAA-01`, `MAA-02` và `MAA-05` phục vụ hỏi đáp số liệu trực tiếp từ SQL, tổng hợp KPI theo vai trò và giám sát sức khỏe AI cho Quản lý và Quản trị viên."*
 
 ---
 
@@ -151,10 +155,10 @@
 
 ## Slide 14 — Lộ trình Live Demo 100% Trên Web UI (0:35)
 
-*"Ngay sau slide tổng kết, em sẽ thực hiện **Live Demo 100% trực tiếp trên giao diện Web** chỉ với một lệnh khởi động duy nhất `python scripts/run_demo.py`, đi qua 4 chặng gồm 14 kịch bản:*
+*"Ngay sau slide tổng kết, em sẽ thực hiện **Live Demo 100% trực tiếp trên giao diện Web** chỉ với một lệnh khởi động duy nhất `python scripts/run_demo.py`, đi qua 4 chặng gồm 15 kịch bản:*
 - *Chặng 1: So sánh trước và sau khi bật AI, thử trợ lý tra cứu chính sách công khai và kiểm chứng chặn lộ tài liệu nội bộ.*
-- *Chặng 2: Trình diễn `WAA-01`, `WAA-02` và `WAA-03` với che PII, chặn Prompt Injection, đối chiếu chứng từ `pod.pdf` và phản hồi lịch sự.*
-- *Chặng 3: Chạy `WAA-04` quét 4 đơn rủi ro, tính phụ phí theo quy tắc chuẩn, Finance duyệt gia hạn trực tiếp vào PostgreSQL, chặn luật `BR-15/BR-09`, và chạy đối soát cuối ngày `WAA-05`.*
+- *Chặng 2: Trình diễn `WAA-01`, `WAA-02` và `WAA-03` (chuỗi 7 công cụ) với che PII, chặn Prompt Injection, đối chiếu chứng từ `pod.pdf` và phản hồi lịch sự.*
+- *Chặng 3: Chạy `WAA-04` quét 4 đơn rủi ro, tính phụ phí theo quy tắc chuẩn, Finance duyệt gia hạn trực tiếp vào PostgreSQL, chặn luật `BR-15/BR-09`, chạy đối soát cuối ngày `WAA-05` (chuỗi 6 công cụ, nút `Xem chi tiết`), và chia đôi 2 trình duyệt kiểm chứng trực tiếp chống ghi đè cùng Hàng đợi bản nháp A1 dùng chung.*
 - *Chặng 4: Xem kiểm tra chứng từ, hỏi đáp số liệu SQL, kiểm chứng toàn bộ vết trong Audit Log và bật Kill Switch tắt AI tức thì."*
 
 ---
@@ -165,7 +169,7 @@
 
 *Bên cạnh những kết quả đạt được về kiến trúc an ninh, trọn bộ 5 Agent vận hành và hệ thống Audit Log toàn diện, em cũng nhìn nhận rõ 4 hạn chế hiện tại ở bảng bên phải — chủ yếu là quy mô dữ liệu học thuật chưa có lịch sử 3 đến 6 tháng thật, `SRI-03` trên câu ngắn còn cần tinh chỉnh, kho tri thức đang dùng băm từ khóa 1024 chiều trên 38 chunks, và bộ che PII bằng regex còn giới hạn với tên riêng không dấu không ngữ cảnh.*
 
-*Hướng phát triển tiếp theo khi đưa vào vận hành thực tế là tích lũy dữ liệu đã ẩn danh để mở khóa nhóm dự báo `PAD` và `MAA`, nâng cấp tìm kiếm ngữ nghĩa bằng `pgvector` khi kho SOP mở rộng, và bổ sung mô hình NER tiếng Việt chạy cục bộ.*
+*Hướng phát triển tiếp theo khi đưa vào vận hành thực tế là tích lũy dữ liệu đã ẩn danh để phát triển thêm các bài toán dự báo nhu cầu xe và công nợ, nâng cấp tìm kiếm ngữ nghĩa bằng `pgvector` khi kho SOP mở rộng, và bổ sung mô hình NER tiếng Việt chạy cục bộ.*
 
 *Em xin chân thành cảm ơn Quý Thầy/Cô và Hội đồng đã lắng nghe. Sau đây em xin phép chuyển sang phần Live Demo và rất mong nhận được câu hỏi góp ý từ Hội đồng ạ!"*
 

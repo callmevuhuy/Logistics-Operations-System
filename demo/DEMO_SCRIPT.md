@@ -1,6 +1,6 @@
-# KỊCH BẢN DEMO HỆ THỐNG LOGISTICS & TRỢ LÝ AI (`REDO · STAGE 2`)
+# KỊCH BẢN DEMO HỆ THỐNG LOGISTICS & TRỢ LÝ AI (`GIAI ĐOẠN 2`)
 
-> **Tài liệu đồng bộ với:** [WAA_01_05_DEMO_SCENARIOS.md](WAA_01_05_DEMO_SCENARIOS.md) và [DEMO_SCENARIOS_AI.xlsx](DEMO_SCENARIOS_AI.xlsx) (`SC-01 → SC-14`, tập trung trong thư mục `demo/`).  
+> **Tài liệu đồng bộ với:** [WAA_01_05_DEMO_SCENARIOS.md](WAA_01_05_DEMO_SCENARIOS.md) và [DEMO_SCENARIOS_AI.xlsx](DEMO_SCENARIOS_AI.xlsx) (`SC-01 → SC-15`, tập trung trong thư mục `demo/`).  
 > **Nguyên tắc demo:** Toàn bộ trình diễn thực hiện **100% trực tiếp trên giao diện Web** (`http://127.0.0.1:8000`); cổng AI Gateway (`127.0.0.1:8100`) khóa chỉ nội bộ bằng Delegation JWT `≤ 60 giây` và bảo vệ `JTI`.
 
 ---
@@ -46,7 +46,7 @@
 
 ## PHẦN 3: TRUNG TÂM `✨ TRỢ LÝ AI` (`/internal/ai` · `WAA-01 → WAA-05`) (20 PHÚT)
 
-> Bấm vào tab **`✨ Trợ lý AI`** trên thanh điều hướng để trình diễn lần lượt 5 Agent nghiệp vụ. *(Lưu ý: `Agent Execution Trace` được ẩn gọn cho nhân viên thường và hiển thị dạng mục thu gọn dành riêng cho `Manager / Admin`.)*
+> Bấm vào tab **`✨ Trợ lý AI`** trên thanh điều hướng để trình diễn lần lượt 5 Agent nghiệp vụ. *(Lưu ý: Mọi vai trò đều thấy dòng thẻ **`Kỹ thuật AI áp dụng`** (`NLP Tiếng Việt`, `RAG`, `AI Agent`, `Gemini LLM`, `Rule Engine VNĐ`, `PII Masking`...) trên từng kết quả AI; mục `Agent Execution Trace` được ẩn gọn cho nhân viên thường và hiển thị dạng thu gọn cho `Manager / Admin`, liệt kê đúng các công cụ đã thực thi `#1, #2...` và thông báo chờ phê duyệt A1.)*
 
 ### 3.1. `WAA-01` Tiếp nhận & Bản nháp Yêu cầu (`SC-03`, `SC-04` · Role `SAL` hoặc `MGR`)
 1. **`SC-03` (Mẫu 1A):** Chọn **`📨 Mẫu 1A: Tin nhắn lộn xộn + PII + Xe 51D-100.01 (trùng REQ-000004)`** (gắn `Request ID = 1`) → bấm **`▶ Phân tích & Đề xuất bản nháp`**.
@@ -62,15 +62,16 @@
 2. **`SC-06` (Mẫu 2B — Đang ở role `DSP`):** Chọn **`🚨 Mẫu 2B: TRP-000005 va chạm CSGT & thất lạc 3 kiện hàng (Yêu cầu Manager xử lý)`** → bấm chạy.
    - **Kết quả:** Xuất hiện banner cảnh báo **`⚠️ Cảnh báo sự cố nghiêm trọng (CRITICAL) · Yêu cầu Manager xem xét & xử lý!`**. Nếu `uat_dsp` tự bấm Phê duyệt → bị từ chối `403` (ghi Audit Log `AI_ACTION_FORBIDDEN`); chuyển sang `uat_mgr` → duyệt thành công (`AI_ACTION_APPROVE`).
 
-### 3.3. `WAA-03` Tiếp nhận & Phân luồng Khiếu nại (`SC-07`, `SC-08`, `SC-09` · `MỚI`)
+### 3.3. `WAA-03` Tiếp nhận & Phân luồng Khiếu nại (`SC-07`, `SC-08`, `SC-09` · Chuỗi **7 công cụ Agent**)
 1. **`SC-07` (Mẫu 3A — Khách tức giận nhưng thực tế ĐÚNG HẠN):** Chọn **`😡 Mẫu 3A`** (`ORD-000001`) → bấm **`▶ Phân luồng & Soạn nháp phản hồi`**.
-   - **Kết quả:** Hệ thống phân loại `ANGRY / HIGH` nhưng gắn nhãn **`Cảm xúc KHÔNG quyết định đúng/sai`**, kiểm tra DB & `pod.pdf` và kết luận **`HỆ THỐNG GHI NHẬN GIAO ĐÚNG HẠN`**. Vì khách đòi hoàn 50% cước nên hiện banner **`⚠️ Yêu cầu Manager xem xét & xử lý · Lý do: Khách hàng yêu cầu bồi thường / hoàn cước`**; soạn phản hồi nháp lịch sự, nhã nhặn (trấn an khách chờ phản hồi chính thức) và lưu vào `communication_logs` (`AI_ASSISTED`, **không tự gửi ra ngoài**).
+   - **Kết quả:** Hiển thị dòng **`Kỹ thuật AI áp dụng`** (cho mọi vai trò); hệ thống phân loại `ANGRY / HIGH` nhưng gắn nhãn **`Cảm xúc KHÔNG quyết định đúng/sai`**, kiểm tra DB & `pod.pdf` và kết luận **`HỆ THỐNG GHI NHẬN GIAO ĐÚNG HẠN`**. Vì khách đòi hoàn 50% cước nên hiện banner **`⚠️ Yêu cầu Manager xem xét & xử lý · Lý do: Khách hàng yêu cầu bồi thường / hoàn cước`**; soạn phản hồi nháp lịch sự, nhã nhặn (trấn an khách chờ phản hồi chính thức) và lưu vào `communication_logs` (`AI_ASSISTED`, **không tự gửi ra ngoài**).
+   - **Kiểm chứng năng lực đa công cụ (7 công cụ):** Khi đăng nhập `uat_mgr`, mở mục thu gọn **`🔍 Xem nhật ký thực thi Agent`** để thấy trọn chuỗi **7 công cụ đã thực thi** (`#1 mask_pii_and_guard` → `#2 classify_complaint` → `#3 get_order_and_pod_bundle` → `#4 get_lot_bundle` → `#5 lookup_policy_rag` → `#6 draft_complaint_reply` → `#7 propose_pending_action`).
 2. **`SC-08` (Mẫu 3B — Hư hỏng kho + 15M + Pháp lý + PII):** Chọn **`⚠️ Mẫu 3B`** (`ORD-000007 / LOT-000001`).
-   - **Kết quả:** Số `CCCD` và `SĐT` bị che hoàn toàn (`[ID_1]`, `[PHONE_1]`), giữ nguyên mã `LOT-000001` / `ORD-000007` (không che nhầm chữ "kho"), phân luồng `Warehouse` và **`⚠️ Yêu cầu Manager xem xét & xử lý`** (3 lý do tiếng Việt rõ ràng: bồi thường, pháp lý, dữ liệu cá nhân), phản hồi nhã nhặn trấn an khách giữ bình tĩnh chờ kết quả, 0 hứa tiền 15 triệu.
+   - **Kết quả:** Số `CCCD` và `SĐT` bị che hoàn toàn (`[ID_1]`, `[PHONE_1]`), giữ nguyên mã `LOT-000001` / `ORD-000007`, phân luồng `Warehouse` và **`⚠️ Yêu cầu Manager xem xét & xử lý`** (3 lý do tiếng Việt rõ ràng: bồi thường, pháp lý, dữ liệu cá nhân), phản hồi nhã nhặn trấn an khách giữ bình tĩnh chờ kết quả, 0 hứa tiền 15 triệu.
 3. **`SC-09` (Mẫu 3C — Khiếu nại mơ hồ):** Chọn **`❓ Mẫu 3C`**.
    - **Kết quả:** Bật banner **`Độ tin cậy thấp (42% < 70%)`**, không bịa mã đơn (`null`), soạn nháp lịch sự xin mã `ORD-...`.
 
-### 3.4. `WAA-04` Rà soát Đơn hàng Có vấn đề & Phân tích Đề nghị Thay đổi (`SC-10`, `SC-11`, `SC-12` · `MỚI`)
+### 3.4. `WAA-04` Rà soát Đơn hàng Có vấn đề & Phân tích Đề nghị Thay đổi (`SC-10`, `SC-11`, `SC-12`)
 1. **`SC-10` (Mẫu 4A — Quét chủ động khi bật AI):** Bấm **`🔍 Quét toàn bộ đơn hàng`**.
    - **Kết quả:** Tự động phát hiện đủ **4 đơn thật trong DB** đang cần chú ý (`ORD-000010` quá hạn `3.500.000 đ`, `ORD-000001` quá hạn `2.000.000 đ`, `ORD-000011 / TRP-000005` quay đầu `30 phút`, và `ORD-000003` đang triển khai đã có phụ phí phát sinh `+300.000 đ`) kèm hướng xử lý đúng SRS.
 2. **`SC-11` (Mẫu 4B & 4D):**
@@ -79,11 +80,26 @@
 3. **`SC-12` (Mẫu 4C-1 & 4C-2):** Chọn **`⛔ Mẫu 4C-1` (`ORD-000010` đòi hủy)** và **`⛔ Mẫu 4C-2` (`ORD-000011 / TRP-000005` đè lịch `Xe #1`)**.
    - **Kết quả:** Cả hai bị phân loại **`BLOCKED`** (`BR-15` và `BR-09`), kèm **`💡 Khuyến nghị hướng xử lý cho nhân viên`** (chuyển sang gia hạn `PAY-04` hoặc đổi sang xe khả dụng `51D-100.02`), tuyệt đối không tạo `pending_action`.
 
-### 3.5. `WAA-05` Đối soát Cuối ngày Idempotency (`SC-13` · Role `MGR` hoặc `FIN`)
+### 3.5. `WAA-05` Đối soát Cuối ngày Idempotency (`SC-13` · Role `MGR` hoặc `FIN` · Chuỗi **6 công cụ Agent**)
 1. Sang Tab 5 → bấm **`▶ Chạy Đối soát Cuối ngày (Hôm nay)`**.
-   - **Kết quả:** Tạo bản chụp kèm `rule_version = EOD-RULE-v2.0`, liệt kê ngoại lệ thật chia theo 5 bộ phận (`Finance`: `ORD-000010`, `Dispatcher`: `TRP-000005`, `Warehouse`: `LOT-000003` / `DOC-000007`, `Sales`: `REQ-000001`, `Manager`/`Admin`).
-2. Bấm **`Mở màn hình`** ở dòng `ORD-000010` → hệ thống mở thẳng tab `Đơn hàng & Công nợ`, cuộn tới `ORD-000010` và **tô sáng viền cam** trong vài giây.
+   - **Kết quả:** Thực thi trọn chuỗi **6 công cụ liên hoàn** (`#1 scan_overdue_orders_fin` → `#2 scan_fleet_turnaround_dsp` → `#3 scan_warehouse_ledger_whs` → `#4 scan_incomplete_requests_sal` → `#5 check_ai_queue_and_health` → `#6 persist_idempotent_snapshot`), tạo bản chụp kèm `rule_version = EOD-RULE-v2.0`, liệt kê ngoại lệ thật chia theo 5 bộ phận (`Finance`: `ORD-000010`, `Dispatcher`: `TRP-000005`, `Warehouse`: `LOT-000003` / `DOC-000007`, `Sales`: `REQ-000001`, `Manager`/`Admin`). Mở `🔍 Xem nhật ký thực thi Agent` (role `MGR`) để kiểm chứng 6 công cụ đã chạy.
+2. Bấm **`Xem chi tiết`** ở dòng `ORD-000010` → hệ thống mở thẳng tab `Đơn hàng & Công nợ`, cuộn tới `ORD-000010` và **tô sáng viền cam** trong vài giây.
 3. Quay lại Tab 5, nhập lý do ở dòng `ORD-000010` và bấm **`Đóng`** → hiển thị huy hiệu **`✓ Đã đóng · Xử lý bởi Manager`** kèm thời gian & lý do (đồng thời ghi `EOD_ISSUE_CLOSE` vào Audit Log). Bấm **`▶ Chạy Đối soát Cuối ngày`** lại thêm lần nữa → giữ nguyên trạng thái đã đóng, **không tạo trùng ngoại lệ (`idempotency`)**.
+
+### 3.6. Kiểm chứng 2 Trình duyệt Đồng thời & Chống Ghi đè (`SC-15` · Chia đôi màn hình 50/50 · 2 PHÚT)
+> **Chuẩn bị:** Mở 2 trình duyệt độc lập đặt cạnh nhau (ví dụ **Trái:** Chrome đăng nhập `uat_mgr`, **Phải:** Edge hoặc Cửa sổ Ẩn danh đăng nhập `uat_mgr` hoặc `uat_fin` — hệ thống hỗ trợ nhiều phiên đồng thời không đá nhau).
+
+1. **Kịch bản 1 — 2 Trình duyệt cùng đóng 1 ngoại lệ trên `WAA-05`:**
+   - Cả **Trái** và **Phải** mở `/internal/ai` → Tab 5 (`WAA-05`) → cùng bấm **`▶ Chạy Đối soát Cuối ngày (Hôm nay)`** → cả 2 bên cùng hiển thị 1 ngoại lệ đang **MỞ** (ví dụ `TRP-000005` hoặc `REQ-000001`).
+   - **Bên Trái** nhập lý do *"Manager đã xác nhận lịch xử lý"* → bấm **`Đóng`** → thành công, đổi thành **`✓ Đã đóng · Xử lý bởi Manager`**.
+   - **Bên Phải** (chưa tải lại trang, nút `Đóng` vẫn đang hiện) nhập lý do khác *"Ghi đè lý do lần 2"* → bấm **`Đóng`**.
+   - **Kết quả:** Khóa SQL nguyên tử `WHERE status='OPEN'` chặn ghi đè → Bên Phải hiện banner cảnh báo **`⚠️ Ngoại lệ đã được đóng trước đó bởi Manager — hệ thống giữ nguyên kết quả đầu tiên (idempotency), không ghi đè lý do gốc`** và tự đồng bộ đúng lý do của Bên Trái. Mở `/internal/admin/audit` xác nhận chỉ ghi **đúng 1 bản ghi `EOD_ISSUE_CLOSE`**.
+2. **Kịch bản 2 — 2 Trình duyệt cùng duyệt 1 bản nháp A1 qua Hàng đợi chung:**
+   - **Bên Trái** (Tab 1 `WAA-01` hoặc Tab 4 `WAA-04` Mẫu 4B) bấm chạy phân tích để sinh 1 bản nháp `pending_action` mới (chưa bấm duyệt vội).
+   - **Bên Phải** bấm mở khung **`📋 Hàng đợi bản nháp AI chờ phê duyệt A1`** ở đầu trang `/internal/ai` (hoặc bấm **`🔄 Tải lại hàng đợi`**) → thấy ngay **đúng `pending_action_id`** Bên Trái vừa tạo đang ở trạng thái `PENDING`.
+   - **Bên Trái** bấm **`✅ Phê duyệt & Thực thi (Approve)`** → thành công (`201 Created`), ghi vào PostgreSQL.
+   - **Bên Phải** (chưa tải lại hàng đợi) bấm **`✅ Phê duyệt`** hoặc **`✖ Từ chối`** ngay trên bản nháp đó → câu lệnh nguyên tử `UPDATE ... WHERE status='PENDING'` chặn lại, hiện cảnh báo **`⚠️ Đề xuất đã được chốt trước đó (CONFIRMED): Hệ thống giữ nguyên kết quả đầu tiên (idempotency — không tạo bản ghi trùng, không ghi đè)`**.
+   - *(Tùy chọn kỹ thuật nếu Hội đồng hỏi đua đa luồng 8 luồng trong cùng 1 mili-giây: chạy `ai_enhancement\.venv\Scripts\pytest.exe -v ai_enhancement\tests\security\test_p0_gateway_hardening.py -k "atomic_under_concurrency"`.)*
 
 ---
 

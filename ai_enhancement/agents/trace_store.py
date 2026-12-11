@@ -168,10 +168,10 @@ def get_agent_run_detail(
     }
 
 
-def render_agent_trace_html(run_detail: dict[str, Any]) -> str:
-    """Render CSP-safe HTML Agent Execution Trace table + A1 pending_action buttons (P3.3)."""
-    max_steps = int(run_detail.get("max_steps") or 8)
-    step_count = int(run_detail.get("step_count") or 0)
+def render_agent_trace_html(
+    run_detail: dict[str, Any], *, include_pending_buttons: bool = True
+) -> str:
+    """Render CSP-safe HTML Agent Execution Trace listing invoked tools without X/N denominator."""
     planner = str(run_detail.get("planner") or "bounded_workflow")
     workflow = str(run_detail.get("workflow") or "")
     outcome = str(run_detail.get("outcome") or run_detail.get("status") or "RUNNING")
@@ -198,7 +198,7 @@ def render_agent_trace_html(run_detail: dict[str, Any]) -> str:
         detail_str = " · ".join(detail_parts)[:240]
         rows_html.append(
             "<tr>"
-            f"<td><code>{int(st['step_no'])}/{max_steps}</code></td>"
+            f"<td><code>#{int(st['step_no'])}</code></td>"
             f"<td><code>{html.escape(str(st.get('tool') or ''))}</code></td>"
             f"<td>{html.escape(str(st.get('source') or 'ai'))}</td>"
             f'<td><span class="trace-chip {chip_cls}">{html.escape(trans)}</span></td>'
@@ -208,8 +208,8 @@ def render_agent_trace_html(run_detail: dict[str, Any]) -> str:
 
     table_html = (
         '<table class="ai-trace-table">'
-        "<thead><tr><th>Bước</th><th>Tool</th><th>Nguồn</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>"
-        f"<tbody>{''.join(rows_html) or '<tr><td colspan="5">Chưa có bước thực thi.</td></tr>'}</tbody>"
+        "<thead><tr><th>STT</th><th>Tool</th><th>Nguồn</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>"
+        f"<tbody>{''.join(rows_html) or '<tr><td colspan="5">Chưa có công cụ nào được gọi.</td></tr>'}</tbody>"
         "</table>"
     )
 
@@ -217,21 +217,28 @@ def render_agent_trace_html(run_detail: dict[str, Any]) -> str:
     pa_id = run_detail.get("pending_action_id")
     if pa_id:
         safe_pa = html.escape(str(pa_id), quote=True)
-        pa_html = (
-            f'<div class="ai-pending-box" data-pending-action-box="{safe_pa}">'
-            f"<p><strong>Đề xuất A1 chờ xác nhận:</strong> <code>{safe_pa}</code></p>"
-            f'<button type="button" class="btn-confirm" data-pending-action-id="{safe_pa}" '
-            f'data-pending-decision="CONFIRMED">Xác nhận (CONFIRMED)</button> '
-            f'<button type="button" class="btn-reject" data-pending-action-id="{safe_pa}" '
-            f'data-pending-decision="REJECTED">Từ chối (REJECTED)</button>'
-            "</div>"
-        )
+        if include_pending_buttons:
+            pa_html = (
+                f'<div class="ai-pending-box" data-pending-action-box="{safe_pa}">'
+                f"<p><strong>Đề xuất A1 chờ xác nhận:</strong> <code>{safe_pa}</code></p>"
+                f'<button type="button" class="btn-confirm" data-pending-action-id="{safe_pa}" '
+                f'data-pending-decision="CONFIRMED">Xác nhận (CONFIRMED)</button> '
+                f'<button type="button" class="btn-reject" data-pending-action-id="{safe_pa}" '
+                f'data-pending-decision="REJECTED">Từ chối (REJECTED)</button>'
+                "</div>"
+            )
+        else:
+            pa_html = (
+                '<div class="ai-pending-box">'
+                f"<p><strong>Đề xuất A1 đang chờ người dùng phê duyệt:</strong> <code>{safe_pa}</code></p>"
+                "</div>"
+            )
 
     return (
         '<div class="ai-trace-panel">'
         f"<p><strong>Agent Execution Trace</strong> · Workflow: <code>{html.escape(workflow)}</code> · "
         f"Planner: <code>{html.escape(planner)}</code> · "
-        f"Bước: <code>{step_count}/{max_steps}</code> · "
+        f"Công cụ đã thực thi: <code>{len(steps)}</code> · "
         f"Kết quả: <code>{html.escape(outcome)}</code></p>"
         f"{table_html}"
         f"{pa_html}"

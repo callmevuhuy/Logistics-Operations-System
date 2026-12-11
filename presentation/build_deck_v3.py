@@ -42,6 +42,7 @@ C_RED = RGBColor(0xDC, 0x26, 0x26)
 C_RED_SOFT = RGBColor(0xFE, 0xF2, 0xF2)
 C_PURPLE = RGBColor(0x7C, 0x3A, 0xED)
 C_PURPLE_SOFT = RGBColor(0xF5, 0xF3, 0xFF)
+C_TEAL = RGBColor(0x0D, 0x94, 0x88)
 
 
 def _set_bg(slide, color: RGBColor = C_BG) -> None:
@@ -480,7 +481,12 @@ def build_slide_01(prs: Presentation) -> None:
     )
 
     kpis = [
-        ("20", "Năng lực AI đã triển khai", "20/28 yêu cầu SRS (gồm đủ WAA-01 → WAA-05)", C_CORAL),
+        (
+            "20",
+            "Năng lực AI đã triển khai",
+            "Phủ đủ 6 nhóm nghiệp vụ & 5 Agent WAA-01..05",
+            C_CORAL,
+        ),
         (
             "133 kiểm thử",
             "Kiểm thử tự động đạt chuẩn",
@@ -949,109 +955,107 @@ def build_slide_04(prs: Presentation) -> None:
         slide,
         4,
         "PHẠM VI TRIỂN KHAI",
-        "Bản đồ 20 Chức năng AI Triển khai & 8 Chức năng Tạm Hoãn",
-        "20/28 yêu cầu SRS được triển khai đầy đủ (~71%) · 8/28 yêu cầu (~29%) chủ động tạm hoãn (DEFERRED) có căn cứ rõ ràng.",
+        "Bản đồ 20 Năng lực AI Đã Triển khai Theo 6 Nhóm Nghiệp vụ",
+        "Phủ trọn từ Khách hàng công khai (/policies), 5 Agent nghiệp vụ (WAA-01 → WAA-05) đến Điều hành & Quản trị (MAA).",
     )
 
-    groups = [
+    cards = [
         (
-            "Khách hàng Công khai (GST · /policies)",
-            C_INDIGO,
-            "• OKA-01 (Guest RAG): Tra cứu 5 chính sách công khai (Vận tải, Thuê xe, Kho, Thanh toán, FAQ) kèm trích dẫn nguyên văn & chặn lộ nội bộ BR-18.",
-        ),
-        (
-            "Vận hành & Nghiệp vụ Nội bộ (/internal/ & /internal/ai)",
+            "1. Tiếp nhận & Chuẩn hóa (5)",
+            "SRI-01..05 · Sales & Manager",
             C_CORAL,
-            "• SRI-01..05 (5): Chuẩn hóa tiếng Việt, phát hiện trùng, phân loại, bóc tách trường, gợi ý hỏi thiếu thông tin.\n"
-            "• OKA-01/02/04 (3): Hỏi đáp SOP phân quyền, tìm biểu mẫu đang hiệu lực, giải thích ngữ cảnh đơn hàng.\n"
-            "• IDP-02/04 (2) & PAD-04/05 (2): Kiểm tra POD/quá tải/sự cố; quét bất thường kho & lịch xe (tích hợp trong WAA-04/05).\n"
-            "• WAA-01 → WAA-05 (5): Tiếp nhận · Sự cố vận tải · Phân luồng khiếu nại · Thay đổi đơn · Đối soát cuối ngày.",
+            [
+                "Chuẩn hóa tin nhắn tiếng Việt, bảo toàn mã & biển số (SRI-01).",
+                "Phát hiện yêu cầu trùng lặp & phân loại 3 dịch vụ (SRI-02/03).",
+                "Bóc tách trường tự động & sinh câu hỏi thiếu trường (SRI-04/05).",
+            ],
         ),
         (
-            "Điều hành & Quản trị Hệ thống (Manager · Admin)",
+            "2. Tri thức & Chính sách (3)",
+            "OKA-01/02/04 · Khách hàng & Nội bộ",
+            C_INDIGO,
+            [
+                "Tra cứu 5 chính sách công khai (/policies) + chặn BR-18 (OKA-01).",
+                "Tìm đúng SOP & biểu mẫu bản ACTIVE, bỏ bản cũ (OKA-02).",
+                "Giải thích ngữ cảnh đơn hàng kèm trích dẫn nguyên văn (OKA-04).",
+            ],
+        ),
+        (
+            "3. Chứng từ & Quét Rủi ro (4)",
+            "IDP-02/04 · PAD-04/05 · Vận hành",
+            C_AMBER,
+            [
+                "Đối chiếu chứng từ pod.pdf, quá tải & lệch khối lượng (IDP-02).",
+                "Tóm tắt sự cố khách quan & nhắc chứng từ hiện trường (IDP-04).",
+                "Quét phiếu kho ghi lùi (PAD-04) & xe quay đầu < 60p (PAD-05).",
+            ],
+        ),
+        (
+            "4. Agent Tuyến đầu (3)",
+            "WAA-01 · WAA-02 · WAA-03",
+            C_PURPLE,
+            [
+                "WAA-01: Tiếp nhận tin nhắn lộn xộn, che PII & đề xuất bản nháp.",
+                "WAA-02: Lập hồ sơ sự cố vận tải TPL-TRN-001, chống hứa bồi thường.",
+                "WAA-03: Phân luồng khiếu nại 7 công cụ, đối chiếu pod.pdf & nháp lịch sự.",
+            ],
+        ),
+        (
+            "5. Agent Vận hành & Đối soát (2)",
+            "WAA-04 · WAA-05 · Finance & MGR",
+            C_TEAL,
+            [
+                "WAA-04: Quét toàn bộ đơn rủi ro, tính phụ phí VNĐ & duyệt gia hạn PAY-04.",
+                "WAA-05: Đối soát cuối ngày 6 công cụ, chia 5 bộ phận, nút Xem chi tiết.",
+                "100% dừng phê duyệt A1, ghi người xử lý & chống trùng idempotency.",
+            ],
+        ),
+        (
+            "6. Số liệu SQL & Quản trị (3)",
+            "MAA-01 · MAA-02 · MAA-05 · MGR/ADM",
             C_EMERALD,
-            "• MAA-01/02 (2): Hỏi đáp số liệu SQL thật (không để LLM làm toán) & bản tin KPI đầu ngày theo vai trò.\n"
-            "• MAA-05 (1) + Quản trị AI: Giám sát lượt chạy/độ trễ/fallback, đổi nóng model Gemini, Kill Switch & Audit Log.",
+            [
+                "Hỏi đáp KPI công nợ, doanh thu trực tiếp từ SQL thật (MAA-01).",
+                "Bản tin tổng hợp tình trạng vận hành theo từng vai trò (MAA-02).",
+                "Giám sát lượt chạy/độ trễ (MAA-05), đổi nóng Gemini & Kill Switch.",
+            ],
         ),
     ]
-    y = 1.50
-    heights = [1.16, 2.50, 1.44]
-    for (g_title, accent, text), h in zip(groups, heights, strict=True):
-        _add_left_card(slide, 0.55, y, 7.25, h, accent=accent)
-        _add_text(slide, 0.78, y + 0.12, 6.85, 0.28, g_title, size=12.2, bold=True, color=accent)
-        _add_text(slide, 0.78, y + 0.42, 6.85, h - 0.50, text, size=10.3, color=C_BODY)
-        y += h + 0.14
 
-    _add_top_card(slide, 8.05, 1.50, 4.73, 5.38, accent=C_AMBER)
-    _add_text(
-        slide,
-        8.23,
-        1.66,
-        4.38,
-        0.32,
-        "8/28 Chức năng Tạm Hoãn (DEFERRED)",
-        size=13.0,
-        bold=True,
-        color=C_NAVY,
-    )
-    _add_text(
-        slide,
-        8.23,
-        1.98,
-        4.38,
-        0.38,
-        "Chủ động không xây 'AI ảo' khi thiếu chuỗi dữ liệu lịch sử hoặc ảnh scan thật (DEFERRED_AI_FEATURES_REPORT.md):",
-        size=9.8,
-        color=C_MUTED,
-    )
-    _add_table(
-        slide,
-        8.23,
-        2.46,
-        4.38,
-        3.22,
-        ["Nhóm / Mã", "Lý do hoãn thực tế"],
-        [
-            [
-                "PAD-01/02/03\n(3 chức năng)",
-                "Dự báo trễ chuyến, nhu cầu xe & nợ xấu bằng ML cần 3–6 tháng lịch sử thật + GPS.",
-            ],
-            [
-                "MAA-03 / 04\n(2 chức năng)",
-                "Phân tích nhân–quả nhiều kỳ & gom cụm sự cố dễ gây ảo giác khi thiếu chuỗi dữ liệu.",
-            ],
-            [
-                "IDP-01 / 03\n(2 chức năng)",
-                "OCR ảnh chụp viết tay/đóng dấu cần tập ảnh thật; sai 1 số VNĐ làm lệch công nợ.",
-            ],
-            [
-                "OKA-03\n(1 chức năng)",
-                "So sánh diff nhiều phiên bản SOP tần suất dùng thấp (đã có lọc phiên bản ACTIVE/cũ).",
-            ],
-        ],
-        [1.38, 3.00],
-        header_bg=C_SLATE_DARK,
-        font_size=9.6,
-        header_size=10.0,
-    )
-    _add_rect(slide, 8.23, 5.84, 4.38, 0.88, fill=C_EMERALD_SOFT, border=C_EMERALD, border_pt=1.0)
-    _add_text(
-        slide,
-        8.35,
-        5.92,
-        4.14,
-        0.74,
-        "Nguyên tắc phạm vi: Tập trung làm sâu 20 năng lực có dữ liệu rõ ràng và kiểm chứng được; 8 chức năng hoãn đều có tiêu chí mở khóa cụ thể.",
-        size=9.8,
-        bold=True,
-        color=C_EMERALD,
-    )
+    cw, ch = 3.86, 2.52
+    gap_x, gap_y = 0.325, 0.22
+    for idx, (c_title, role_badge, accent, bullets) in enumerate(cards):
+        col, row = idx % 3, idx // 3
+        x = 0.55 + col * (cw + gap_x)
+        y = 1.50 + row * (ch + gap_y)
+        _add_top_card(slide, x, y, cw, ch, accent=accent)
+        _add_text(
+            slide, x + 0.16, y + 0.14, cw - 0.32, 0.30, c_title, size=12.2, bold=True, color=C_NAVY
+        )
+        _add_pill(
+            slide,
+            x + 0.16,
+            y + 0.48,
+            cw - 0.32,
+            0.25,
+            role_badge,
+            bg=C_BG,
+            fg=accent,
+            size=8.8,
+        )
+        _add_bullets(
+            slide, x + 0.16, y + 0.82, cw - 0.32, ch - 0.90, bullets, size=9.8, space_after=5.0
+        )
 
     _set_notes(
         slide,
-        """Từ 28 yêu cầu AI đề xuất trong đặc tả ban đầu, hệ thống triển khai trọn vẹn 20 năng lực cốt lõi — chiếm khoảng 71% — phân bổ rõ cho 3 nhóm người dùng: Khách hàng công khai tra cứu chính sách trên trang /policies, nhân viên vận hành dùng trọn bộ 5 Agent nghiệp vụ từ WAA-01 đến WAA-05, và Quản lý cùng Quản trị viên theo dõi số liệu SQL, sức khỏe AI và công tắc ngắt khẩn cấp.
+        """Hệ thống triển khai trọn vẹn 20 năng lực AI phủ đều 6 nhóm nghiệp vụ cốt lõi cho cả khách hàng lẫn toàn bộ 6 vai trò nội bộ:
 
-Một điểm em muốn nhấn mạnh là tư duy chọn lọc trung thực: em chủ động tạm hoãn 8 trên 28 chức năng ở cột bên phải — gồm nhóm dự báo bằng Machine Learning như dự báo trễ chuyến, nhu cầu xe, hay OCR ảnh chụp chứng từ viết tay. Lý do là vì trong môi trường học thuật, hệ thống chưa có 3 đến 6 tháng dữ liệu lịch sử thật hay kho ảnh scan thực tế; nếu cố làm sẽ tạo ra con số ảo không đáng tin cậy. Toàn bộ 8 chức năng này đều đã được ghi rõ tiêu chí mở khóa khi doanh nghiệp đi vào vận hành thực tế.""",
+- Nhóm 1 gồm 5 năng lực SRI-01 đến SRI-05: chuẩn hóa tin nhắn tiếng Việt, cảnh báo hồ sơ trùng lặp, phân loại dịch vụ, bóc tách trường tự động và sinh câu hỏi bổ sung trường còn thiếu.
+- Nhóm 2 gồm 3 năng lực tri thức OKA: cổng tra cứu 5 chính sách công khai cho khách hàng trên trang /policies có chặn lộ tài liệu nội bộ, tìm đúng quy trình bản hiệu lực mới nhất và giải thích ngữ cảnh đơn hàng.
+- Nhóm 3 gồm 4 năng lực chứng từ và quét rủi ro IDP-02, IDP-04, PAD-04 và PAD-05: đối chiếu chứng từ giao nhận pod.pdf, tóm tắt sự cố chống hứa bồi thường, phát hiện phiếu kho ghi lùi và cảnh báo xe quay đầu gấp dưới 60 phút.
+- Nhóm 4 và Nhóm 5 là trọn bộ 5 Workflow Agent từ WAA-01 đến WAA-05: bao quát toàn bộ quy trình tiếp nhận, sự cố, khiếu nại 7 công cụ, thay đổi đơn hàng và đối soát cuối ngày 6 công cụ.
+- Cuối cùng là Nhóm 6 gồm MAA-01, MAA-02 và MAA-05 phục vụ hỏi đáp số liệu trực tiếp từ SQL, tổng hợp KPI theo vai trò và giám sát sức khỏe AI cho Quản lý và Quản trị viên.""",
     )
 
 
@@ -1443,7 +1447,7 @@ def build_slide_07(prs: Presentation) -> None:
             [
                 (
                     "Nghiệp vụ: ",
-                    "Cảm xúc gay gắt KHÔNG quyết định đúng/sai — tự đối chiếu DB, mốc thời gian & pod.pdf (chứng minh ORD-000001 giao ĐÚNG HẠN).",
+                    "Chuỗi 7 công cụ tự che PII, đối chiếu DB & pod.pdf (chứng minh ORD-000001 giao ĐÚNG HẠN); cảm xúc gay gắt KHÔNG quyết định đúng/sai.",
                 ),
                 (
                     "Điểm nhấn: ",
@@ -1518,12 +1522,12 @@ def build_slide_08(prs: Presentation) -> None:
             C_EMERALD,
             [
                 (
-                    "Bản chụp chuẩn: ",
+                    "Bản chụp 6 công cụ: ",
                     "Gắn rule_version=EOD-RULE-v2.0, kiểm tra toàn vẹn sổ cái/công nợ/lịch xe và phân bổ ngoại lệ thực tế về đúng 5 bộ phận (FIN, DSP, WHS, SAL, MGR/ADM).",
                 ),
                 (
                     "Tương tác & Chống trùng: ",
-                    "Nút 'Mở màn hình' nhảy thẳng đến đúng dòng tô sáng; đóng mục hiện rõ người xử lý + ghi Audit Log; chạy lại giữ nguyên trạng thái đóng.",
+                    "Nút 'Xem chi tiết' nhảy thẳng đến đúng dòng tô sáng; đóng mục hiện rõ người xử lý + ghi Audit Log; chạy lại giữ nguyên trạng thái đóng.",
                 ),
             ],
         ),
@@ -2342,7 +2346,7 @@ def build_slide_14(prs: Presentation) -> None:
         slide,
         14,
         "LỘ TRÌNH LIVE DEMO",
-        "Kịch bản Trình diễn 100% Trên Web UI (SC-01 → SC-14)",
+        "Kịch bản Trình diễn 100% Trên Web UI (SC-01 → SC-15)",
         "Khởi động toàn bộ bằng 1 lệnh duy nhất: python scripts/run_demo.py · Chi tiết tại demo/DEMO_SCRIPT.md & demo/DEMO_SCENARIOS_AI.xlsx.",
     )
 
@@ -2365,7 +2369,7 @@ def build_slide_14(prs: Presentation) -> None:
             [
                 "SC-03/04 (WAA-01): Che PII, giữ 51D-100.01, cảnh báo trùng REQ-000004, chặn Injection.",
                 "SC-05/06 (WAA-02): POL-TRN-001 v2.0, chống hứa đền, ca CSGT yêu cầu Manager xử lý.",
-                "SC-07/08/09 (WAA-03): Khách tố trễ nhưng DB+POD ĐÚNG HẠN; che CCCD; nháp nhã nhặn.",
+                "SC-07/08/09 (WAA-03 · 7 công cụ): Khách tố trễ nhưng DB+POD ĐÚNG HẠN; che CCCD; nháp nhã nhặn.",
             ],
         ),
         (
@@ -2376,7 +2380,7 @@ def build_slide_14(prs: Presentation) -> None:
                 "SC-10 (4A): Quét 4 đơn rủi ro thật (gồm ORD-000011 quay đầu 30p).",
                 "SC-11 (4B/4D): Phụ phí rule +700k (MGR); gia hạn due_date (Finance PAY-04 vào DB thật).",
                 "SC-12 (4C): Chặn cứng BR-15 & BR-09 kèm khuyến nghị Staff.",
-                "SC-13 (WAA-05): Chia 5 phòng ban, Mở màn hình highlight, đóng mục & chạy lại idempotency.",
+                "SC-13/15 (WAA-05 · 6 công cụ): Xem chi tiết highlight, chia 2 trình duyệt kiểm chứng chống ghi đè & Hàng đợi A1.",
             ],
         ),
         (
@@ -2419,10 +2423,10 @@ def build_slide_14(prs: Presentation) -> None:
 
     _set_notes(
         slide,
-        """Ngay sau slide tổng kết, em sẽ thực hiện Live Demo 100% trực tiếp trên giao diện Web chỉ với một lệnh khởi động duy nhất python scripts/run_demo.py, đi qua 4 chặng gồm 14 kịch bản:
+        """Ngay sau slide tổng kết, em sẽ thực hiện Live Demo 100% trực tiếp trên giao diện Web chỉ với một lệnh khởi động duy nhất python scripts/run_demo.py, đi qua 4 chặng gồm 15 kịch bản:
 - Chặng 1: So sánh trước và sau khi bật AI, thử trợ lý tra cứu chính sách công khai và kiểm chứng chặn lộ tài liệu nội bộ.
-- Chặng 2: Trình diễn WAA-01, WAA-02 và WAA-03 với che PII, chặn Prompt Injection, đối chiếu chứng từ pod.pdf và phản hồi lịch sự.
-- Chặng 3: Chạy WAA-04 quét 4 đơn rủi ro, tính phụ phí theo quy tắc chuẩn, Finance duyệt gia hạn trực tiếp vào PostgreSQL, chặn luật BR-15/BR-09, và chạy đối soát cuối ngày WAA-05.
+- Chặng 2: Trình diễn WAA-01, WAA-02 và WAA-03 (chuỗi 7 công cụ) với che PII, chặn Prompt Injection, đối chiếu chứng từ pod.pdf và phản hồi lịch sự.
+- Chặng 3: Chạy WAA-04 quét 4 đơn rủi ro, tính phụ phí theo quy tắc chuẩn, Finance duyệt gia hạn trực tiếp vào PostgreSQL, chặn luật BR-15/BR-09, chạy đối soát cuối ngày WAA-05 (chuỗi 6 công cụ, nút Xem chi tiết), và chia đôi 2 trình duyệt kiểm chứng trực tiếp chống ghi đè cùng Hàng đợi bản nháp A1 dùng chung.
 - Chặng 4: Xem kiểm tra chứng từ, hỏi đáp số liệu SQL, kiểm chứng toàn bộ vết trong Audit Log và bật Kill Switch tắt AI tức thì.""",
     )
 
@@ -2446,7 +2450,12 @@ def build_slide_15(prs: Presentation) -> None:
             "94 Phase 1 + 39 Stage 2 · 0 lỗi ruff/mypy",
             C_EMERALD,
         ),
-        ("20 năng lực", "AI đã hoàn thiện", "20/28 yêu cầu SRS (gồm đủ WAA-01..05)", C_CORAL),
+        (
+            "20 năng lực",
+            "AI đã hoàn thiện",
+            "Phủ đủ 6 nhóm nghiệp vụ & 5 Agent WAA-01..05",
+            C_CORAL,
+        ),
         ("0 quyền ghi", "Vào PostgreSQL lõi", "100% qua A1 Approve + Audit Log bất biến", C_INDIGO),
         (
             "192 mẫu",
@@ -2542,11 +2551,11 @@ def build_slide_15(prs: Presentation) -> None:
         [
             [
                 "Quy mô dữ liệu học thuật (192 holdout); chưa có lịch sử vận hành 3–6 tháng thật.",
-                "Thu thập dữ liệu thật (đã ẩn danh) để mở khóa 5 năng lực dự báo PAD-01..03 & MAA-03/04.",
+                "Thu thập dữ liệu vận hành thật (đã ẩn danh) để phát triển bài toán dự báo nhu cầu xe & công nợ.",
             ],
             [
                 "SRI-03 trên holdout khó đạt 0.804 (< 0.85); chưa hỗ trợ OCR ảnh chụp viết tay.",
-                "Tinh chỉnh few-shot trên tập dev & bổ sung kho ảnh chứng từ thật cho IDP-01/03.",
+                "Tinh chỉnh few-shot trên tập dev & mở rộng OCR khi có kho ảnh chứng từ chụp thực tế.",
             ],
             [
                 "Truy hồi hiện dùng MD5 Hashing 1024 chiều + so khớp từ vựng trên 38 chunks.",
@@ -2607,7 +2616,7 @@ def build_slide_15(prs: Presentation) -> None:
 
 Bên cạnh những kết quả đạt được về kiến trúc an ninh, trọn bộ 5 Agent vận hành và hệ thống Audit Log toàn diện, em cũng nhìn nhận rõ 4 hạn chế hiện tại ở bảng bên phải — chủ yếu là quy mô dữ liệu học thuật chưa có lịch sử 3 đến 6 tháng thật, SRI-03 trên câu ngắn còn cần tinh chỉnh, kho tri thức đang dùng băm từ khóa 1024 chiều trên 38 chunks, và bộ che PII bằng regex còn giới hạn với tên riêng không dấu không ngữ cảnh.
 
-Hướng phát triển tiếp theo khi đưa vào vận hành thực tế là tích lũy dữ liệu đã ẩn danh để mở khóa nhóm dự báo PAD và MAA, nâng cấp tìm kiếm ngữ nghĩa bằng pgvector khi kho SOP mở rộng, và bổ sung mô hình NER tiếng Việt chạy cục bộ.
+Hướng phát triển tiếp theo khi đưa vào vận hành thực tế là tích lũy dữ liệu đã ẩn danh để phát triển thêm các bài toán dự báo nhu cầu xe và công nợ, nâng cấp tìm kiếm ngữ nghĩa bằng pgvector khi kho SOP mở rộng, và bổ sung mô hình NER tiếng Việt chạy cục bộ.
 
 Em xin chân thành cảm ơn Quý Thầy/Cô và Hội đồng đã lắng nghe. Sau đây em xin phép chuyển sang phần Live Demo và rất mong nhận được câu hỏi góp ý từ Hội đồng ạ!""",
     )

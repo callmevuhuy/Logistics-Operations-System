@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from ai_enhancement.agents.pending_actions import resolve_pending_action
+from ai_enhancement.agents.pending_actions import list_pending_actions, resolve_pending_action
 from ai_enhancement.agents.waa_extended import (
     close_waa05_eod_issue,
     run_waa01_message_intake,
@@ -364,6 +364,20 @@ def test_waa01_waa02_waa03_waa04_waa05_end_to_end(monkeypatch: Any, tmp_path: An
         assert w3a["data"]["requires_mgr_review"] is True
         assert w3a["data"]["auto_sent"] is False
         assert w3a["pending_action_id"] is not None
+        assert w3a["steps_used"] == 7
+
+        # Verify trace UI hides X/N denominator and omits duplicate Confirm/Deny buttons when requested
+        from ai_enhancement.agents.trace_store import get_agent_run_detail, render_agent_trace_html
+
+        w3a_detail = get_agent_run_detail(
+            db, run_id=str(w3a["run_id"]), requester_user_id=2, requester_roles=("MGR",)
+        )
+        w3a_trace_ui = render_agent_trace_html(w3a_detail, include_pending_buttons=False)
+        assert "Công cụ đã thực thi: <code>7</code>" in w3a_trace_ui
+        assert "#7" in w3a_trace_ui
+        assert "/10" not in w3a_trace_ui
+        assert "btn-confirm" not in w3a_trace_ui
+        assert "Đề xuất A1 đang chờ người dùng phê duyệt" in w3a_trace_ui
 
         # WAA-03 Scenario 3B (warehouse damage + 15M + legal + PII -> WHS + MGR escalation, 100% masked)
         w3b = run_waa03_complaint_triage(
@@ -376,6 +390,7 @@ def test_waa01_waa02_waa03_waa04_waa05_end_to_end(monkeypatch: Any, tmp_path: An
             session=db,
         )
         assert w3b["data"]["routed_role"] == "WHS"
+        assert w3b["steps_used"] == 7
         assert "079090001234" not in w3b["data"]["masked_complaint"]
         assert "0909222333" not in w3b["data"]["masked_complaint"]
         assert "[ID_1]" in w3b["data"]["masked_complaint"]
@@ -515,6 +530,7 @@ def test_waa01_waa02_waa03_waa04_waa05_end_to_end(monkeypatch: Any, tmp_path: An
             user_id=6,
             session=db,
         )
+        assert w5_1["steps_used"] == 6
         issues_1 = w5_1["data"]["issues"]
         owners = {i["owner_role"] for i in issues_1}
         assert {"FIN", "DSP", "SAL", "MGR"}.issubset(owners)
@@ -529,6 +545,57 @@ def test_waa01_waa02_waa03_waa04_waa05_end_to_end(monkeypatch: Any, tmp_path: An
         )
         assert closed["status"] == "CLOSED"
         assert closed["closed_by_label"] == "Finance"
+        assert closed["already_closed"] is False
+        assert closed["idempotent_replay"] is False
+
+        # Second browser attempting to overwrite the same closed EOD issue -> atomic idempotency!
+        closed_replay = close_waa05_eod_issue(
+            db,
+            issue_id=fin_issue["id"],
+            user_id=6,
+            roles=("MGR",),
+            reason="Lý do ghi đè từ trình duyệt thứ 2",
+        )
+        assert closed_replay["status"] == "CLOSED"
+        assert closed_replay["already_closed"] is True
+        assert closed_replay["idempotent_replay"] is True
+        assert closed_replay["closed_by_label"] == "Finance"
+        assert "chuyển khoản" in closed_replay["close_reason"]
+        assert "ghi đè" not in closed_replay["close_reason"]
+
+        # Shared A1 pending actions queue (2-browser concurrency scenario)
+        shared_queue = list_pending_actions(
+            db,
+            requester_user_id=6,
+            requester_roles=("MGR",),
+        )
+        shared_ids = {item["id"] for item in shared_queue}
+        assert str(w1["pending_action_id"]) in shared_ids
+        assert str(w2["pending_action_id"]) in shared_ids
+
+        # Browser 1 (MGR) approves WAA-02 shared pending action -> wins
+        win_res = resolve_pending_action(
+            db,
+            action_id=str(w2["pending_action_id"]),
+            decision="CONFIRMED",
+            acting_user_id=6,
+            acting_roles=("MGR",),
+        )
+        assert win_res["status"] == "CONFIRMED"
+        assert win_res["commit_instruction"] is not None
+        assert not win_res.get("idempotent_replay")
+
+        # Browser 2 (MGR, stale screen) clicks Reject on same pending action -> atomic idempotency!
+        lose_res = resolve_pending_action(
+            db,
+            action_id=str(w2["pending_action_id"]),
+            decision="REJECTED",
+            acting_user_id=6,
+            acting_roles=("MGR",),
+        )
+        assert lose_res["status"] == "CONFIRMED"
+        assert lose_res["idempotent_replay"] is True
+        assert lose_res["commit_instruction"] is None
 
         w5_2 = run_waa05_eod_snapshot_workflow(
             requests_list=reqs,

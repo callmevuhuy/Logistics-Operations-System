@@ -31,6 +31,22 @@
   {% set can_waa01 = ("SAL" in roles or "MGR" in roles) %}
   {% set can_waa02 = ("DSP" in roles or "SAL" in roles or "MGR" in roles) %}
   {% set can_ops_agents = ("SAL" in roles or "DSP" in roles or "WHS" in roles or "FIN" in roles or "MGR" in roles) %}
+  <details id="hub-shared-queue-details" class="card-muted" style="margin-bottom:14px;">
+    <summary style="cursor:pointer;font-weight:700;font-size:0.93rem;">
+      📋 Hàng đợi bản nháp AI chờ phê duyệt A1 (Dùng chung giữa các phiên / Kiểm chứng thao tác đồng thời)
+    </summary>
+    <div style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="text-subtle" style="font-size:0.86rem;">
+          Hiển thị các đề xuất A1 đang chờ duyệt hoặc vừa chốt gần đây theo thẩm quyền vai trò của bạn. Nếu 2 trình duyệt cùng mở và bấm duyệt/từ chối cùng 1 bản nháp, khóa SQL nguyên tử chỉ cho phép đúng 1 thao tác thực thi.
+        </span>
+        <button type="button" id="btn-refresh-shared-queue" class="btn btn-secondary btn-sm">🔄 Tải lại hàng đợi</button>
+      </div>
+      <div id="hub-shared-queue-list">
+        <p class="text-subtle" style="margin:0;">Bấm "Tải lại hàng đợi" để xem danh sách bản nháp A1 hiện hành.</p>
+      </div>
+    </div>
+  </details>
   <div class="tab-bar" role="tablist" id="hub-tab-bar">
     {% if can_waa01 %}
     <button type="button" class="tab-btn" data-hub-tab="waa01">1. WAA-01 Tiếp nhận &amp; Nháp REQ</button>

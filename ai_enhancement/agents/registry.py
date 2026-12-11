@@ -39,6 +39,7 @@ WORKFLOW_ALLOWLISTS: dict[str, frozenset[str]] = {
     ),
     "WAA-03": frozenset(
         {
+            "mask_pii_and_guard",
             "classify_complaint",
             "get_order_and_pod_bundle",
             "get_lot_bundle",
@@ -64,6 +65,12 @@ WORKFLOW_ALLOWLISTS: dict[str, frozenset[str]] = {
             "get_dashboard_snapshot",
             "list_reconciliation_records",
             "run_invariant_checks",
+            "scan_overdue_orders_fin",
+            "scan_fleet_turnaround_dsp",
+            "scan_warehouse_ledger_whs",
+            "scan_incomplete_requests_sal",
+            "check_ai_queue_and_health",
+            "persist_idempotent_snapshot",
         }
     ),
     "WAA-06": frozenset(
@@ -236,7 +243,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
         name="propose_pending_action",
         description="Create A1 pending_action draft in AI DB awaiting human confirmation (never writes Phase 1 DB).",
         read_only=True,
-        allowed_roles=frozenset({"SAL", "DSP", "FIN", "MGR"}),
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
         schema={
             "type": "object",
             "properties": {
@@ -304,6 +311,17 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
             "additionalProperties": False,
         },
     ),
+    "mask_pii_and_guard": ToolSpec(
+        name="mask_pii_and_guard",
+        description="Mask personal data (CCCD, phone, email, names) locally and extract business codes before LLM.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
+        schema={
+            "type": "object",
+            "properties": {"raw_length": {"type": "integer", "minimum": 0}},
+            "additionalProperties": False,
+        },
+    ),
     "classify_complaint": ToolSpec(
         name="classify_complaint",
         description="Classify complaint topic, service type, urgency, sentiment and escalation flags.",
@@ -331,7 +349,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
         name="get_lot_bundle",
         description="Read warehouse lot balance and movement documents from Phase 1.",
         read_only=True,
-        allowed_roles=frozenset({"SAL", "WHS", "MGR"}),
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR"}),
         schema={
             "type": "object",
             "properties": {"lot_code": {"type": "string"}},
@@ -398,5 +416,47 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
             "required": ["order_code", "change_text"],
             "additionalProperties": False,
         },
+    ),
+    "scan_overdue_orders_fin": ToolSpec(
+        name="scan_overdue_orders_fin",
+        description="Scan orders for overdue receivables and completed unpaid balances (FIN).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
+    ),
+    "scan_fleet_turnaround_dsp": ToolSpec(
+        name="scan_fleet_turnaround_dsp",
+        description="Scan vehicle bookings and trips for tight turnaround risks < 60 min (DSP).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
+    ),
+    "scan_warehouse_ledger_whs": ToolSpec(
+        name="scan_warehouse_ledger_whs",
+        description="Scan warehouse lots and documents for backdated entries and ledger integrity I-1 (WHS).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
+    ),
+    "scan_incomplete_requests_sal": ToolSpec(
+        name="scan_incomplete_requests_sal",
+        description="Scan service requests for missing mandatory intake fields (D-17 / SAL).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
+    ),
+    "check_ai_queue_and_health": ToolSpec(
+        name="check_ai_queue_and_health",
+        description="Check pending A1 approval queue and AI runtime health anomalies (MGR/ADM).",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
+    ),
+    "persist_idempotent_snapshot": ToolSpec(
+        name="persist_idempotent_snapshot",
+        description="Persist idempotent EOD reconciliation snapshot and preserve CLOSED issue states.",
+        read_only=True,
+        allowed_roles=frozenset({"SAL", "DSP", "WHS", "FIN", "MGR", "ADM"}),
+        schema={"type": "object", "properties": {}, "additionalProperties": False},
     ),
 }

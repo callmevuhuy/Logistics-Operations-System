@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ai_enhancement.agents.pending_actions import list_pending_actions
 from ai_enhancement.agents.trace_store import get_agent_run_detail, render_agent_trace_html
 from ai_enhancement.agents.waa_extended import (
     close_waa05_eod_issue,
@@ -144,7 +145,7 @@ def build_hub_router(
                     requester_user_id=user_id,
                     requester_roles=roles,
                 )
-                trace_html = render_agent_trace_html(detail)
+                trace_html = render_agent_trace_html(detail, include_pending_buttons=False)
             except (KeyError, PermissionError):
                 trace_html = ""
         return {**res, "trace_html": trace_html}
@@ -460,5 +461,17 @@ def build_hub_router(
             user_id=delegation.user_id,
         )
         return {**ans, "run_id": delegation.run_id}
+
+    @router.get("/api/v1/hub/pending-actions")
+    def api_hub_list_pending_actions(
+        delegation: DelegationContext = Depends(require_all_internal),
+        db: Session = Depends(get_session_dep),
+    ) -> dict[str, Any]:
+        items = list_pending_actions(
+            db,
+            requester_user_id=delegation.user_id,
+            requester_roles=delegation.roles,
+        )
+        return {"items": items, "count": len(items)}
 
     return router

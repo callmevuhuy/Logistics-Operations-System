@@ -286,7 +286,7 @@ def create_ai_gateway_app(
                     )
                     trace_html = (
                         '<details class="trace-collapsible"><summary>🔍 Xem nhật ký thực thi Agent (Manager / Admin)</summary>'
-                        + render_agent_trace_html(trace_detail)
+                        + render_agent_trace_html(trace_detail, include_pending_buttons=False)
                         + "</details>"
                     )
                 conf_val = float(
@@ -306,8 +306,17 @@ def create_ai_gateway_app(
                     f'<button type="button" class="btn btn-secondary btn-sm" data-pending-action-id="{pa_id}" data-pending-decision="REJECTED">✖ Từ chối</button>'
                     f"</div></div>"
                 )
+                tech_bar = (
+                    '<div class="ai-tech-bar"><span class="ai-tech-label">Kỹ thuật AI áp dụng:</span> '
+                    '<span class="ai-tech-tag">Vietnamese NLP</span> '
+                    '<span class="ai-tech-tag">PII Masking</span> '
+                    '<span class="ai-tech-tag">Hybrid RAG</span> '
+                    '<span class="ai-tech-tag">Gemini LLM</span> '
+                    '<span class="ai-tech-tag">Workflow Agent</span></div>'
+                )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
+                    + tech_bar
                     + render_confidence_banner_html(conf_val)
                     + f"<p><strong>Hồ sơ:</strong> <code>{html.escape(str(req.get('code')))}</code> · "
                     f"<strong>Phân loại:</strong> {html.escape(str(req.get('service_type')))} "
@@ -479,6 +488,10 @@ def create_ai_gateway_app(
                             f"<p><strong>3. Phân tích rủi ro &amp; Luật áp dụng:</strong> {html.escape(risk_note)}</p>"
                             f"<p><strong>4. Thao tác hợp lệ tiếp theo:</strong> <code>{html.escape(', '.join(allowed_acts) if allowed_acts else 'Chỉ xem (Completed/Cancelled)')}</code></p>"
                             f"<p><strong>5. Đối chiếu chính sách:</strong> {html.escape(ctx['explanation'])}</p>"
+                            '<div class="ai-tech-bar"><span class="ai-tech-label">Kỹ thuật AI áp dụng:</span> '
+                            '<span class="ai-tech-tag">Live DB Context</span> '
+                            '<span class="ai-tech-tag">Rule Engine</span> '
+                            '<span class="ai-tech-tag">Hybrid RAG</span></div>'
                         )
                     else:
                         body_html = f"<p>{html.escape(ctx['explanation'])}</p>"
@@ -612,7 +625,7 @@ def create_ai_gateway_app(
                         )
                         trace_html = (
                             '<details class="trace-collapsible"><summary>🔍 Xem nhật ký thực thi Agent (Manager / Admin)</summary>'
-                            + render_agent_trace_html(trace_detail)
+                            + render_agent_trace_html(trace_detail, include_pending_buttons=False)
                             + "</details>"
                         )
 
@@ -641,9 +654,22 @@ def create_ai_gateway_app(
                         "không phát hiện vấn đề. Trạng thái hiện tại: chờ điều phối viên cập nhật mốc tiếp theo."
                     )
 
+                trip_tech_bar = (
+                    '<div class="ai-tech-bar"><span class="ai-tech-label">Kỹ thuật AI áp dụng:</span> '
+                    '<span class="ai-tech-tag">PDF Document Check</span> '
+                    '<span class="ai-tech-tag">Anti-Liability Guard</span> '
+                    '<span class="ai-tech-tag">Rule Engine</span>'
+                    + (
+                        ' <span class="ai-tech-tag">Workflow Agent</span>'
+                        if needs_incident_assist
+                        else ""
+                    )
+                    + "</div>"
+                )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
-                    f'<p style="padding:8px 12px;background:#f8fafc;border-left:4px solid #ff5a1f;border-radius:6px;"><strong>{html.escape(conclusion)}</strong></p>'
+                    + trip_tech_bar
+                    + f'<p style="padding:8px 12px;background:#f8fafc;border-left:4px solid #ff5a1f;border-radius:6px;"><strong>{html.escape(conclusion)}</strong></p>'
                     f"<p><strong>Kiểm tra chứng từ (IDP-02):</strong> {html.escape(idp_status)}</p>"
                     + issues_html
                     + waa2_html
@@ -699,11 +725,15 @@ def create_ai_gateway_app(
                 )
                 body_html = (
                     f'<p class="ai-badge ai-badge-live"><strong>{html.escape(LIVE_DATA_BADGE)}</strong></p>'
+                    '<div class="ai-tech-bar"><span class="ai-tech-label">Kỹ thuật AI áp dụng:</span> '
+                    '<span class="ai-tech-tag">Cross-Module Anomaly Scan</span> '
+                    '<span class="ai-tech-tag">Rule Engine (VNĐ)</span> '
+                    '<span class="ai-tech-tag">Workflow Agent</span></div>'
                     f"<p><strong>Cảnh báo liên module (PAD-05):</strong> {pad5['anomaly_count']} | "
                     f"<strong>Đối soát I-1..I-6 (WAA-05):</strong> {'Đạt' if waa5['data']['invariants_passed'] else 'Lệch'}</p>"
                     + pad5_list_html
                     + scope_note
-                    + render_agent_trace_html(trace_detail)
+                    + render_agent_trace_html(trace_detail, include_pending_buttons=False)
                 )
             elif slot == "lot.detail.alerts" and entity_id and entity_id.isdigit():
                 lot = app.state.phase1_client.get_lot(

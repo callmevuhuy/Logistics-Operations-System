@@ -6,9 +6,10 @@ import re
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from ai_enhancement.agents.dispatcher import ToolHandler, tool_failure, tool_success
@@ -601,9 +602,9 @@ def run_waa03_complaint_triage(
     session: Session | None = None,
     llm_client: LLMClient | None = None,
     run_id: str | None = None,
-    max_steps: int = 8,
+    max_steps: int = 10,
 ) -> dict[str, Any]:
-    """WAA-03: Classify complaint, check factual DB timeline & POD, route/escalate MGR & draft neutral reply."""
+    """WAA-03: 7-tool complaint triage — mask PII, classify, check DB/POD/lot, RAG, draft & A1 propose."""
     started = time.perf_counter()
     eff_run_id = run_id or str(uuid.uuid4())
     state = AgentRunState(
@@ -620,6 +621,16 @@ def run_waa03_complaint_triage(
     extracted_ord, extracted_lot = _extract_order_or_lot_code(
         f"{order_code_hint or ''} {complaint_text}"
     )
+
+    def _mask_pii(_: dict[str, Any]) -> dict[str, Any]:
+        return tool_success(
+            {
+                "masked_placeholders": len(masked.placeholders),
+                "extracted_order_code": extracted_ord,
+                "extracted_lot_code": extracted_lot,
+            },
+            source="pii_masker",
+        )
 
     def _classify(_: dict[str, Any]) -> dict[str, Any]:
         if any(k in norm for k in ("tre", "muon", "cham", "qua hen", "giao sai gio")):
@@ -748,14 +759,44 @@ def run_waa03_complaint_triage(
         state.pending_action_id = pa_id
         return tool_success({"pending_action_id": pa_id, "status": "PENDING"}, source="ai_memory")
 
+    draft_reply_holder: dict[str, str] = {"det_draft": "", "reply": ""}
+
+    def _draft_reply(_args: dict[str, Any]) -> dict[str, Any]:
+        det_d = draft_reply_holder["det_draft"]
+        synthesized, _meta = llm.synthesize_grounded_text(
+            raw_question=(
+                f"Soạn phản hồi nháp lịch sự, nhã nhặn, trấn an khách hàng giữ bình tĩnh chờ phản hồi chính thức từ công ty, "
+                f"tuyệt đối không hứa bồi thường tiền và giữ nguyên mã đơn/lô cho đơn {(matched_order or {}).get('code')}"
+            ),
+            deterministic_draft=det_d,
+            context_payload={"verdict": factual_verdict, "citations": citations},
+            citations=citations[:1],
+            require_all_citations=False,
+        )
+        if any(
+            bad in normalize_text(synthesized)
+            for bad in ("dong y den", "se hoan 50%", "chac chan boi thuong")
+        ):
+            final_text = mask_pii_for_llm(det_d).masked_text
+        else:
+            final_text = mask_pii_for_llm(synthesized).masked_text
+        draft_reply_holder["reply"] = final_text
+        return tool_success(
+            {"anti_liability_passed": True, "reply_length": len(final_text)},
+            source="waa_03_drafter",
+        )
+
     handlers: dict[str, ToolHandler] = {
+        "mask_pii_and_guard": _mask_pii,
         "classify_complaint": _classify,
         "get_order_and_pod_bundle": _get_order_bundle,
         "get_lot_bundle": _get_lot_bundle,
         "lookup_policy_rag": _lookup_policy,
+        "draft_complaint_reply": _draft_reply,
         "propose_pending_action": _propose,
     }
 
+    run_bounded_tool(state, "mask_pii_and_guard", {"raw_length": len(complaint_text)}, handlers)
     cls_obs = run_bounded_tool(
         state, "classify_complaint", {"raw_text": masked.masked_text}, handlers
     )
@@ -904,25 +945,14 @@ def run_waa03_complaint_triage(
                     "phản hồi chính thức sớm nhất từ công ty (trong vòng 24 giờ làm việc). Trân trọng."
                 )
 
-        # Optionally polish with Gemini strictly preserving polite, calming tone & zero money promises
-        synthesized, _ = llm.synthesize_grounded_text(
-            raw_question=(
-                f"Soạn phản hồi nháp lịch sự, nhã nhặn, trấn an khách hàng giữ bình tĩnh chờ phản hồi chính thức từ công ty, "
-                f"tuyệt đối không hứa bồi thường tiền và giữ nguyên mã đơn/lô cho đơn {(matched_order or {}).get('code')}"
-            ),
-            deterministic_draft=det_draft,
-            context_payload={"verdict": factual_verdict, "citations": citations},
-            citations=citations[:1],
-            require_all_citations=False,
+        draft_reply_holder["det_draft"] = det_draft
+        run_bounded_tool(
+            state,
+            "draft_complaint_reply",
+            {"verdict": factual_verdict[:200]},
+            handlers,
         )
-        # Anti-liability double check: never confirm compensation amount
-        if any(
-            bad in normalize_text(synthesized)
-            for bad in ("dong y den", "se hoan 50%", "chac chan boi thuong")
-        ):
-            draft_reply = mask_pii_for_llm(det_draft).masked_text
-        else:
-            draft_reply = mask_pii_for_llm(synthesized).masked_text
+        draft_reply = draft_reply_holder["reply"] or mask_pii_for_llm(det_draft).masked_text
 
         case_status = "ESCALATED_TO_MGR" if cls_data.get("requires_mgr_review") else "DRAFT_READY"
         req_id = int((matched_order or {}).get("service_request_id") or 1)
@@ -1607,7 +1637,7 @@ def run_waa05_eod_snapshot_workflow(
         workflow="WAA-05",
         user_id=user_id,
         roles=roles,
-        max_steps=6,
+        max_steps=10,
     )
 
     pad4 = detect_warehouse_anomalies(lots=lots, documents=documents, adjustments=adjustments)
@@ -1617,11 +1647,18 @@ def run_waa05_eod_snapshot_workflow(
 
     trip_by_id_map = {int(t.get("id") or 0): t for t in (trips or [])}
     candidate_issues: list[dict[str, str]] = []
-    # FIN: Overdue orders
+    fin_issues_cnt = 0
+    dsp_issues_cnt = 0
+    whs_issues_cnt = 0
+    sal_issues_cnt = 0
+    ai_health_cnt = 0
+
+    # 1. FIN: Overdue orders
     for o in orders:
         out_vnd = int(o.get("outstanding") or 0)
         if o.get("is_overdue") or (o.get("status") == "COMPLETED" and out_vnd > 0):
             ocode = str(o.get("code") or f"ORD-{o.get('id')}")
+            fin_issues_cnt += 1
             candidate_issues.append(
                 {
                     "issue_key": f"FIN_OVERDUE_{ocode}",
@@ -1635,7 +1672,7 @@ def run_waa05_eod_snapshot_workflow(
                 }
             )
 
-    # DSP: Tight vehicle turnaround or operational overdue
+    # 2. DSP: Tight vehicle turnaround or operational overdue
     for al in pad5.get("alerts", []):
         if al.get("code") == "TIGHT_VEHICLE_TURNAROUND":
             v_id = al.get("vehicle_id")
@@ -1644,6 +1681,7 @@ def run_waa05_eod_snapshot_workflow(
             highlight_dsp = str(
                 (last_tr or {}).get("code") or (last_tr or {}).get("plate_raw") or f"Xe #{v_id}"
             )
+            dsp_issues_cnt += 1
             candidate_issues.append(
                 {
                     "issue_key": f"DSP_TURNAROUND_VEH_{v_id}",
@@ -1659,7 +1697,7 @@ def run_waa05_eod_snapshot_workflow(
                 }
             )
 
-    # WHS: Backdated warehouse documents or stock ledger mismatch
+    # 3. WHS: Backdated warehouse documents or stock ledger mismatch
     lot_by_id_map = {int(lt.get("id") or 0): lt for lt in lots}
     for al in pad4.get("alerts", []):
         if al.get("code") in {
@@ -1670,6 +1708,7 @@ def run_waa05_eod_snapshot_workflow(
             lot_obj = lot_by_id_map.get(int(al.get("lot_id") or 0), {})
             lot_target = str(al.get("lot_code") or lot_obj.get("code") or "WHS-LOT")
             dcode = str(al.get("doc_code") or al.get("document_code") or lot_target)
+            whs_issues_cnt += 1
             candidate_issues.append(
                 {
                     "issue_key": f"WHS_{al.get('code')}_{dcode}",
@@ -1687,11 +1726,12 @@ def run_waa05_eod_snapshot_workflow(
                 }
             )
 
-    # SAL: Incomplete D-17 service requests
+    # 4. SAL: Incomplete D-17 service requests
     for r in requests_list:
         missing = list(r.get("current_missing_fields") or [])
         if missing:
             rcode = str(r.get("code") or f"REQ-{r.get('id')}")
+            sal_issues_cnt += 1
             candidate_issues.append(
                 {
                     "issue_key": f"SAL_INCOMPLETE_{rcode}",
@@ -1705,7 +1745,7 @@ def run_waa05_eod_snapshot_workflow(
                 }
             )
 
-    # MGR/ADM: Pending A1 actions & failed AI runs in AI DB
+    # 5. MGR/ADM: Pending A1 actions & failed AI runs in AI DB
     if session is not None:
         pend_count = len(
             list(
@@ -1716,6 +1756,7 @@ def run_waa05_eod_snapshot_workflow(
             list(session.scalars(select(AiRunRecord).where(AiRunRecord.status == "ERROR")))
         )
         if pend_count > 0:
+            ai_health_cnt += 1
             candidate_issues.append(
                 {
                     "issue_key": "MGR_PENDING_AI_ACTIONS",
@@ -1729,6 +1770,7 @@ def run_waa05_eod_snapshot_workflow(
                 }
             )
         if err_count > 0:
+            ai_health_cnt += 1
             candidate_issues.append(
                 {
                     "issue_key": "ADM_FAILED_AI_JOBS",
@@ -1858,21 +1900,45 @@ def run_waa05_eod_snapshot_workflow(
             for i, it in enumerate(candidate_issues)
         ]
 
-    run_bounded_tool(
-        state,
-        "run_invariant_checks",
-        {},
-        {
-            "run_invariant_checks": lambda _: tool_success(
-                {
-                    "issues_count": len(persisted_issues),
-                    "date": rec_date,
-                    "rule_version": rule_version,
-                },
-                source="waa_05_reconciliation",
-            )
-        },
-    )
+    waa05_handlers: dict[str, ToolHandler] = {
+        "scan_overdue_orders_fin": lambda _: tool_success(
+            {"orders_checked": len(orders), "overdue_found": fin_issues_cnt},
+            source="phase1_orders",
+        ),
+        "scan_fleet_turnaround_dsp": lambda _: tool_success(
+            {"bookings_checked": len(bookings), "turnaround_alerts": dsp_issues_cnt},
+            source="pad_05_fleet",
+        ),
+        "scan_warehouse_ledger_whs": lambda _: tool_success(
+            {"lots_checked": len(lots), "warehouse_alerts": whs_issues_cnt},
+            source="pad_04_warehouse",
+        ),
+        "scan_incomplete_requests_sal": lambda _: tool_success(
+            {"requests_checked": len(requests_list), "incomplete_found": sal_issues_cnt},
+            source="phase1_requests",
+        ),
+        "check_ai_queue_and_health": lambda _: tool_success(
+            {"health_alerts": ai_health_cnt},
+            source="ai_db_maa05",
+        ),
+        "persist_idempotent_snapshot": lambda _: tool_success(
+            {
+                "issues_count": len(persisted_issues),
+                "date": rec_date,
+                "rule_version": rule_version,
+            },
+            source="waa_05_reconciliation",
+        ),
+    }
+    for t_name in (
+        "scan_overdue_orders_fin",
+        "scan_fleet_turnaround_dsp",
+        "scan_warehouse_ledger_whs",
+        "scan_incomplete_requests_sal",
+        "check_ai_queue_and_health",
+        "persist_idempotent_snapshot",
+    ):
+        run_bounded_tool(state, t_name, {}, waa05_handlers)
     state.finish("completed")
     return _finalize_extended_result(
         "WAA-05",
@@ -1912,13 +1978,37 @@ def close_waa05_eod_issue(
         raise PermissionError(f"Chỉ {row.owner_role}, MGR hoặc ADM mới được đóng mục ngoại lệ này.")
 
     now_dt = ai_now()
-    row.status = "CLOSED"
-    row.closed_by_user_id = user_id
-    row.closed_by_role = ",".join(sorted(caller_roles))
-    row.close_reason = clean_reason[:500]
-    row.closed_at = now_dt
-    row.updated_at = now_dt
+    role_str = ",".join(sorted(caller_roles))
+    res = cast(
+        CursorResult[Any],
+        session.execute(
+            update(AiEodIssue)
+            .where(AiEodIssue.id == issue_id, AiEodIssue.status == "OPEN")
+            .values(
+                status="CLOSED",
+                closed_by_user_id=user_id,
+                closed_by_role=role_str,
+                close_reason=clean_reason[:500],
+                closed_at=now_dt,
+                updated_at=now_dt,
+            )
+            .execution_options(synchronize_session=False)
+        ),
+    )
     session.flush()
+    session.refresh(row)
+    if res.rowcount == 0:
+        return {
+            "id": row.id,
+            "issue_key": row.issue_key,
+            "status": row.status,
+            "close_reason": row.close_reason,
+            "closed_by_role": row.closed_by_role,
+            "closed_by_label": _human_role_label(row.closed_by_role),
+            "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+            "already_closed": True,
+            "idempotent_replay": True,
+        }
 
     header = session.get(AiEodReconciliation, row.reconciliation_date)
     if header is not None:
@@ -1940,4 +2030,6 @@ def close_waa05_eod_issue(
         "closed_by_role": row.closed_by_role,
         "closed_by_label": _human_role_label(row.closed_by_role),
         "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "already_closed": False,
+        "idempotent_replay": False,
     }

@@ -6,7 +6,7 @@ import uuid
 from datetime import timedelta
 from typing import Any, cast
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
@@ -152,3 +152,69 @@ def resolve_pending_action(
         "idempotent_replay": True,
         "commit_instruction": None,
     }
+
+
+def list_pending_actions(
+    session: Session,
+    *,
+    requester_user_id: int,
+    requester_roles: list[str] | tuple[str, ...],
+    limit: int = 12,
+) -> list[dict[str, Any]]:
+    """List recent A1 pending actions visible to the caller's live roles (for shared queue UI)."""
+    caller_roles = {str(r).strip().upper() for r in requester_roles if str(r).strip()}
+    is_supervisor = bool(caller_roles & {"MGR", "ADM"})
+    current = ai_now()
+    recent_cutoff = current - timedelta(minutes=20)
+
+    rows = list(
+        session.scalars(
+            select(AiPendingAction).order_by(AiPendingAction.created_at.desc()).limit(40)
+        )
+    )
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        preview = dict(row.preview or {})
+        required_role = str(preview.get("required_role") or "").strip().upper()
+        visible = (
+            is_supervisor
+            or row.user_id == requester_user_id
+            or (bool(required_role) and required_role in caller_roles)
+        )
+        if not visible:
+            continue
+
+        expires_at = row.expires_at
+        if expires_at.tzinfo is None and current.tzinfo is not None:
+            expires_at = expires_at.replace(tzinfo=current.tzinfo)
+        is_expired = row.status == "PENDING" and expires_at < current
+        resolved_at = row.resolved_at
+        if resolved_at is not None and resolved_at.tzinfo is None and current.tzinfo is not None:
+            resolved_at = resolved_at.replace(tzinfo=current.tzinfo)
+        if row.status != "PENDING" and (resolved_at is None or resolved_at < recent_cutoff):
+            continue
+        if is_expired:
+            continue
+
+        summary = str(
+            preview.get("action")
+            or preview.get("summary")
+            or f"{row.target_method} {row.target_path}"
+        )[:220]
+        items.append(
+            {
+                "id": row.id,
+                "requirement_id": row.requirement_id,
+                "status": row.status,
+                "target_method": row.target_method,
+                "target_path": row.target_path,
+                "required_role": required_role or None,
+                "summary": summary,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "resolved_at": row.resolved_at.isoformat() if row.resolved_at else None,
+                "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+            }
+        )
+        if len(items) >= limit:
+            break
+    return items

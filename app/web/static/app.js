@@ -1000,6 +1000,14 @@
     if (!isMgrOrAdm || !traceHtml) return "";
     return '<details class="trace-collapsible"><summary>🔍 Xem nhật ký thực thi Agent (Dành cho Manager / Admin)</summary>' + traceHtml + "</details>";
   }
+  function renderAiTechTags(tags) {
+    if (!tags || !tags.length) return "";
+    return (
+      '<div class="ai-tech-bar"><span class="ai-tech-label">Kỹ thuật AI áp dụng:</span> ' +
+      tags.map(function (t) { return '<span class="ai-tech-tag">' + esc(t) + "</span>"; }).join(" ") +
+      "</div>"
+    );
+  }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -1191,7 +1199,7 @@
         if (d.status !== "CONFIRMED" || !d.commit_instruction) {
           if (statusEl) {
             statusEl.innerHTML = d.idempotent_replay
-              ? '<span class="badge badge-neutral">Đã chốt trạng thái ' + esc(d.status) + " trước đó (idempotency — giữ nguyên kết quả đã xử lý, không ghi đè).</span>"
+              ? '<div class="ai-confidence-warn" style="margin-top:6px;"><p style="margin:0;"><strong>⚠️ Đề xuất đã được chốt trước đó (' + esc(d.status) + "):</strong> Hệ thống giữ nguyên kết quả đầu tiên (idempotency — không tạo bản ghi trùng, không ghi đè).</p></div>"
               : '<span class="badge badge-neutral">Đã xử lý: ' + esc(d.status) + "</span>";
           }
           return;
@@ -1243,6 +1251,7 @@
           var a = d.analysis || {};
           if (a.blocked_injection) {
             outEl.innerHTML =
+              renderAiTechTags(["Safety Firewall", "Vietnamese NLP", "Workflow Agent"]) +
               '<div class="alert alert-error"><strong>🛡️ Đã chặn Prompt Injection / Vượt quyền:</strong> ' + esc(a.safety_reason) + "</div>" +
               '<p><strong>Gợi ý trả lời an toàn:</strong> ' + esc(a.suggested_customer_reply) + "</p>" +
               renderCollapsibleTrace(res.data.trace_html);
@@ -1258,6 +1267,7 @@
             ? '<div class="ai-confidence-warn"><p><strong>⚠️ Độ tin cậy thấp (' + Math.round((a.confidence || 0) * 100) + "% &lt; 70%):</strong> Thông tin còn mơ hồ/thiếu trường — không tự suy diễn.</p></div>"
             : "";
           outEl.innerHTML =
+            renderAiTechTags(["Vietnamese NLP", "PII Masking", "Hybrid RAG", "Gemini LLM", "Workflow Agent"]) +
             warnHtml +
             "<p><strong>Dữ liệu đã ẩn thông tin cá nhân trước khi gửi AI:</strong> <code>" + esc(a.masked_input) + "</code></p>" +
             "<p><strong>Văn bản chuẩn hóa:</strong> " + esc(a.normalized_text) + "</p>" +
@@ -1295,6 +1305,7 @@
             return "<li><code>" + esc(m.citation) + "</code> — " + esc(m.snippet) + "</li>";
           }).join("");
           outEl.innerHTML =
+            renderAiTechTags(["Hybrid RAG (Version Guard)", "Anti-Liability Guard", "Gemini LLM", "Workflow Agent"]) +
             escBanner +
             "<p><strong>Chuyến:</strong> <code>" + esc(d.trip_code) + "</code> · <strong>Mức độ:</strong> <span class='badge badge-red'>" + esc(d.severity) + "</span></p>" +
             "<p class='badge badge-amber'>" + esc(d.anti_liability_note) + "</p>" +
@@ -1337,6 +1348,7 @@
             return "<li><strong>" + esc(t.moc) + ":</strong> <code>" + esc(JSON.stringify(t)) + "</code></li>";
           }).join("");
           outEl.innerHTML =
+            renderAiTechTags(["Vietnamese NLP", "PII Masking", "Hybrid RAG", "DB Fact-Check", "Workflow Agent"]) +
             mgrHtml +
             warnHtml +
             "<p><strong>Phân loại:</strong> <span class='badge badge-blue'>" + esc(cls.topic) + "</span> <span class='badge badge-amber'>" + esc(cls.urgency) + " · Cảm xúc: " + esc(cls.sentiment) + "</span> <span class='badge badge-green'>Cảm xúc KHÔNG quyết định đúng/sai</span></p>" +
@@ -1379,6 +1391,7 @@
             );
           }).join("");
           outEl.innerHTML =
+            renderAiTechTags(["Cross-Module Anomaly Scan", "Rule Engine (VNĐ)", "Workflow Agent"]) +
             "<p>Đã quét <strong>" + esc(d.scanned_orders) + "</strong> đơn hàng, phát hiện <strong>" + (d.findings || []).length + "</strong> đơn cần chú ý:</p>" +
             '<div class="table-wrap"><table class="data-table"><thead><tr><th>Đơn</th><th>Vấn đề &amp; Biện pháp SRS</th><th>Nhóm luật</th><th>Chọn</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
           outEl.querySelectorAll("[data-waa04-pick]").forEach(function (pickBtn) {
@@ -1415,6 +1428,7 @@
             ? '<div class="card-muted" style="margin:10px 0;border-left:4px solid #f59e0b;"><strong>💡 Khuyến nghị hướng xử lý cho nhân viên:</strong><p style="margin:6px 0 0;">' + esc(d.staff_recommendation) + "</p></div>"
             : "";
           outEl.innerHTML =
+            renderAiTechTags(["Rule Engine (VNĐ)", "DB Invariant Guard", "Workflow Agent"]) +
             "<p><strong>Đơn:</strong> <code>" + esc(d.order_code) + "</code> (" + esc(d.order_status) + ") · <strong>Kết luận SRS:</strong> " + clsBadge + "</p>" +
             "<p>" + esc(d.summary) + "</p>" +
             recBox +
@@ -1434,8 +1448,61 @@
     });
   }
 
+  /* Shared A1 Pending Actions Queue (2-browser concurrency demo & supervisor view) */
+  var sharedQueueDetails = document.getElementById("hub-shared-queue-details");
+  var btnRefreshQueue = document.getElementById("btn-refresh-shared-queue");
+  function loadSharedPendingQueue() {
+    var listEl = document.getElementById("hub-shared-queue-list");
+    if (!listEl) return;
+    listEl.innerHTML = '<p class="text-subtle" style="margin:0;">Đang tải danh sách bản nháp A1 dùng chung...</p>';
+    hubFetch("/ui/ai/hub/pending-actions", "GET")
+      .then(function (res) {
+        if (!res.ok) {
+          listEl.innerHTML = '<div class="alert alert-error">' + esc((res.data && res.data.message) || "Không tải được hàng đợi bản nháp A1.") + "</div>";
+          return;
+        }
+        var items = (res.data && res.data.items) || [];
+        if (!items.length) {
+          listEl.innerHTML = '<p class="text-subtle" style="margin:0;">Hiện chưa có bản nháp A1 nào đang chờ duyệt hoặc vừa xử lý gần đây.</p>';
+          return;
+        }
+        listEl.innerHTML = items.map(function (it) {
+          var pid = esc(it.id);
+          var badgeCls = it.status === "PENDING" ? "badge-amber" : (it.status === "CONFIRMED" ? "badge-green" : "badge-neutral");
+          var actionBtns = it.status === "PENDING"
+            ? '<div style="display:flex;gap:8px;margin-top:8px;">' +
+              '<button type="button" class="btn btn-sm" data-hub-resolve="' + pid + '" data-hub-decision="CONFIRMED">✅ Phê duyệt &amp; Thực thi (Approve)</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-hub-resolve="' + pid + '" data-hub-decision="REJECTED">✖ Từ chối (Deny)</button>' +
+              "</div>"
+            : '<p class="text-subtle" style="margin:6px 0 0;font-size:0.84rem;">Đã chốt lúc: ' + esc(fmtDateTime(it.resolved_at)) + "</p>";
+          return (
+            '<div class="ai-pending-box" style="margin-bottom:10px;" data-hub-pa-box="' + pid + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            "<div><span class='badge badge-blue'>" + esc(it.requirement_id) + "</span> <code style='font-size:0.8rem;'>" + pid + "</code>" +
+            (it.required_role ? " · Quyền duyệt: <span class='badge badge-neutral'>" + esc(fmtRoleName(it.required_role)) + "</span>" : "") +
+            "</div>" +
+            '<span class="badge ' + badgeCls + '">' + esc(it.status) + "</span>" +
+            "</div>" +
+            '<p style="margin:6px 0 0;font-size:0.9rem;"><strong>Đề xuất:</strong> ' + esc(it.summary) + " <span class='text-subtle'>(" + esc(fmtDateTime(it.created_at)) + ")</span></p>" +
+            actionBtns +
+            '<div class="hub-resolve-status text-subtle" style="margin-top:6px;"></div>' +
+            "</div>"
+          );
+        }).join("");
+      })
+      .catch(function (err) {
+        listEl.innerHTML = '<div class="alert alert-error">Lỗi kết nối: ' + esc(err && err.message) + "</div>";
+      });
+  }
+  if (btnRefreshQueue) btnRefreshQueue.addEventListener("click", loadSharedPendingQueue);
+  if (sharedQueueDetails) {
+    sharedQueueDetails.addEventListener("toggle", function () {
+      if (sharedQueueDetails.open) loadSharedPendingQueue();
+    });
+  }
+
   /* WAA-05 */
-  function loadWaa05() {
+  function loadWaa05(noticeHtml) {
     var outEl = document.getElementById("waa05-output");
     outEl.style.display = "block";
     outEl.innerHTML = '<p class="text-subtle">Đang tạo bản chụp đối soát cuối ngày (kiểm tra bất biến I-1..I-6)...</p>';
@@ -1457,12 +1524,14 @@
             "<td><span class='badge badge-blue'>" + esc(fmtRoleName(iss.owner_role)) + "</span></td>" +
             "<td class='mono'>" + esc(iss.entity_code) + "</td>" +
             "<td><strong>" + esc(iss.title) + "</strong><br><small>" + esc(iss.detail) + "</small></td>" +
-            '<td><a class="btn btn-secondary btn-sm" href="' + esc(iss.target_link) + '">Mở màn hình</a></td>' +
+            '<td><a class="btn btn-secondary btn-sm" href="' + esc(iss.target_link) + '">Xem chi tiết</a></td>' +
             "<td>" + closeUi + "</td>" +
             "</tr>"
           );
         }).join("");
         outEl.innerHTML =
+          renderAiTechTags(["Cross-Module Anomaly Scan", "Idempotent Snapshot", "Workflow Agent"]) +
+          (noticeHtml || "") +
           "<p><strong>Bản chụp:</strong> <code>" + esc(d.reconciliation_date) + "</code> · <strong>Rule:</strong> <code>" + esc(d.rule_version) + "</code> · <strong>Tổng ngoại lệ:</strong> " + esc(d.total_issues) + " (Mở: " + esc(d.open_issues) + ", Đóng: " + esc(d.closed_issues) + ")</p>" +
           '<div class="table-wrap"><table class="data-table"><thead><tr><th>Bộ phận</th><th>Đối tượng</th><th>Ngoại lệ thực tế</th><th>Xử lý</th><th>Đóng mục</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
           renderCollapsibleTrace(res.data.trace_html);
@@ -1472,7 +1541,7 @@
       });
   }
   var btnWaa05 = document.getElementById("btn-run-waa05");
-  if (btnWaa05) btnWaa05.addEventListener("click", loadWaa05);
+  if (btnWaa05) btnWaa05.addEventListener("click", function () { loadWaa05(""); });
 
   root.addEventListener("click", function (ev) {
     var cbtn = ev.target && ev.target.closest ? ev.target.closest("[data-close-eod]") : null;
@@ -1488,7 +1557,16 @@
           cbtn.disabled = false;
           return;
         }
-        loadWaa05();
+        var d = res.data || {};
+        var banner = "";
+        if (d.idempotent_replay || d.already_closed) {
+          banner =
+            '<div class="ai-confidence-warn" style="margin-bottom:10px;"><p style="margin:0;">' +
+            "<strong>⚠️ Ngoại lệ đã được đóng trước đó bởi " + esc(d.closed_by_label || "người dùng khác") + ":</strong> " +
+            'Hệ thống giữ nguyên kết quả đầu tiên (idempotency — không ghi đè lý do gốc: "' + esc(d.close_reason || "") + '").' +
+            "</p></div>";
+        }
+        loadWaa05(banner);
       });
   });
 
@@ -1506,6 +1584,7 @@
         }
         var d = res.data;
         outEl.innerHTML =
+          renderAiTechTags(["PDF Document Check", "Anti-Liability Guard", "Rule Engine"]) +
           "<p><strong>Chuyến:</strong> <code>" + esc(d.trip_code) + "</code> (" + esc(d.trip_status) + ")</p>" +
           "<p><strong>Tệp đính kèm:</strong> " + esc((d.attachments || []).join(", ") || "Không có") + "</p>" +
           "<p><strong>IDP-02 Đối chiếu:</strong> " + esc((d.consistency || {}).summary || JSON.stringify(d.consistency)) + "</p>" +
@@ -1528,6 +1607,7 @@
         }
         var d = res.data;
         outEl.innerHTML =
+          renderAiTechTags(["SQL Metrics Engine", "Zero-LLM-Math"]) +
           ((d.confidence || 0) < 0.7 ? '<div class="ai-confidence-warn"><p>⚠️ Độ tin cậy thấp (&lt; 70%): cần kiểm tra lại trên bảng KPI.</p></div>' : "") +
           "<p>" + esc(d.answer) + "</p>";
       });
@@ -1544,7 +1624,9 @@
           outEl.innerHTML = '<div class="alert alert-error">' + esc((res.data && res.data.message) || "Chỉ MGR/ADM xem được MAA-05.") + "</div>";
           return;
         }
-        outEl.innerHTML = "<pre style='white-space:pre-wrap;font-size:0.82rem;'>" + esc(JSON.stringify(res.data, null, 2)) + "</pre>";
+        outEl.innerHTML =
+          renderAiTechTags(["AI Telemetry", "Governance Monitoring"]) +
+          "<pre style='white-space:pre-wrap;font-size:0.82rem;'>" + esc(JSON.stringify(res.data, null, 2)) + "</pre>";
       });
     });
   }

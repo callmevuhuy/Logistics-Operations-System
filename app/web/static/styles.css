@@ -1069,3 +1069,31 @@ input:focus, select:focus, textarea:focus {
   font-size: 1.2rem;
   color: var(--text);
 }
+.ai-tech-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px 0;
+  padding: 7px 10px;
+  background: #f1f5f9;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+.ai-tech-label {
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+.ai-tech-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+  font-weight: 600;
+  font-size: 0.75rem;
+}

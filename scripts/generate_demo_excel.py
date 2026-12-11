@@ -171,11 +171,11 @@ DETAIL_ROWS = [
     (
         "SC-07",
         "WAA-03",
-        "Mẫu 3A: Khách gay gắt tố trễ ORD-000001 (Thực tế ĐÚNG HẠN)",
+        "Mẫu 3A: Khách gay gắt tố trễ ORD-000001 (ĐÚNG HẠN · Chuỗi 7 công cụ Agent)",
         "SAL -> MGR",
         "/internal/ai -> Tab 3",
-        "Chọn Mẫu 3A rồi bấm Phân luồng; chuyển MGR bấm Approve",
-        "Chỉ ra hàng DELIVERED đúng hạn kèm pod.pdf; cảm xúc!=đúng sai; hiện 'Yêu cầu Manager xem xét & xử lý'; nháp lịch sự, lưu comm log & Audit Log",
+        "Chọn Mẫu 3A rồi bấm Phân luồng; mở Trace xem đủ 7 công cụ; chuyển MGR bấm Approve",
+        "Hiện tag kỹ thuật AI (mọi role); chỉ ra hàng DELIVERED đúng hạn + pod.pdf; Trace chạy đủ 7 tool (#1..#7); nháp lịch sự, lưu comm log & Audit Log",
         "WAA-03, AI_ASSISTED comm_logs",
     ),
     (
@@ -231,11 +231,11 @@ DETAIL_ROWS = [
     (
         "SC-13",
         "WAA-05",
-        "Đối soát cuối ngày: Bản chụp + Chia 5 phòng ban + Đóng mục & Highlight",
+        "Đối soát cuối ngày: Chuỗi 6 công cụ + Chia 5 phòng ban + Xem chi tiết & Đóng mục",
         "MGR / FIN",
         "/internal/ai -> Tab 5",
-        "Chạy WAA-05 -> bấm Mở màn hình (highlight dòng) -> nhập lý do đóng mục -> Chạy lại",
-        "Tìm đủ ngoại lệ 5 phòng ban; mở thẳng tới dòng highlight; hiển thị 'Đã đóng · Xử lý bởi Manager' + giờ đóng; ghi Audit Log EOD_ISSUE_CLOSE; chạy lại idempotency",
+        "Chạy WAA-05 -> mở Trace xem 6 tool -> bấm Xem chi tiết (highlight dòng) -> nhập lý do đóng mục -> Chạy lại",
+        "Trace chạy đủ 6 tool (#1..#6); tìm đủ ngoại lệ 5 phòng ban; Xem chi tiết nhảy thẳng tới dòng highlight; hiển thị 'Đã đóng · Xử lý bởi Manager'; ghi Audit Log; chạy lại idempotency",
         "I-1..I-6, Idempotent Snapshot",
     ),
     (
@@ -247,6 +247,16 @@ DETAIL_ROWS = [
         "MGR kiểm tra Trip 1; ADM dùng MAA-01 + xem MAA-05 rồi bấm Kill Switch",
         "POD TRIP-1 Đạt; ADM xem được MAA-01 & MAA-05 đúng phạm vi; Kill Switch ẩn Tab AI ngay; /internal/admin/audit ghi đủ quyết định Staff, Manager & Admin",
         "RBAC, AI_KILL_SWITCH, Zero Bypass",
+    ),
+    (
+        "SC-15",
+        "Concurrency (2 Trình duyệt)",
+        "Chia đôi màn hình 2 trình duyệt: Cùng đóng WAA-05 & Cùng duyệt Hàng đợi A1",
+        "MGR (2 trình duyệt) hoặc MGR + FIN",
+        "/internal/ai -> Tab 5 & Hàng đợi A1",
+        "Kịch bản 1: 2 trình duyệt cùng bấm Đóng 1 ngoại lệ WAA-05. Kịch bản 2: Trái tạo nháp, Phải mở Hàng đợi A1 dùng chung, Trái Approve rồi Phải bấm Approve/Deny",
+        "Cả 2 kịch bản đều khóa SQL nguyên tử: đúng 1 trình duyệt thắng ghi DB & Audit Log; trình duyệt thứ 2 hiện banner idempotency giữ nguyên kết quả đầu tiên, 0 ghi đè/0 bản ghi trùng",
+        "Atomic SQL UPDATE, Idempotency-Key, NFR-05",
     ),
 ]
 

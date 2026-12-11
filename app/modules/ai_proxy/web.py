@@ -334,3 +334,17 @@ def web_hub_maa05_summary(
         method="GET",
         gateway_path="/api/v1/maa-05/summary",
     )
+
+
+@router.get("/hub/pending-actions")
+def web_hub_list_pending_actions(
+    actor: Actor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return ai_proxy_service.proxy_ai_hub_request(
+        db,
+        actor=actor,
+        feature_key="ai.enabled",
+        method="GET",
+        gateway_path="/api/v1/hub/pending-actions",
+    )

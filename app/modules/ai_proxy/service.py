@@ -870,7 +870,11 @@ def proxy_ai_hub_request(
         return {"status": "ERROR", "message": err_msg, "http_status": resp.status_code}
 
     data = dict(resp.json())
-    if clean_path.startswith("/api/v1/agents/waa-05/issues/") and clean_path.endswith("/close"):
+    if (
+        clean_path.startswith("/api/v1/agents/waa-05/issues/")
+        and clean_path.endswith("/close")
+        and not data.get("idempotent_replay")
+    ):
         parts = [p for p in clean_path.split("/") if p]
         issue_id_part = parts[-2] if len(parts) >= 2 else "eod"
         close_reason = str((json_body or {}).get("reason") or "").strip()[:500]
